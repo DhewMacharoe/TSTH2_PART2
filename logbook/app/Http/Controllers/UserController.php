@@ -85,9 +85,11 @@ class UserController extends Controller
 
     /**
      * Validasi hubungan Role, Department, dan Division.
+     * $isCreate: true jika dari store (create), false jika dari update (edit)
      */
     private function validateOrganizationStructure(
-        array &$validated
+        array &$validated,
+        bool $isCreate = false
     ): ?RedirectResponse {
         $role = $validated['role'];
 
@@ -143,11 +145,26 @@ class UserController extends Controller
 
         /*
         |--------------------------------------------------------------------------
-        | KEPALA DIVISI & EMPLOYEE
+        | EMPLOYEE (KARYAWAN) PADA SAAT CREATE USER
         |--------------------------------------------------------------------------
-        | Keduanya wajib memiliki Department dan Division yang valid.
+        | Saat Create User: field Departemen dan Divisi tidak perlu dipilih.
+        | Akun dibuat dengan role Karyawan saja (department_id & division_id null).
         */
-        if (in_array($role, ['kepala_divisi', 'employee'], true)) {
+        if ($role === 'employee' && $isCreate) {
+            $validated['department_id'] = null;
+            $validated['division_id']   = null;
+            return null;
+        }
+
+        /*
+        |--------------------------------------------------------------------------
+        | KEPALA DIVISI & EMPLOYEE (PADA EDIT USER)
+        |--------------------------------------------------------------------------
+        | Memiliki Department dan Division yang valid jika diisi.
+        | Untuk kepala_divisi: wajib department & division.
+        | Untuk employee saat edit: jika dipilih department/division, harus valid.
+        */
+        if ($role === 'kepala_divisi') {
             if (empty($validated['department_id'])) {
                 return back()
                     ->withErrors([
@@ -173,6 +190,31 @@ class UserController extends Controller
                     ])
                     ->withInput();
             }
+
+            return null;
+        }
+
+        if ($role === 'employee') {
+            // Pada Edit User: jika departemen diisi atau divisi diisi, validasi kesesuaiannya
+            if (!empty($validated['department_id']) && !empty($validated['division_id'])) {
+                $division = Division::find($validated['division_id']);
+
+                if (!$division || (int) $division->department_id !== (int) $validated['department_id']) {
+                    return back()
+                        ->withErrors([
+                            'division_id' => 'Division tidak sesuai dengan Department yang dipilih.',
+                        ])
+                        ->withInput();
+                }
+            } elseif (empty($validated['department_id']) && !empty($validated['division_id'])) {
+                return back()
+                    ->withErrors([
+                        'department_id' => 'Department wajib dipilih jika memilih Division.',
+                    ])
+                    ->withInput();
+            }
+
+            return null;
         }
 
         return null;
@@ -180,22 +222,18 @@ class UserController extends Controller
 
     public function index(Request $request)
     {
-        $statusFilter = $request->query('status'); // 'all', 'pending', 'approved'
+        $statusFilter = null;
 
         $query = User::with([
             'department',
             'divisionRelation',
         ])->latest();
 
-        if ($statusFilter && in_array($statusFilter, ['pending', 'approved', 'rejected'], true)) {
-            $query->where('status', $statusFilter);
-        }
-
         $users = $query->paginate(15)->withQueryString();
 
         $totalUsers    = User::count();
-        $pendingCount  = User::where('status', 'pending')->count();
-        $approvedCount = User::where('status', 'approved')->count();
+        $pendingCount  = 0;
+        $approvedCount = $totalUsers;
 
         $departments = Department::orderBy('name')->get();
         $divisions   = Division::with('department')->orderBy('name')->get();
@@ -234,16 +272,44 @@ class UserController extends Controller
 
     public function store(Request $request)
     {
+        // Support 'login_input' or 'email'
+        $loginInput = trim((string) $request->input('login_input', $request->input('email', '')));
+        $isEmail = filter_var($loginInput, FILTER_VALIDATE_EMAIL) !== false;
+
+        $emailValue = $isEmail ? $loginInput : null;
+        $usernameValue = !$isEmail ? $loginInput : null;
+
+        $request->merge([
+            'login_input' => $loginInput,
+            'email' => $emailValue,
+            'username' => $usernameValue,
+        ]);
+
         $validated = $request->validate([
             'name' => [
                 'required',
                 'string',
                 'max:255',
             ],
-            'email' => [
+            'login_input' => [
                 'required',
+                'string',
+                'max:255',
+            ],
+            'email' => [
+                'nullable',
                 'email',
                 'unique:users,email',
+                'unique:user_credentials,email',
+            ],
+            'username' => [
+                'nullable',
+                'string',
+                'min:3',
+                'max:50',
+                'regex:/^[a-zA-Z0-9_.-]+$/',
+                'unique:users,username',
+                'unique:user_credentials,username',
             ],
             'password' => [
                 'required',
@@ -254,10 +320,6 @@ class UserController extends Controller
             'role' => [
                 'required',
                 Rule::in($this->roles()),
-            ],
-            'status' => [
-                'nullable',
-                Rule::in(['pending', 'approved', 'rejected']),
             ],
             'department_id' => [
                 'nullable',
@@ -273,18 +335,26 @@ class UserController extends Controller
                 'min:2000',
                 'max:' . (date('Y') + 1),
             ],
+        ], [
+            'username.regex' => 'Username hanya boleh mengandung huruf, angka, titik, strip (-), dan underscore (_).',
+            'username.unique' => 'Username ini sudah terdaftar.',
+            'email.unique' => 'Email ini sudah terdaftar.',
         ]);
 
-        $validated['status'] = $validated['status'] ?? 'approved';
+        // Di bagian admin bebas mengisi email ataupun username
+        // Jika admin mengisi username saja, email dibiarkan null (karyawan dapat mengisi email nanti di profil)
+        if (empty($validated['email'])) {
+            $validated['email'] = null;
+        }
 
-        $organizationError = $this->validateOrganizationStructure($validated);
+        $organizationError = $this->validateOrganizationStructure($validated, true);
         if ($organizationError) {
             return $organizationError;
         }
 
         $roleNeedsCode = in_array(
             $validated['role'],
-            ['kepala_departemen', 'kepala_divisi', 'employee'],
+            ['kepala_departemen', 'kepala_divisi'],
             true
         );
 
@@ -303,7 +373,8 @@ class UserController extends Controller
             DB::transaction(function () use (
                 &$validated,
                 &$flashMessage,
-                $roleNeedsCode
+                $roleNeedsCode,
+                $usernameValue
             ) {
                 $code = null;
 
@@ -331,7 +402,16 @@ class UserController extends Controller
 
                 $validated['employee_code'] = $code;
                 $validated['force_logout']  = false;
-                User::create($validated);
+                
+                // Simpan user ke tabel users
+                $newUser = User::create($validated);
+
+                // Simpan ke tabel terpisah user_credentials
+                \App\Models\UserCredential::create([
+                    'user_id' => $newUser->id,
+                    'username' => $usernameValue,
+                    'email' => $validated['email'],
+                ]);
 
                 $flashMessage = $code
                     ? 'User berhasil ditambahkan. Kode Karyawan: ' . $code
@@ -376,24 +456,48 @@ class UserController extends Controller
 
     public function update(Request $request, User $user)
     {
+        // Support 'login_input' or 'email'
+        $loginInput = trim((string) $request->input('login_input', $request->input('email', '')));
+        $isEmail = filter_var($loginInput, FILTER_VALIDATE_EMAIL) !== false;
+
+        $emailValue = $isEmail ? $loginInput : null;
+        $usernameValue = !$isEmail ? $loginInput : null;
+
+        $request->merge([
+            'login_input' => $loginInput,
+            'email' => $emailValue,
+            'username' => $usernameValue,
+        ]);
+
         $validated = $request->validate([
             'name' => [
                 'required',
                 'string',
                 'max:255',
             ],
-            'email' => [
+            'login_input' => [
                 'required',
+                'string',
+                'max:255',
+            ],
+            'email' => [
+                'nullable',
                 'email',
                 Rule::unique('users', 'email')->ignore($user->id),
+                Rule::unique('user_credentials', 'email')->ignore($user->id, 'user_id'),
+            ],
+            'username' => [
+                'nullable',
+                'string',
+                'min:3',
+                'max:50',
+                'regex:/^[a-zA-Z0-9_.-]+$/',
+                Rule::unique('users', 'username')->ignore($user->id),
+                Rule::unique('user_credentials', 'username')->ignore($user->id, 'user_id'),
             ],
             'role' => [
                 'required',
                 Rule::in($this->roles()),
-            ],
-            'status' => [
-                'required',
-                Rule::in(['pending', 'approved', 'rejected']),
             ],
             'department_id' => [
                 'nullable',
@@ -409,7 +513,17 @@ class UserController extends Controller
                 'min:2000',
                 'max:' . (date('Y') + 1),
             ],
+        ], [
+            'username.regex' => 'Username hanya boleh mengandung huruf, angka, titik, strip (-), dan underscore (_).',
+            'username.unique' => 'Username ini sudah digunakan user lain.',
+            'email.unique' => 'Email ini sudah digunakan user lain.',
         ]);
+
+        // Di bagian admin bebas mengisi email ataupun username
+        // Jika admin mengisi username saja, email dibiarkan seperti sebelumnya atau null jika belum ada
+        if (empty($validated['email'])) {
+            $validated['email'] = $user->email ?? null;
+        }
 
         $organizationError = $this->validateOrganizationStructure($validated);
         if ($organizationError) {
@@ -456,6 +570,15 @@ class UserController extends Controller
 
         $user->update($validated);
 
+        // Update atau create di tabel terpisah user_credentials
+        \App\Models\UserCredential::updateOrCreate(
+            ['user_id' => $user->id],
+            [
+                'username' => $usernameValue,
+                'email' => $validated['email'],
+            ]
+        );
+
         return redirect()
             ->route('admin.users.index')
             ->with(
@@ -496,7 +619,6 @@ class UserController extends Controller
             return $organizationError;
         }
 
-        $validated['status']       = 'approved';
         $validated['force_logout'] = true;
 
         $roleNeedsCode = in_array(

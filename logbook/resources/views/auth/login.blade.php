@@ -44,29 +44,29 @@
         @csrf
 
 
-        {{-- EMAIL --}}
+        {{-- EMAIL / USERNAME --}}
         <div>
 
             <x-input-label
-                for="email"
-                value="Email"
+                for="login"
+                value="Email / Username"
                 class="text-gray-700"
             />
 
             <x-text-input
-                id="email"
+                id="login"
                 class="block mt-2 w-full"
-                type="email"
-                name="email"
-                :value="old('email')"
-                placeholder="Masukkan email"
+                type="text"
+                name="login"
+                :value="old('login', old('email'))"
+                placeholder="Masukkan email atau username"
                 required
                 autofocus
                 autocomplete="username"
             />
 
             <x-input-error
-                :messages="$errors->get('email')"
+                :messages="$errors->get('login') ?: $errors->get('email')"
                 class="mt-2"
             />
 

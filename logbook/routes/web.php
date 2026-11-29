@@ -18,6 +18,7 @@ use App\Http\Controllers\KepalaDivisiMyLogbookController;
 use App\Http\Controllers\KepalaDepartemenLogbookController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\TargetController;
+use App\Http\Controllers\NotificationController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -41,19 +42,14 @@ Route::get('/hub-auth', function (\Illuminate\Http\Request $request) {
 
     $user = \App\Models\User::where('email', $email)->first();
     if (!$user) {
-        if (str_contains($email, 'kadiv')) {
-            $user = \App\Models\User::where('role', 'kepala_divisi')->first();
-        } elseif (str_contains($email, 'kadep')) {
-            $user = \App\Models\User::where('role', 'kepala_departemen')->first();
-        } elseif (str_contains($email, 'admin')) {
-            $user = \App\Models\User::where('role', 'admin')->first();
-        } elseif (str_contains($email, 'pimpinan')) {
-            $user = \App\Models\User::where('role', 'pimpinan')->first();
+        $userCred = \App\Models\UserCredential::where('email', $email)->orWhere('username', $email)->first();
+        if ($userCred && $userCred->user_id) {
+            $user = \App\Models\User::find($userCred->user_id);
         }
     }
 
     if (!$user) {
-        return redirect()->route('login')->with('error', 'Akun tidak ditemukan di Logbook.');
+        return redirect()->route('login')->with('error', 'Akun dengan email ' . $email . ' tidak ditemukan di sistem Logbook. Silakan hubungi Administrator.');
     }
 
     \Illuminate\Support\Facades\Auth::login($user, true);
@@ -440,6 +436,14 @@ Route::middleware(['auth'])->group(function () {
         '/leader/logbooks/{logbook}/comments',
         [CommentController::class, 'store']
     )->name('leader.logbooks.comments.store');
+
+    /*
+    |--------------------------------------------------------------------------
+    | NOTIFICATIONS
+    |--------------------------------------------------------------------------
+    */
+    Route::post('/notifications/{id}/read', [NotificationController::class, 'markAsRead'])->name('notifications.read');
+    Route::post('/notifications/read-all', [NotificationController::class, 'markAllAsRead'])->name('notifications.read-all');
 });
 
 /*

@@ -87,7 +87,7 @@
                                    bg-blue-600 hover:bg-blue-700
                                    text-white rounded-lg font-medium transition"
                         >
-                            ← Kembali ke Manajemen Departemen
+                             Kembali ke Manajemen Departemen
                         </a>
 
                         <button

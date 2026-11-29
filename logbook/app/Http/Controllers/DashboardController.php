@@ -25,7 +25,7 @@ class DashboardController extends Controller
     {
         $user = auth()->user();
 
-        if (($user->status ?? 'approved') === 'pending') {
+        if ($user->isPending()) {
             return redirect()->route('approval.pending');
         }
 

@@ -95,6 +95,15 @@ class EmailOtpController extends Controller
         $user->email_verified_at = now();
         $user->save();
 
+        // Sinkronkan ke tabel user_credentials
+        \App\Models\UserCredential::updateOrCreate(
+            ['user_id' => $user->id],
+            [
+                'email' => $record->new_email,
+                'username' => $user->username,
+            ]
+        );
+
         $otpService->consume($record);
 
         session()->forget('pending_new_email');

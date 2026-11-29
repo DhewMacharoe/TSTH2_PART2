@@ -229,10 +229,6 @@
                     <span class="material-symbols-rounded">dashboard</span>
                     <span>Dashboard</span>
                 </a>
-                <a href="{{ route('kepala_divisi.my_logbooks.create') }}" class="sidebar-link {{ request()->routeIs('kepala_divisi.my_logbooks.create') ? 'active' : '' }}">
-                    <span class="material-symbols-rounded">edit_note</span>
-                    <span>Isi Logbook</span>
-                </a>
                 <a href="{{ route('kepala_divisi.my_logbooks.index') }}" class="sidebar-link {{ request()->routeIs('kepala_divisi.my_logbooks.index') || request()->routeIs('kepala_divisi.my_logbooks.show') || request()->routeIs('kepala_divisi.my_logbooks.edit') ? 'active' : '' }}">
                     <span class="material-symbols-rounded">assignment</span>
                     <span>Logbook Saya</span>
@@ -267,10 +263,6 @@
                 <a href="{{ route('employee.dashboard') }}" class="sidebar-link {{ request()->routeIs('employee.dashboard') || request()->routeIs('dashboard') ? 'active' : '' }}">
                     <span class="material-symbols-rounded">dashboard</span>
                     <span>Dashboard</span>
-                </a>
-                <a href="{{ route('employee.logbooks.create') }}" class="sidebar-link {{ request()->routeIs('employee.logbooks.create') ? 'active' : '' }}">
-                    <span class="material-symbols-rounded">edit_note</span>
-                    <span>Isi Logbook</span>
                 </a>
                 <a href="{{ route('employee.logbooks.index') }}" class="sidebar-link {{ request()->routeIs('employee.logbooks.index') || request()->routeIs('employee.logbooks.show') || request()->routeIs('employee.logbooks.edit') ? 'active' : '' }}">
                     <span class="material-symbols-rounded">assignment</span>
@@ -385,27 +377,6 @@
             </div>
 
             <div class="flex items-center gap-2 sm:gap-3">
-                {{-- Tombol Aksi Cepat: Isi Logbook Langsung --}}
-                @if(Auth::user()->role === 'kepala_divisi')
-                    <a
-                        href="{{ route('kepala_divisi.my_logbooks.create') }}"
-                        class="inline-flex items-center gap-1.5 bg-[#054439] hover:bg-[#032e26] text-white px-3.5 py-2 rounded-xl font-semibold text-xs shadow-sm transition"
-                        title="Isi Logbook Harian"
-                    >
-                        <span class="material-symbols-rounded" style="font-size:18px;">edit_note</span>
-                        <span>Isi Logbook</span>
-                    </a>
-                @elseif(in_array(Auth::user()->role, ['employee', 'karyawan', 'agronom', 'leader']))
-                    <a
-                        href="{{ route('employee.logbooks.create') }}"
-                        class="inline-flex items-center gap-1.5 bg-[#054439] hover:bg-[#032e26] text-white px-3.5 py-2 rounded-xl font-semibold text-xs shadow-sm transition"
-                        title="Isi Logbook Harian"
-                    >
-                        <span class="material-symbols-rounded" style="font-size:18px;">edit_note</span>
-                        <span>Isi Logbook</span>
-                    </a>
-                @endif
-
                 {{-- Notification Dropdown Popover (Tidak Redirect Langsung) --}}
                 @include('partials.notification-dropdown')
 

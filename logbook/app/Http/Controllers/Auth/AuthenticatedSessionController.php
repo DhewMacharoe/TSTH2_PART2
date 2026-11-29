@@ -50,7 +50,7 @@ class AuthenticatedSessionController extends Controller
         $urlKatalog    = rtrim(config('app.url_katalog',    env('URL_KATALOG',    'http://localhost:8000')), '/');
 
         // Jika status akun masih pending persetujuan admin
-        if (($user->status ?? 'approved') === 'pending') {
+        if ($user->isPending()) {
             return redirect()->route('approval.pending');
         }
 

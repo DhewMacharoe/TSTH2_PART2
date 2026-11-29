@@ -1,32 +1,34 @@
 <x-app-layout>
 
     <x-slot name="header">
-        <div class="flex items-center justify-between">
+        <div class="max-w-5xl mx-auto">
+            <div class="flex items-center justify-between">
 
-            <div>
-                <h2 class="font-semibold text-xl text-gray-800">
-                    Manajemen Divisi
-                </h2>
+                <div>
+                    <h2 class="font-semibold text-xl text-gray-800">
+                        Manajemen Divisi
+                    </h2>
 
-                <p class="text-sm text-gray-500 mt-1">
-                    Departemen: {{ $department->name }}
-                </p>
+                    <p class="text-sm text-gray-500 mt-1">
+                        Departemen: {{ $department->name }}
+                    </p>
+                </div>
+
+                <a
+                    href="{{ route('admin.departments.divisions.create', $department) }}"
+                    class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition"
+                >
+                    + Tambah Divisi
+                </a>
+
             </div>
-
-            <a
-                href="{{ route('admin.departments.divisions.create', $department) }}"
-                class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition"
-            >
-                + Tambah Divisi
-            </a>
-
         </div>
     </x-slot>
 
 
-    <div class="py-10">
+    <div class="py-10 px-4 lg:px-8">
 
-        <div class="max-w-5xl mx-auto sm:px-6 lg:px-8 space-y-6">
+        <div class="max-w-5xl mx-auto space-y-6">
 
 
             {{-- SUCCESS MESSAGE --}}

@@ -1,31 +1,33 @@
 <x-app-layout>
 
     <x-slot name="header">
-        <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-                <h2 class="text-xl font-semibold text-gray-800">
-                    Logbook Saya
-                </h2>
+        <div class="max-w-7xl mx-auto">
+            <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <h2 class="text-xl font-semibold text-gray-800">
+                        Logbook Saya
+                    </h2>
 
-                <p class="text-sm text-gray-500 mt-1">
-                    Catatan kegiatan kerja dan aktivitas harian Kepala Divisi.
-                </p>
-            </div>
+                    <p class="text-sm text-gray-500 mt-1">
+                        Catatan kegiatan kerja dan aktivitas harian Kepala Divisi.
+                    </p>
+                </div>
 
-            <div class="flex items-center gap-2.5">
-                <a
-                    href="{{ route('kepala_divisi.my_logbooks.create') }}"
-                    class="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#054439] hover:bg-[#032e26] text-white text-sm font-semibold rounded-xl transition shadow-sm"
-                >
-                    <span class="material-symbols-rounded" style="font-size:19px;">edit_note</span>
-                    <span>Isi Logbook</span>
-                </a>
+                <div class="flex items-center gap-2.5">
+                    <a
+                        href="{{ route('kepala_divisi.my_logbooks.create') }}"
+                        class="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#054439] hover:bg-[#032e26] text-white text-sm font-semibold rounded-xl transition shadow-sm"
+                    >
+                        <span class="material-symbols-rounded" style="font-size:19px;">edit_note</span>
+                        <span>Isi Logbook</span>
+                    </a>
+                </div>
             </div>
         </div>
     </x-slot>
 
-    <div class="py-12">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="py-12 px-4 lg:px-8">
+        <div class="max-w-7xl mx-auto">
 
             {{-- SUCCESS MESSAGE --}}
             @if(session('success'))

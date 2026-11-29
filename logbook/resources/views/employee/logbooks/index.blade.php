@@ -1,31 +1,33 @@
 <x-app-layout>
 
     <x-slot name="header">
-        <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-                <h2 class="text-xl font-semibold text-gray-800">
-                    Logbook Saya
-                </h2>
+        <div class="max-w-7xl mx-auto">
+            <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <h2 class="text-xl font-semibold text-gray-800">
+                        Logbook Saya
+                    </h2>
 
-                <p class="text-sm text-gray-500 mt-1">
-                    Daftar kegiatan dan laporan harian kerja yang telah dikirim.
-                </p>
-            </div>
+                    <p class="text-sm text-gray-500 mt-1">
+                        Daftar kegiatan dan laporan harian kerja yang telah dikirim.
+                    </p>
+                </div>
 
-            <div class="flex items-center gap-2.5">
-                <a
-                    href="{{ route('employee.logbooks.create') }}"
-                    class="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#054439] hover:bg-[#032e26] text-white text-sm font-semibold rounded-xl transition shadow-sm"
-                >
-                    <span class="material-symbols-rounded" style="font-size:19px;">edit_note</span>
-                    <span>Tambah Logbook</span>
-                </a>
+                <div class="flex items-center gap-2.5">
+                    <a
+                        href="{{ route('employee.logbooks.create') }}"
+                        class="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#054439] hover:bg-[#032e26] text-white text-sm font-semibold rounded-xl transition shadow-sm"
+                    >
+                        <span class="material-symbols-rounded" style="font-size:19px;">edit_note</span>
+                        <span>Tambah Logbook</span>
+                    </a>
+                </div>
             </div>
         </div>
     </x-slot>
 
-    <div class="py-12">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="py-12 px-4 lg:px-8">
+        <div class="max-w-7xl mx-auto">
 
             {{-- SUCCESS MESSAGE --}}
             @if(session('success'))
@@ -234,13 +236,6 @@
                                         </div>
                                         <p class="font-medium text-gray-700">Belum ada logbook.</p>
                                         <p class="text-xs text-gray-400 mt-1 max-w-sm">Anda belum mencatat kegiatan logbook hari ini. Mulai laporkan kegiatan kerja Anda sekarang.</p>
-                                        <a
-                                            href="{{ route('employee.logbooks.create') }}"
-                                            class="inline-flex items-center gap-1.5 mt-4 bg-[#054439] hover:bg-[#032e26] text-white px-4 py-2 rounded-lg text-xs font-semibold shadow-sm transition"
-                                        >
-                                            <span class="material-symbols-rounded" style="font-size:17px;">edit_note</span>
-                                            <span>Isi Logbook Sekarang</span>
-                                        </a>
                                     </div>
                                 </td>
 

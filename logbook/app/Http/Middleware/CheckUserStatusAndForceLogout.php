@@ -42,7 +42,7 @@ class CheckUserStatusAndForceLogout
             }
 
             // 2. Akun masih Pending (Menunggu Persetujuan Admin)
-            if (($user->status ?? 'approved') === 'pending') {
+            if ($user->isPending()) {
                 if (!$request->routeIs('approval.pending') && !$request->routeIs('logout')) {
                     return redirect()->route('approval.pending');
                 }

@@ -52,18 +52,9 @@ class CrossPortAuthMiddleware
                 $user = \App\Models\User::where('email', $email)->first();
 
                 if (!$user) {
-                    if (str_contains($email, 'kadiv')) {
-                        $user = \App\Models\User::where('role', 'kepala_divisi')->first();
-                    } elseif (str_contains($email, 'kadep')) {
-                        $user = \App\Models\User::where('role', 'kepala_departemen')->first();
-                    } elseif (str_contains($email, 'admin')) {
-                        $user = \App\Models\User::where('role', 'admin')->first()
-                            ?: \App\Models\User::where('role', 'web_admin')->first();
-                    } elseif (str_contains($email, 'pimpinan')) {
-                        $user = \App\Models\User::where('role', 'pimpinan')->first();
-                    } elseif (str_contains($email, 'pic') || str_contains($email, 'gudang')) {
-                        $user = \App\Models\User::where('email', 'gudang@tsth2.id')->first()
-                            ?: \App\Models\User::where('email', 'pic@tsth2.id')->first();
+                    $userCred = \App\Models\UserCredential::where('email', $email)->orWhere('username', $email)->first();
+                    if ($userCred && $userCred->user_id) {
+                        $user = \App\Models\User::find($userCred->user_id);
                     }
                 }
 

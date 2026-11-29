@@ -1,43 +1,45 @@
 <x-app-layout>
     <x-slot name="header">
-        <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-                <h2 class="text-xl font-semibold text-gray-800">
-                    Pekerjaan Divisi
-                </h2>
+        <div class="max-w-7xl mx-auto">
+            <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <h2 class="text-xl font-semibold text-gray-800">
+                        Pekerjaan Divisi
+                    </h2>
 
-            <p class="text-sm text-gray-500 mt-1">
-                Kelola pekerjaan yang diberikan kepada karyawan di divisi Anda.
-            </p>
-        </div>
+                <p class="text-sm text-gray-500 mt-1">
+                    Kelola pekerjaan yang diberikan kepada karyawan di divisi Anda.
+                </p>
+            </div>
 
-        <div class="flex items-center gap-2.5">
-            <a
-                href="{{ route('kepala_divisi.tasks.create') }}"
-                class="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#054439] hover:bg-[#032e26] text-white text-sm font-semibold rounded-xl transition shadow-sm"
-            >
-                <svg
-                    class="w-4 h-4"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
+            <div class="flex items-center gap-2.5">
+                <a
+                    href="{{ route('kepala_divisi.tasks.create') }}"
+                    class="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#054439] hover:bg-[#032e26] text-white text-sm font-semibold rounded-xl transition shadow-sm"
                 >
-                    <path
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        stroke-width="2"
-                        d="M12 4v16m8-8H4"
-                    />
-                </svg>
+                    <svg
+                        class="w-4 h-4"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                    >
+                        <path
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                            stroke-width="2"
+                            d="M12 4v16m8-8H4"
+                        />
+                    </svg>
 
-                Tambah Pekerjaan
-            </a>
+                    Tambah Pekerjaan
+                </a>
+            </div>
         </div>
     </div>
 </x-slot>
 
-<div class="py-8">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+<div class="py-8 px-4 lg:px-8">
+    <div class="max-w-7xl mx-auto">
 
         {{-- Flash Success --}}
         @if (session('success'))
