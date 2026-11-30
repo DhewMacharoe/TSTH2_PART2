@@ -553,23 +553,24 @@
             class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-gray-100 overflow-hidden transform transition-all"
         >
             {{-- Modal Header --}}
-            <div class="bg-gradient-to-r from-[#054439] via-[#085a4c] to-[#0d7362] px-6 py-6 text-white relative">
+            <div class="bg-gradient-to-r from-[#054439] via-[#085a4c] to-[#0d7362] px-6 py-6 text-white relative" style="background: linear-gradient(135deg, #054439 0%, #085a4c 50%, #0d7362 100%) !important; color: #ffffff !important;">
                 <button 
                     @click="birthdayModalOpen = false" 
                     type="button" 
                     class="absolute top-4 right-4 text-white/80 hover:text-white transition"
+                    style="color: rgba(255, 255, 255, 0.85) !important; background: transparent; border: none; cursor: pointer;"
                 >
-                    <span class="material-symbols-rounded text-xl">close</span>
+                    <span class="material-symbols-rounded text-xl" style="color: #ffffff !important;">close</span>
                 </button>
                 <div class="flex items-center gap-3">
-                    <div class="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center text-white text-2xl shadow-inner">
-                        🎂
+                    <div class="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center text-white text-2xl shadow-inner" style="background-color: rgba(255, 255, 255, 0.2) !important;">
+                        <span style="font-size: 24px; line-height: 1;">🎂</span>
                     </div>
                     <div>
-                        <span class="text-xs font-bold tracking-widest uppercase bg-white/20 px-2 py-0.5 rounded-full text-white">
+                        <span class="text-xs font-bold tracking-widest uppercase bg-white/20 px-2 py-0.5 rounded-full text-white" style="background-color: rgba(255, 255, 255, 0.25) !important; color: #ffffff !important; display: inline-block;">
                             Notifikasi
                         </span>
-                        <h4 class="text-lg font-extrabold text-white mt-1">Ulang Tahun Karyawan</h4>
+                        <h4 class="text-lg font-extrabold text-white mt-1" style="color: #ffffff !important; margin-top: 4px; font-weight: 800;">Ulang Tahun Karyawan</h4>
                     </div>
                 </div>
             </div>
