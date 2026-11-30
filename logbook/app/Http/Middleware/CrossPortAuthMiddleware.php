@@ -5,6 +5,9 @@ namespace App\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cookie;
+use App\Models\User;
+use App\Models\UserCredential;
 use Symfony\Component\HttpFoundation\Response;
 
 class CrossPortAuthMiddleware
@@ -12,49 +15,88 @@ class CrossPortAuthMiddleware
     public const SECRET = 'tsth2_shared_cross_port_secret_key_2024';
     public const COOKIE_NAME = 'tsth2_auth_token';
 
-    public static function makeToken(string $email, ?string $role = null): string
-    {
+    /**
+     * Membuat token SSO.
+     * user_id menjadi identitas utama agar akun tanpa email tetap bisa login.
+     */
+    public static function makeToken(
+        ?string $email,
+        ?string $role = null,
+        ?int $userId = null
+    ): string {
         $payload = [
-            'email' => $email,
-            'role'  => $role,
-            'exp'   => time() + (86400 * 7),
+            'user_id' => $userId,
+            'email'   => $email,
+            'role'    => $role,
+            'exp'     => time() + (86400 * 7),
         ];
+
         $json = base64_encode(json_encode($payload));
-        $sig  = hash_hmac('sha256', $json, self::SECRET);
+        $sig = hash_hmac('sha256', $json, self::SECRET);
+
         return $json . '.' . $sig;
     }
 
+    /**
+     * Memverifikasi token SSO.
+     */
     public static function verifyToken(?string $token): ?array
     {
         if (!$token || !str_contains($token, '.')) {
             return null;
         }
+
         [$json, $sig] = explode('.', $token, 2);
-        if (!hash_equals(hash_hmac('sha256', $json, self::SECRET), $sig)) {
+
+        if (!hash_equals(
+            hash_hmac('sha256', $json, self::SECRET),
+            $sig
+        )) {
             return null;
         }
+
         $data = json_decode(base64_decode($json), true);
-        if (!is_array($data) || empty($data['email']) || ($data['exp'] ?? 0) < time()) {
+
+        if (
+            !is_array($data) ||
+            ($data['exp'] ?? 0) < time() ||
+            (empty($data['user_id']) && empty($data['email']))
+        ) {
             return null;
         }
+
         return $data;
     }
 
     public function handle(Request $request, Closure $next): Response
     {
-        // 1. Cek jika belum login, autentikasi otomatis lewat cookie lintas port
+        // 1. Autentikasi otomatis melalui cookie lintas portal.
         if (!Auth::check()) {
             $token = $request->cookie(self::COOKIE_NAME);
             $payload = self::verifyToken($token);
 
             if ($payload) {
-                $email = $payload['email'];
-                $user = \App\Models\User::where('email', $email)->first();
+                $user = null;
 
-                if (!$user) {
-                    $userCred = \App\Models\UserCredential::where('email', $email)->orWhere('username', $email)->first();
-                    if ($userCred && $userCred->user_id) {
-                        $user = \App\Models\User::find($userCred->user_id);
+                // Prioritaskan pencarian berdasarkan user_id.
+                if (!empty($payload['user_id'])) {
+                    $user = User::find($payload['user_id']);
+                }
+
+                // Kompatibilitas dengan token lama yang menggunakan email.
+                if (!$user && !empty($payload['email'])) {
+                    $email = $payload['email'];
+
+                    $user = User::where('email', $email)->first();
+
+                    if (!$user) {
+                        $userCred = UserCredential::where('email', $email)
+                            ->orWhere('username', $email)
+                            ->first();
+
+                        if ($userCred && $userCred->user_id) {
+                            $user = User::find($userCred->user_id);
+                        }
                     }
                 }
 
@@ -66,12 +108,27 @@ class CrossPortAuthMiddleware
 
         $response = $next($request);
 
-        // 2. Jika user sedang terotentikasi, pastikan cookie lintas port aktif
+        // 2. Perbarui cookie SSO jika pengguna sudah login.
         if (Auth::check()) {
             $user = Auth::user();
-            $token = self::makeToken($user->email, $user->role ?? null);
+
+            $token = self::makeToken(
+                $user->email,
+                $user->role ?? null,
+                $user->id
+            );
+
             $domain = \App\Services\TsthUrl::cookieDomain();
-            \Illuminate\Support\Facades\Cookie::queue(self::COOKIE_NAME, $token, 60 * 24 * 7, '/', $domain, false, false);
+
+            Cookie::queue(
+                self::COOKIE_NAME,
+                $token,
+                60 * 24 * 7,
+                '/',
+                $domain,
+                $request->isSecure(),
+                false
+            );
         }
 
         return $response;

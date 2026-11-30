@@ -461,7 +461,7 @@
                                     <button 
                                         type="button" 
                                         @click="viewDetail(<?php echo e($detailJson); ?>)"
-                                        class="inline-flex items-center gap-1 text-[11px] font-semibold text-[#054439] hover:text-[#032e26] transition"
+                                        class="inline-flex items-center gap-1 text-[11px] font-semibold text-[#054439] transition"
                                     >
                                         <span class="material-symbols-rounded text-sm">visibility</span>
                                         <span>Lihat Detail</span>
