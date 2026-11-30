@@ -109,10 +109,6 @@
                     <span class="material-symbols-rounded">group</span>
                     <span>Manajemen User (Logbook)</span>
                 </a>
-                <a href="{{ route('sso.jump', ['portal' => 'katalog', 'target' => '/admin/plants']) }}" class="flex items-center gap-3 px-4 py-3 rounded-xl text-white/70 hover:bg-white/10 hover:text-white transition-all duration-300 font-medium">
-                    <span class="material-symbols-rounded">eco</span>
-                    <span>Katalog Tanaman</span>
-                </a>
 
             @elseif(auth()->user()->role === 'pimpinan')
                 {{-- MENU PIMPINAN (Logbook Prioritas Utama) --}}
@@ -370,9 +366,9 @@
                 <span class="mobile-nav-icon material-symbols-rounded">home</span>
                 <span class="text-[10px] font-bold">Beranda</span>
             </a>
-            <a href="{{ route('web.management.katalog') }}" class="flex flex-col items-center justify-center w-full h-full space-y-1 {{ request()->routeIs('web.management.katalog*') || request()->routeIs('admin.plants*') ? 'text-accent' : 'text-gray-400 hover:text-gray-600' }}">
-                <span class="mobile-nav-icon material-symbols-rounded">eco</span>
-                <span class="text-[10px] font-bold">Katalog</span>
+            <a href="{{ route('web.management.penelitian') }}" class="flex flex-col items-center justify-center w-full h-full space-y-1 {{ request()->routeIs('web.management.penelitian*') ? 'text-accent' : 'text-gray-400 hover:text-gray-600' }}">
+                <span class="mobile-nav-icon material-symbols-rounded">science</span>
+                <span class="text-[10px] font-bold">Riset</span>
             </a>
             <a href="{{ route('web.management.berita') }}" class="flex flex-col items-center justify-center w-full h-full space-y-1 {{ request()->routeIs('web.management.berita*') ? 'text-accent' : 'text-gray-400 hover:text-gray-600' }}">
                 <span class="mobile-nav-icon material-symbols-rounded">newspaper</span>

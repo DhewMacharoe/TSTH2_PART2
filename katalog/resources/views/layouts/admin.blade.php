@@ -51,84 +51,45 @@
             </button>
         </div>
 
-        <!-- Navigation Menus -->
-        <nav class="custom-scrollbar" style="flex: 1; padding: 1.5rem 1rem; overflow-y: auto; display: flex; flex-direction: column; gap: 0.35rem;">
-            <p style="padding: 0 1rem; font-size: 11px; font-weight: 700; color: rgba(255,255,255,0.4); text-transform: uppercase; letter-spacing: 0.05em; margin: 0 0 0.5rem 0;">Konten Website</p>
+        <!-- Navigation Menus (Khusus Administrator Data Katalog) -->
+        <nav class="custom-scrollbar" style="flex: 1; padding: 1.5rem 1rem; overflow-y: auto; display: flex; flex-direction: column; gap: 0.4rem;">
+            <p style="padding: 0 1rem; font-size: 11px; font-weight: 700; color: rgba(255,255,255,0.4); text-transform: uppercase; letter-spacing: 0.05em; margin: 0 0 0.5rem 0;">Manajemen Katalog Flora</p>
             
-            <a href="{{ route('sso.jump', ['portal' => 'pengunjung', 'target' => '/web-management/home']) }}" style="display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; border-radius: 0.75rem; font-weight: 500; font-size: 0.88rem; color: rgba(255,255,255,0.7); text-decoration: none; transition: all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.1)'; this.style.color='#fff';" onmouseout="this.style.background='transparent'; this.style.color='rgba(255,255,255,0.7)';">
-                <span class="material-symbols-rounded">home</span>
-                <span>Beranda (Home)</span>
+            {{-- Data Tanaman --}}
+            <a href="{{ route('admin.plants.index') }}" style="display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; border-radius: 0.75rem; font-weight: {{ request()->routeIs('admin.plants*') ? '700' : '500' }}; font-size: 0.88rem; {{ request()->routeIs('admin.plants*') ? 'background: #c29453; color: #ffffff; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);' : 'color: rgba(255,255,255,0.7);' }}; text-decoration: none; transition: all 0.2s;" onmouseover="if(!this.style.background.includes('rgb(194, 148, 83)')) { this.style.background='rgba(255,255,255,0.1)'; this.style.color='#fff'; }" onmouseout="if(!this.style.background.includes('rgb(194, 148, 83)')) { this.style.background='transparent'; this.style.color='rgba(255,255,255,0.7)'; }">
+                <span class="material-symbols-rounded">potted_plant</span>
+                <span>Data Tanaman</span>
             </a>
 
-            <a href="{{ route('sso.jump', ['portal' => 'pengunjung', 'target' => '/web-management/penelitian']) }}" style="display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; border-radius: 0.75rem; font-weight: 500; font-size: 0.88rem; color: rgba(255,255,255,0.7); text-decoration: none; transition: all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.1)'; this.style.color='#fff';" onmouseout="this.style.background='transparent'; this.style.color='rgba(255,255,255,0.7)';">
-                <span class="material-symbols-rounded">science</span>
-                <span>Fasilitas & Riset</span>
+            {{-- Kategori Tanaman --}}
+            <a href="{{ route('admin.categories.index') }}" style="display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; border-radius: 0.75rem; font-weight: {{ request()->routeIs('admin.categories*') ? '700' : '500' }}; font-size: 0.88rem; {{ request()->routeIs('admin.categories*') ? 'background: #c29453; color: #ffffff; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);' : 'color: rgba(255,255,255,0.7);' }}; text-decoration: none; transition: all 0.2s;" onmouseover="if(!this.style.background.includes('rgb(194, 148, 83)')) { this.style.background='rgba(255,255,255,0.1)'; this.style.color='#fff'; }" onmouseout="if(!this.style.background.includes('rgb(194, 148, 83)')) { this.style.background='transparent'; this.style.color='rgba(255,255,255,0.7)'; }">
+                <span class="material-symbols-rounded">category</span>
+                <span>Kategori Tanaman</span>
             </a>
 
-            {{-- 🌟 KATALOG TANAMAN (MENU AKTIF EMAS IDENTIK DENGAN SCREENSHOT 8000) 🌟 --}}
-            <a href="{{ route('admin.plants.index') }}" style="display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; border-radius: 0.75rem; font-weight: 700; font-size: 0.88rem; background: #c29453; color: #ffffff; text-decoration: none; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);">
-                <span class="material-symbols-rounded">eco</span>
-                <span>Katalog Tanaman</span>
-            </a>
-            {{-- Sub-menu Katalog --}}
-            <div style="padding-left: 2rem; display: flex; flex-direction: column; gap: 0.25rem; margin-top: 2px; margin-bottom: 6px;">
-                <a href="{{ route('admin.plants.index') }}" style="font-size: 0.8rem; font-weight: 600; padding: 6px 12px; border-radius: 6px; text-decoration: none; {{ request()->routeIs('admin.plants*') ? 'color: #ffffff; background: rgba(255,255,255,0.15);' : 'color: rgba(255,255,255,0.6);' }}">
-                    • Kelola Tanaman
-                </a>
-                <a href="{{ route('admin.categories.index') }}" style="font-size: 0.8rem; font-weight: 600; padding: 6px 12px; border-radius: 6px; text-decoration: none; {{ request()->routeIs('admin.categories*') ? 'color: #ffffff; background: rgba(255,255,255,0.15);' : 'color: rgba(255,255,255,0.6);' }}">
-                    • Kelola Kategori
-                </a>
-            </div>
+            <p style="padding: 0 1rem; font-size: 11px; font-weight: 700; color: rgba(255,255,255,0.4); text-transform: uppercase; letter-spacing: 0.05em; margin: 1.5rem 0 0.5rem 0;">Pratinjau Publik</p>
 
-            <a href="{{ route('sso.jump', ['portal' => 'pengunjung', 'target' => '/web-management/berita']) }}" style="display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; border-radius: 0.75rem; font-weight: 500; font-size: 0.88rem; color: rgba(255,255,255,0.7); text-decoration: none; transition: all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.1)'; this.style.color='#fff';" onmouseout="this.style.background='transparent'; this.style.color='rgba(255,255,255,0.7)';">
-                <span class="material-symbols-rounded">newspaper</span>
-                <span>Berita</span>
+            {{-- Lihat Katalog Publik --}}
+            <a href="{{ route('home') }}" target="_blank" style="display: flex; align-items: center; justify-content: space-between; padding: 0.65rem 1rem; border-radius: 0.75rem; font-weight: 500; font-size: 0.88rem; color: rgba(255,255,255,0.7); text-decoration: none; transition: all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.1)'; this.style.color='#fff';" onmouseout="this.style.background='transparent'; this.style.color='rgba(255,255,255,0.7)';">
+                <div style="display: flex; align-items: center; gap: 0.75rem;">
+                    <span class="material-symbols-rounded">public</span>
+                    <span>Katalog Publik</span>
+                </div>
+                <span class="material-symbols-rounded" style="font-size:16px; opacity:0.7;">open_in_new</span>
             </a>
 
-            <a href="{{ route('sso.jump', ['portal' => 'pengunjung', 'target' => '/web-management/galeri']) }}" style="display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; border-radius: 0.75rem; font-weight: 500; font-size: 0.88rem; color: rgba(255,255,255,0.7); text-decoration: none; transition: all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.1)'; this.style.color='#fff';" onmouseout="this.style.background='transparent'; this.style.color='rgba(255,255,255,0.7)';">
-                <span class="material-symbols-rounded">photo_library</span>
-                <span>Galeri Foto</span>
-            </a>
-
-            <a href="{{ route('sso.jump', ['portal' => 'pengunjung', 'target' => '/web-management/layout']) }}" style="display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; border-radius: 0.75rem; font-weight: 500; font-size: 0.88rem; color: rgba(255,255,255,0.7); text-decoration: none; transition: all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.1)'; this.style.color='#fff';" onmouseout="this.style.background='transparent'; this.style.color='rgba(255,255,255,0.7)';">
-                <span class="material-symbols-rounded">settings</span>
-                <span>Header & Footer</span>
-            </a>
-
-            <div style="padding: 0.5rem 0.5rem 0;">
-                <a href="{{ route('home') }}" target="_blank" style="display: flex; align-items: center; justify-content: space-between; padding: 0.65rem 1rem; border-radius: 0.75rem; background: rgba(255,255,255,0.1); color: #ffffff; font-size: 0.75rem; font-weight: 600; border: 1px solid rgba(255,255,255,0.1); text-decoration: none;">
-                    <div style="display: flex; align-items: center; gap: 0.6rem;">
-                        <span class="material-symbols-rounded" style="font-size:18px;">open_in_new</span>
-                        <span>Pratinjau Web</span>
-                    </div>
-                    <span class="material-symbols-rounded" style="font-size:16px; opacity:0.7;">arrow_forward</span>
-                </a>
-            </div>
-
-            <p style="padding: 0 1rem; font-size: 11px; font-weight: 700; color: rgba(255,255,255,0.4); text-transform: uppercase; letter-spacing: 0.05em; margin: 1.5rem 0 0.5rem 0;">Manajemen Sistem & Logbook</p>
-            
-            <a href="{{ route('sso.jump', ['portal' => 'logbook', 'target' => '/admin/users']) }}" style="display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; border-radius: 0.75rem; font-weight: 500; font-size: 0.88rem; color: rgba(255,255,255,0.7); text-decoration: none; transition: all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.1)'; this.style.color='#fff';" onmouseout="this.style.background='transparent'; this.style.color='rgba(255,255,255,0.7)';">
-                <span class="material-symbols-rounded">group</span>
-                <span>Manajemen User</span>
-            </a>
-            <a href="{{ route('sso.jump', ['portal' => 'logbook', 'target' => '/admin/departments']) }}" style="display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; border-radius: 0.75rem; font-weight: 500; font-size: 0.88rem; color: rgba(255,255,255,0.7); text-decoration: none; transition: all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.1)'; this.style.color='#fff';" onmouseout="this.style.background='transparent'; this.style.color='rgba(255,255,255,0.7)';">
-                <span class="material-symbols-rounded">corporate_fare</span>
-                <span>Departemen & Divisi</span>
-            </a>
-            <a href="{{ route('sso.jump', ['portal' => 'logbook', 'target' => '/admin/targets']) }}" style="display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; border-radius: 0.75rem; font-weight: 500; font-size: 0.88rem; color: rgba(255,255,255,0.7); text-decoration: none; transition: all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.1)'; this.style.color='#fff';" onmouseout="this.style.background='transparent'; this.style.color='rgba(255,255,255,0.7)';">
-                <span class="material-symbols-rounded">flag</span>
-                <span>Target & Sasaran</span>
-            </a>
-
-            <p style="padding: 0 1rem; font-size: 11px; font-weight: 700; color: rgba(255,255,255,0.4); text-transform: uppercase; letter-spacing: 0.05em; margin: 1.5rem 0 0.5rem 0;">Warehouse & Inventaris</p>
-            <a href="{{ route('sso.jump', ['portal' => 'warehouse', 'target' => '/gudang']) }}" style="display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; border-radius: 0.75rem; font-weight: 500; font-size: 0.88rem; color: rgba(255,255,255,0.7); text-decoration: none; transition: all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.1)'; this.style.color='#fff';" onmouseout="this.style.background='transparent'; this.style.color='rgba(255,255,255,0.7)';">
-                <span class="material-symbols-rounded">inventory_2</span>
-                <span>Data Barang</span>
+            {{-- Lihat Koleksi Plasma Nutfah --}}
+            <a href="{{ route('collection') }}" target="_blank" style="display: flex; align-items: center; justify-content: space-between; padding: 0.65rem 1rem; border-radius: 0.75rem; font-weight: 500; font-size: 0.88rem; color: rgba(255,255,255,0.7); text-decoration: none; transition: all 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.1)'; this.style.color='#fff';" onmouseout="this.style.background='transparent'; this.style.color='rgba(255,255,255,0.7)';">
+                <div style="display: flex; align-items: center; gap: 0.75rem;">
+                    <span class="material-symbols-rounded">grid_view</span>
+                    <span>Koleksi Flora</span>
+                </div>
+                <span class="material-symbols-rounded" style="font-size:16px; opacity:0.7;">open_in_new</span>
             </a>
         </nav>
     </aside>
 
-    <!-- ═══ MAIN CONTENT WRAPPER (IDENTIK DENGAN PORT 8000) ═══ -->
+    <!-- ═══ MAIN CONTENT WRAPPER ═══ -->
     <div style="flex: 1; display: flex; flex-direction: column; margin-left: 18rem; min-height: 100vh; min-width: 0;" id="mainWrapper">
         
         <!-- Topbar Admin -->
@@ -156,14 +117,14 @@
                     <span class="material-symbols-rounded">notifications</span>
                 </div>
 
-                {{-- User Profile (Tanpa Nama Orang Sesuai Instruksi) --}}
+                {{-- User Profile --}}
                 <div style="display: flex; align-items: center; gap: 0.75rem; padding: 0.35rem 0.75rem; border-radius: 0.75rem; background: #f9fafb; border: 1px solid #e5e7eb;">
                     <div style="width: 2.25rem; height: 2.25rem; border-radius: 50%; background: linear-gradient(135deg, #164E3F 0%, #0d382d 100%); display: flex; align-items: center; justify-content: center; color: #ffffff; font-weight: 800; font-size: 0.85rem; box-shadow: 0 1px 2px rgba(0,0,0,0.1);">
-                        W
+                        K
                     </div>
                     <div style="text-align: left;">
-                        <div style="font-size: 0.875rem; font-weight: 700; color: #1f2937; line-height: 1;">Web Administrator</div>
-                        <div style="font-size: 10px; color: #6b7280; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 3px;">WEB ADMIN</div>
+                        <div style="font-size: 0.875rem; font-weight: 700; color: #1f2937; line-height: 1;">Admin Katalog</div>
+                        <div style="font-size: 10px; color: #6b7280; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 3px;">ADMIN KATALOG</div>
                     </div>
                 </div>
 

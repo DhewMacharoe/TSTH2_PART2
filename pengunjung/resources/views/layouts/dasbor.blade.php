@@ -107,12 +107,6 @@
                     <span>Fasilitas & Riset</span>
                 </a>
 
-                <a href="{{ route('web.management.katalog') }}" target="_blank" class="flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-300 font-medium text-white/70 hover:bg-white/10 hover:text-white">
-                    <span class="material-symbols-rounded">eco</span>
-                    <span>Katalog Tanaman</span>
-                    <span class="ml-auto text-[9px] bg-white/10 text-white/60 px-1.5 py-0.5 rounded font-mono">↗</span>
-                </a>
-
                 <a href="{{ route('web.management.berita') }}" class="flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-300 font-medium {{ request()->routeIs('web.management.berita*') ? 'bg-accent text-white shadow-md font-bold' : 'text-white/70 hover:bg-white/10 hover:text-white' }}">
                     <span class="material-symbols-rounded">newspaper</span>
                     <span>Berita</span>
@@ -409,9 +403,9 @@
                 <span class="mobile-nav-icon material-symbols-rounded">home</span>
                 <span class="text-[10px] font-bold">Beranda</span>
             </a>
-            <a href="{{ config('app.url_katalog', env('URL_KATALOG', 'http://localhost:8003')) }}/admin/plants" class="flex flex-col items-center justify-center w-full h-full space-y-1 text-gray-400 hover:text-gray-600">
-                <span class="mobile-nav-icon material-symbols-rounded">eco</span>
-                <span class="text-[10px] font-bold">Katalog</span>
+            <a href="{{ route('web.management.penelitian') }}" class="flex flex-col items-center justify-center w-full h-full space-y-1 {{ request()->routeIs('web.management.penelitian*') ? 'text-accent' : 'text-gray-400 hover:text-gray-600' }}">
+                <span class="mobile-nav-icon material-symbols-rounded">science</span>
+                <span class="text-[10px] font-bold">Riset</span>
             </a>
             <a href="{{ route('web.management.berita') }}" class="flex flex-col items-center justify-center w-full h-full space-y-1 {{ request()->routeIs('web.management.berita*') ? 'text-accent' : 'text-gray-400 hover:text-gray-600' }}">
                 <span class="mobile-nav-icon material-symbols-rounded">newspaper</span>
