@@ -301,49 +301,6 @@
                 <form action="{{ route('satuan.store') }}" method="POST" class="p-5 space-y-4">
                     @csrf
 
-                    {{-- Pilihan Jenis Peruntukan --}}
-                    <div>
-                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">
-                            Peruntukan Satuan <span class="text-red-500">*</span>
-                        </label>
-                        @if(auth()->user()->isPicGudang())
-                            <input type="hidden" name="jenis_barang" value="lapangan">
-                            <div class="flex items-center gap-2.5 p-3 bg-amber-50 border border-amber-200 rounded-xl">
-                                <span class="material-symbols-rounded text-lg text-amber-700">warehouse</span>
-                                <div>
-                                    <span class="block text-xs font-bold text-amber-950">Warehouse Gudang (GA)</span>
-                                    <span class="block text-[10px] text-amber-700">Pupuk, Bibit, Perkakas, Kebutuhan Umum</span>
-                                </div>
-                            </div>
-                        @elseif(auth()->user()->isPicLab())
-                            <input type="hidden" name="jenis_barang" value="lab">
-                            <div class="flex items-center gap-2.5 p-3 bg-purple-50 border border-purple-200 rounded-xl">
-                                <span class="material-symbols-rounded text-lg text-purple-700">science</span>
-                                <div>
-                                    <span class="block text-xs font-bold text-purple-950">Warehouse Laboratorium (RdI)</span>
-                                    <span class="block text-[10px] text-purple-700">Kimia, Reagen, Glassware, Instrumen</span>
-                                </div>
-                            </div>
-                        @else
-                            <div class="grid grid-cols-2 gap-2">
-                                <label class="flex items-center gap-2 p-3 border rounded-xl cursor-pointer transition-colors border-primary bg-primary/[0.04] text-gray-900" id="label-jenis-lapangan">
-                                    <input type="radio" name="jenis_barang" value="lapangan" checked class="text-primary focus:ring-primary" onchange="switchFormType('lapangan')">
-                                    <div class="text-left">
-                                        <span class="block text-xs font-bold text-gray-900">Gudang GA</span>
-                                        <span class="block text-[10px] text-gray-500">Pupuk, Bibit, Umum</span>
-                                    </div>
-                                </label>
-                                <label class="flex items-center gap-2 p-3 border rounded-xl cursor-pointer transition-colors border-gray-200 hover:border-gray-300 bg-white text-gray-700" id="label-jenis-lab">
-                                    <input type="radio" name="jenis_barang" value="lab" class="text-primary focus:ring-primary" onchange="switchFormType('lab')">
-                                    <div class="text-left">
-                                        <span class="block text-xs font-bold text-gray-900">Lab RdI</span>
-                                        <span class="block text-[10px] text-gray-500">Kimia, Reagen, Lab</span>
-                                    </div>
-                                </label>
-                            </div>
-                        @endif
-                    </div>
-
                     {{-- Nama Satuan --}}
                     <div>
                         <label class="block text-xs font-bold text-gray-700 mb-1" for="nama_satuan">
