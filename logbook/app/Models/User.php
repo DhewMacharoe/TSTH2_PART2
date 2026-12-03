@@ -15,9 +15,9 @@ class User extends Authenticatable
     protected $fillable = [
         'name',
         'email',
+        'username',
         'password',
         'role',
-        'status',
         'force_logout',
         'department_id',
         'division_id',
@@ -41,6 +41,11 @@ class User extends Authenticatable
             'password'         => 'hashed',
             'birth_date'       => 'date',
         ];
+    }
+
+    public function credential()
+    {
+        return $this->hasOne(UserCredential::class, 'user_id');
     }
 
     /*
@@ -147,6 +152,14 @@ class User extends Authenticatable
         );
     }
 
+    public function division()
+    {
+        return $this->belongsTo(
+            Division::class,
+            'division_id'
+        );
+    }
+
     /**
      * Nama tampilan tanpa nama personal untuk akun manajerial operasional yang diwariskan.
      */
@@ -183,11 +196,11 @@ class User extends Authenticatable
 
     public function isApproved(): bool
     {
-        return ($this->status ?? 'approved') === 'approved';
+        return true;
     }
 
     public function isPending(): bool
     {
-        return ($this->status ?? 'approved') === 'pending';
+        return false;
     }
 }

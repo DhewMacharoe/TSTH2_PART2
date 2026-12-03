@@ -197,7 +197,8 @@
                     <span class="material-symbols-rounded">folder_special</span>
                     <span>Manajemen Project</span>
                 </a>
-                <a href="{{ route('admin.targets.index') }}" class="sidebar-link {{ request()->routeIs('admin.targets*') ? 'active' : '' }}">
+                <a href="{{ route('kepala_departemen.targets.index') }}"
+                class="sidebar-link {{ request()->routeIs('kepala_departemen.targets*') ? 'active' : '' }}">
                     <span class="material-symbols-rounded">flag</span>
                     <span>Target & Sasaran</span>
                 </a>
@@ -227,10 +228,6 @@
                 <a href="{{ route('kepala_divisi.dashboard') }}" class="sidebar-link {{ request()->routeIs('kepala_divisi.dashboard') ? 'active' : '' }}">
                     <span class="material-symbols-rounded">dashboard</span>
                     <span>Dashboard</span>
-                </a>
-                <a href="{{ route('kepala_divisi.my_logbooks.create') }}" class="sidebar-link {{ request()->routeIs('kepala_divisi.my_logbooks.create') ? 'active' : '' }}">
-                    <span class="material-symbols-rounded">edit_note</span>
-                    <span>Isi Logbook</span>
                 </a>
                 <a href="{{ route('kepala_divisi.my_logbooks.index') }}" class="sidebar-link {{ request()->routeIs('kepala_divisi.my_logbooks.index') || request()->routeIs('kepala_divisi.my_logbooks.show') || request()->routeIs('kepala_divisi.my_logbooks.edit') ? 'active' : '' }}">
                     <span class="material-symbols-rounded">assignment</span>
@@ -267,10 +264,6 @@
                     <span class="material-symbols-rounded">dashboard</span>
                     <span>Dashboard</span>
                 </a>
-                <a href="{{ route('employee.logbooks.create') }}" class="sidebar-link {{ request()->routeIs('employee.logbooks.create') ? 'active' : '' }}">
-                    <span class="material-symbols-rounded">edit_note</span>
-                    <span>Isi Logbook</span>
-                </a>
                 <a href="{{ route('employee.logbooks.index') }}" class="sidebar-link {{ request()->routeIs('employee.logbooks.index') || request()->routeIs('employee.logbooks.show') || request()->routeIs('employee.logbooks.edit') ? 'active' : '' }}">
                     <span class="material-symbols-rounded">assignment</span>
                     <span>Logbook Saya</span>
@@ -302,27 +295,11 @@
                     <span class="material-symbols-rounded">corporate_fare</span>
                     <span>Departemen & Divisi</span>
                 </a>
-                <a href="{{ route('admin.targets.index') }}" class="sidebar-link {{ request()->routeIs('admin.targets*') ? 'active' : '' }}">
-                    <span class="material-symbols-rounded">flag</span>
-                    <span>Target & Sasaran</span>
-                </a>
-                <a href="{{ route('kepala_departemen.logbooks.index') }}" class="sidebar-link {{ request()->routeIs('kepala_departemen.logbooks*') ? 'active' : '' }}">
-                    <span class="material-symbols-rounded">rate_review</span>
-                    <span>Review Logbook</span>
-                </a>
-
                 <p class="px-4 text-[11px] font-bold text-white/40 uppercase tracking-wider mb-1 mt-6">Sistem Lain</p>
                 <a href="{{ route('sso.jump', ['portal' => 'pengunjung', 'target' => '/web-management/home']) }}" target="_blank" class="sidebar-link justify-between">
                     <div class="flex items-center gap-2.5">
                         <span class="material-symbols-rounded">web</span>
                         <span>Manajemen Web</span>
-                    </div>
-                    <span class="text-[9px] bg-white/10 text-white/60 px-1.5 py-0.5 rounded font-mono">↗</span>
-                </a>
-                <a href="{{ route('sso.jump', ['portal' => 'katalog', 'target' => '/admin/plants']) }}" target="_blank" class="sidebar-link justify-between">
-                    <div class="flex items-center gap-2.5">
-                        <span class="material-symbols-rounded">eco</span>
-                        <span>Katalog Tanaman</span>
                     </div>
                     <span class="text-[9px] bg-white/10 text-white/60 px-1.5 py-0.5 rounded font-mono">↗</span>
                 </a>
@@ -353,6 +330,12 @@
                     @if($pendingPermintaan > 0)
                         <span class="bg-red-500 text-white text-xs font-bold px-2 py-0.5 rounded-full shadow-sm animate-pulse">{{ $pendingPermintaan }}</span>
                     @endif
+                </a>
+
+                <p class="px-4 text-xs font-bold text-white/40 uppercase tracking-widest mb-1 mt-6">Logbook Karyawan</p>
+                <a href="{{ route('dashboard') }}" class="sidebar-link active">
+                    <span class="material-symbols-rounded">assignment</span>
+                    <span>Logbook Saya</span>
                 </a>
             @endif
         </nav>
@@ -387,27 +370,6 @@
             </div>
 
             <div class="flex items-center gap-2 sm:gap-3">
-                {{-- Tombol Aksi Cepat: Isi Logbook Langsung --}}
-                @if(Auth::user()->role === 'kepala_divisi')
-                    <a
-                        href="{{ route('kepala_divisi.my_logbooks.create') }}"
-                        class="inline-flex items-center gap-1.5 bg-[#054439] hover:bg-[#032e26] text-white px-3.5 py-2 rounded-xl font-semibold text-xs shadow-sm transition"
-                        title="Isi Logbook Harian"
-                    >
-                        <span class="material-symbols-rounded" style="font-size:18px;">edit_note</span>
-                        <span>Isi Logbook</span>
-                    </a>
-                @elseif(in_array(Auth::user()->role, ['employee', 'karyawan', 'agronom', 'leader']))
-                    <a
-                        href="{{ route('employee.logbooks.create') }}"
-                        class="inline-flex items-center gap-1.5 bg-[#054439] hover:bg-[#032e26] text-white px-3.5 py-2 rounded-xl font-semibold text-xs shadow-sm transition"
-                        title="Isi Logbook Harian"
-                    >
-                        <span class="material-symbols-rounded" style="font-size:18px;">edit_note</span>
-                        <span>Isi Logbook</span>
-                    </a>
-                @endif
-
                 {{-- Notification Dropdown Popover (Tidak Redirect Langsung) --}}
                 @include('partials.notification-dropdown')
 

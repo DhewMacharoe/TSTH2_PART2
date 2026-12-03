@@ -7,6 +7,7 @@ use App\Http\Controllers\CommentController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DivisionController;
 use App\Http\Controllers\DepartmentController;
+use App\Http\Controllers\EmailOtpController;
 use App\Http\Controllers\LeaderLogbookController;
 use App\Http\Controllers\LogbookController;
 use App\Http\Controllers\ProjectController;
@@ -17,6 +18,7 @@ use App\Http\Controllers\KepalaDivisiMyLogbookController;
 use App\Http\Controllers\KepalaDepartemenLogbookController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\TargetController;
+use App\Http\Controllers\NotificationController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -40,19 +42,14 @@ Route::get('/hub-auth', function (\Illuminate\Http\Request $request) {
 
     $user = \App\Models\User::where('email', $email)->first();
     if (!$user) {
-        if (str_contains($email, 'kadiv')) {
-            $user = \App\Models\User::where('role', 'kepala_divisi')->first();
-        } elseif (str_contains($email, 'kadep')) {
-            $user = \App\Models\User::where('role', 'kepala_departemen')->first();
-        } elseif (str_contains($email, 'admin')) {
-            $user = \App\Models\User::where('role', 'admin')->first();
-        } elseif (str_contains($email, 'pimpinan')) {
-            $user = \App\Models\User::where('role', 'pimpinan')->first();
+        $userCred = \App\Models\UserCredential::where('email', $email)->orWhere('username', $email)->first();
+        if ($userCred && $userCred->user_id) {
+            $user = \App\Models\User::find($userCred->user_id);
         }
     }
 
     if (!$user) {
-        return redirect()->route('login')->with('error', 'Akun tidak ditemukan di Logbook.');
+        return redirect()->route('login')->with('error', 'Akun dengan email ' . $email . ' tidak ditemukan di sistem Logbook. Silakan hubungi Administrator.');
     }
 
     \Illuminate\Support\Facades\Auth::login($user, true);
@@ -113,6 +110,41 @@ Route::middleware(['auth'])->group(function () {
     Route::post('/profile', [\App\Http\Controllers\ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [\App\Http\Controllers\ProfileController::class, 'destroy'])->name('profile.destroy');
 
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | OTP PROFIL
+    |--------------------------------------------------------------------------
+    */
+
+    // Verifikasi email baru
+    Route::post('/profile/email-otp/send', [EmailOtpController::class, 'sendNewEmailOtp'])
+        ->name('profile.email-otp.send');
+
+    Route::get('/profile/email-otp', [EmailOtpController::class, 'showNewEmailOtp'])
+        ->name('profile.email-otp.form');
+
+    Route::post('/profile/email-otp/verify', [EmailOtpController::class, 'verifyNewEmailOtp'])
+        ->name('profile.email-otp.verify');
+
+    // Ubah password melalui Profil
+    Route::post('/profile/password-otp/send', [EmailOtpController::class, 'sendProfilePasswordOtp'])
+        ->name('profile.password-otp.send');
+
+    Route::get('/profile/password-otp', [EmailOtpController::class, 'showProfilePasswordOtp'])
+        ->name('profile.password-otp.form');
+
+    Route::post('/profile/password-otp/verify', [EmailOtpController::class, 'verifyProfilePasswordOtp'])
+        ->name('profile.password-otp.verify');
+
+    Route::get('/profile/password/change', [EmailOtpController::class, 'showProfilePasswordChange'])
+        ->name('profile.password.change.form');
+
+    Route::put('/profile/password/change', [EmailOtpController::class, 'updateProfilePassword'])
+        ->name('profile.password.change');
+
+
     /*
     |--------------------------------------------------------------------------
     | ADMIN
@@ -166,47 +198,6 @@ Route::middleware(['auth'])->group(function () {
         )->name('admin.departments.divisions.destroy');
     });
 
-    /*
-    |--------------------------------------------------------------------------
-    | TARGET DAN SUB-TARGET
-    |--------------------------------------------------------------------------
-    */
-
-    Route::middleware(['role:admin,kepala_departemen'])->group(function () {
-
-        Route::resource('/admin/targets', TargetController::class)
-            ->names('admin.targets');
-
-        Route::get(
-            '/admin/targets/{target}/sub-targets',
-            [SubTargetController::class, 'index']
-        )->name('admin.targets.sub-targets.index');
-
-        Route::get(
-            '/admin/targets/{target}/sub-targets/create',
-            [SubTargetController::class, 'create']
-        )->name('admin.targets.sub-targets.create');
-
-        Route::post(
-            '/admin/targets/{target}/sub-targets',
-            [SubTargetController::class, 'store']
-        )->name('admin.targets.sub-targets.store');
-
-        Route::get(
-            '/admin/targets/{target}/sub-targets/{subTarget}/edit',
-            [SubTargetController::class, 'edit']
-        )->name('admin.targets.sub-targets.edit');
-
-        Route::put(
-            '/admin/targets/{target}/sub-targets/{subTarget}',
-            [SubTargetController::class, 'update']
-        )->name('admin.targets.sub-targets.update');
-
-        Route::delete(
-            '/admin/targets/{target}/sub-targets/{subTarget}',
-            [SubTargetController::class, 'destroy']
-        )->name('admin.targets.sub-targets.destroy');
-    });
 
     /*
     |--------------------------------------------------------------------------
@@ -284,6 +275,59 @@ Route::middleware(['auth'])->group(function () {
             '/kepala-departemen/projects/{project}',
             [ProjectController::class, 'destroy']
         )->name('kepala_departemen.projects.destroy');
+
+
+
+    /*
+    |--------------------------------------------------------------------------
+    | TARGET DAN SUB-TARGET KEPALA DEPARTEMEN
+    |--------------------------------------------------------------------------
+    */
+
+    Route::middleware(['role:kepala_departemen'])->group(function () {
+
+        // Manajemen Scope & Target
+        Route::resource(
+            '/kepala-departemen/targets',
+            TargetController::class
+        )->names('kepala_departemen.targets');
+
+        // Daftar SubTarget
+        Route::get(
+            '/kepala-departemen/targets/{target}/sub-targets',
+            [SubTargetController::class, 'index']
+        )->name('kepala_departemen.targets.sub-targets.index');
+
+        // Form Tambah SubTarget
+        Route::get(
+            '/kepala-departemen/targets/{target}/sub-targets/create',
+            [SubTargetController::class, 'create']
+        )->name('kepala_departemen.targets.sub-targets.create');
+
+        // Simpan SubTarget
+        Route::post(
+            '/kepala-departemen/targets/{target}/sub-targets',
+            [SubTargetController::class, 'store']
+        )->name('kepala_departemen.targets.sub-targets.store');
+
+        // Form Edit SubTarget
+        Route::get(
+            '/kepala-departemen/targets/{target}/sub-targets/{subTarget}/edit',
+            [SubTargetController::class, 'edit']
+        )->name('kepala_departemen.targets.sub-targets.edit');
+
+        // Update SubTarget
+        Route::put(
+            '/kepala-departemen/targets/{target}/sub-targets/{subTarget}',
+            [SubTargetController::class, 'update']
+        )->name('kepala_departemen.targets.sub-targets.update');
+
+        // Hapus SubTarget
+        Route::delete(
+            '/kepala-departemen/targets/{target}/sub-targets/{subTarget}',
+            [SubTargetController::class, 'destroy']
+        )->name('kepala_departemen.targets.sub-targets.destroy');
+    });
 
     
     /*
@@ -392,7 +436,59 @@ Route::middleware(['auth'])->group(function () {
         '/leader/logbooks/{logbook}/comments',
         [CommentController::class, 'store']
     )->name('leader.logbooks.comments.store');
+
+    /*
+    |--------------------------------------------------------------------------
+    | NOTIFICATIONS
+    |--------------------------------------------------------------------------
+    */
+    Route::post('/notifications/{id}/read', [NotificationController::class, 'markAsRead'])->name('notifications.read');
+    Route::post('/notifications/read-all', [NotificationController::class, 'markAllAsRead'])->name('notifications.read-all');
 });
+
+/*
+|--------------------------------------------------------------------------
+| FALLBACK STORAGE PUBLIK
+|--------------------------------------------------------------------------
+| Melayani file dari storage/app/public ketika symlink public/storage tidak tersedia.
+*/
+
+Route::get('/files/{path}', function (string $path) {
+    $baseDir = realpath(storage_path('app/public'));
+    if (! $baseDir) {
+        abort(404);
+    }
+
+    $normalizedPath = str_replace(['\\', "\0"], ['/', ''], ltrim($path, '/'));
+    $fullPath = realpath($baseDir . DIRECTORY_SEPARATOR . $normalizedPath);
+
+    if (
+        ! $fullPath ||
+        ! str_starts_with($fullPath, $baseDir . DIRECTORY_SEPARATOR) ||
+        ! is_file($fullPath)
+    ) {
+        abort(404);
+    }
+
+    $mimeType = @mime_content_type($fullPath) ?: 'application/octet-stream';
+    $size = @filesize($fullPath);
+
+    $headers = [
+        'Content-Type' => $mimeType,
+        'Cache-Control' => 'public, max-age=86400',
+    ];
+    if ($size !== false) {
+        $headers['Content-Length'] = (string) $size;
+    }
+
+    return response()->stream(function () use ($fullPath) {
+        $stream = @fopen($fullPath, 'rb');
+        if ($stream !== false) {
+            fpassthru($stream);
+            fclose($stream);
+        }
+    }, 200, $headers);
+})->where('path', '.*')->name('storage.public');
 
 /*
 |--------------------------------------------------------------------------

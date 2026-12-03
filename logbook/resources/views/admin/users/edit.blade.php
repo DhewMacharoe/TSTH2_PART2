@@ -62,7 +62,7 @@
                     {{-- NAMA --}}
                     <div class="mb-4">
                         <label for="name" class="block mb-2 font-medium text-gray-700">
-                            Nama Lengkap <span class="text-red-500">*</span>
+                            Nama Lengkap 
                         </label>
                         <input
                             type="text"
@@ -77,59 +77,37 @@
                         @enderror
                     </div>
 
-                    {{-- EMAIL --}}
+                    {{-- EMAIL / USERNAME --}}
                     <div class="mb-4">
-                        <label for="email" class="block mb-2 font-medium text-gray-700">
-                            Email <span class="text-red-500">*</span>
+                        <label for="login_input" class="block mb-2 font-medium text-gray-700">
+                            Email / Username 
                         </label>
                         <input
-                            type="email"
-                            name="email"
-                            id="email"
-                            value="{{ old('email', $user->email) }}"
+                            type="text"
+                            name="login_input"
+                            id="login_input"
+                            value="{{ old('login_input', $user->username ?: $user->email) }}"
                             autocomplete="off"
                             class="w-full border-gray-300 rounded-lg focus:border-blue-500 focus:ring-blue-500"
+                            placeholder="Masukkan email atau username"
                             required
                         >
+                        @error('login_input')
+                            <p class="text-red-500 text-sm mt-1">{{ $message }}</p>
+                        @enderror
                         @error('email')
+                            <p class="text-red-500 text-sm mt-1">{{ $message }}</p>
+                        @enderror
+                        @error('username')
                             <p class="text-red-500 text-sm mt-1">{{ $message }}</p>
                         @enderror
                     </div>
 
                     {{-- STATUS PERSETUJUAN (APPROVAL) --}}
-                    <div class="mb-5 p-4 rounded-xl bg-amber-50/70 border border-amber-200">
-                        <label for="status" class="block mb-1.5 font-bold text-gray-800">
-                            Status Persetujuan Akun (Approval) <span class="text-red-500">*</span>
-                        </label>
-                        <p class="text-xs text-gray-500 mb-2.5">
-                            Ubah menjadi "Disetujui (Approved)" untuk mengaktifkan akun dan memberikan hak akses menu.
-                        </p>
-
-                        <select
-                            name="status"
-                            id="status"
-                            class="w-full border-gray-300 rounded-lg focus:border-blue-500 focus:ring-blue-500 font-semibold"
-                            required
-                        >
-                            <option value="approved" @selected(old('status', $user->status ?? 'approved') === 'approved') class="text-emerald-700 font-bold">
-                                &#x2714; Disetujui (Approved) - Aktif
-                            </option>
-                            <option value="pending" @selected(old('status', $user->status) === 'pending') class="text-amber-700 font-semibold">
-                                &#x23F3; Menunggu Persetujuan (Pending)
-                            </option>
-                            <option value="rejected" @selected(old('status', $user->status) === 'rejected') class="text-red-700 font-semibold">
-                                &#x2716; Ditolak (Rejected)
-                            </option>
-                        </select>
-                        @error('status')
-                            <p class="text-red-500 text-sm mt-1">{{ $message }}</p>
-                        @enderror
-                    </div>
-
                     {{-- ROLE SELECTION (TERSTRUKTUR) --}}
                     <div class="mb-5 p-4 rounded-xl bg-gray-50 border border-gray-200">
                         <label for="role-select" class="block mb-1.5 font-bold text-gray-800">
-                            Role Pengguna <span class="text-red-500">*</span>
+                            Role Pengguna 
                         </label>
                         <p class="text-xs text-gray-500 mb-3">
                             Pilih jenis role: PIC (Gudang/Lab), Kepala Departemen, Kepala Divisi, atau Karyawan Lapangan.

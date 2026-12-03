@@ -1,77 +1,49 @@
 <x-app-layout>
 
     <x-slot name="header">
+        <div class="max-w-7xl mx-auto">
+            <div class="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <h2 class="text-xl font-semibold text-gray-800">
+                        Logbook Saya
+                    </h2>
 
-        <div class="flex justify-between items-center">
-
-            <h2 class="font-semibold text-xl text-gray-800">
-
-                Logbook Saya
-
-            </h2>
-
-
-            <a
-                href="{{ route('employee.logbooks.create') }}"
-                class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg"
-            >
-
-                + Tambah Logbook
-
-            </a>
-
-        </div>
-
-    </x-slot>
-
-
-    <div class="py-12">
-
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-
-
-            {{-- SUCCESS MESSAGE --}}
-
-            @if(session('success'))
-
-                <div class="mb-4 bg-green-100 text-green-700 p-4 rounded-lg">
-
-                    {{ session('success') }}
-
+                    <p class="text-sm text-gray-500 mt-1">
+                        Daftar kegiatan dan laporan harian kerja yang telah dikirim.
+                    </p>
                 </div>
 
-            @endif
-
-
-            {{-- ERROR MESSAGE --}}
-
-            @if(session('error'))
-
-                <div class="mb-4 bg-red-100 text-red-700 p-4 rounded-lg">
-
-                    {{ session('error') }}
-
-                </div>
-
-            @endif
-
-
-            <div class="bg-white shadow rounded-lg p-6">
-
-                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6 pb-4 border-b border-gray-100">
-                    <div>
-                        <h3 class="text-lg font-bold text-gray-800">Logbook Saya</h3>
-                        <p class="text-xs text-gray-500 mt-1">Daftar kegiatan dan laporan harian kerja yang telah dikirim.</p>
-                    </div>
+                <div class="flex items-center gap-2.5">
                     <a
                         href="{{ route('employee.logbooks.create') }}"
-                        class="inline-flex items-center gap-2 bg-[#054439] hover:bg-[#032e26] text-white px-4 py-2.5 rounded-xl font-semibold text-sm shadow-sm transition"
+                        class="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#054439] hover:bg-[#032e26] text-white text-sm font-semibold rounded-xl transition shadow-sm"
                     >
-                        <span class="material-symbols-rounded" style="font-size:20px;">edit_note</span>
-                        <span>Isi Logbook</span>
+                        <span class="material-symbols-rounded" style="font-size:19px;">edit_note</span>
+                        <span>Tambah Logbook</span>
                     </a>
                 </div>
+            </div>
+        </div>
+    </x-slot>
 
+    <div class="py-12 px-4 lg:px-8">
+        <div class="max-w-7xl mx-auto">
+
+            {{-- SUCCESS MESSAGE --}}
+            @if(session('success'))
+                <div class="mb-4 bg-green-100 text-green-700 p-4 rounded-lg">
+                    {{ session('success') }}
+                </div>
+            @endif
+
+            {{-- ERROR MESSAGE --}}
+            @if(session('error'))
+                <div class="mb-4 bg-red-100 text-red-700 p-4 rounded-lg">
+                    {{ session('error') }}
+                </div>
+            @endif
+
+            <div class="bg-white shadow rounded-lg p-6">
                 <div class="overflow-x-auto">
                     <table class="w-full">
 
@@ -192,59 +164,52 @@
                 </td>
 
                                 <td class="p-3 text-center">
+                                    <div class="inline-flex flex-wrap items-center justify-center gap-2">
+                                        {{-- DETAIL --}}
+                                        <a
+                                            href="{{ route(
+                                                'employee.logbooks.show',
+                                                $logbook
+                                            ) }}"
+                                            class="inline-flex items-center justify-center w-20 h-8 px-3 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shadow-sm transition"
+                                        >
+                                            Detail
+                                        </a>
 
+                                        {{-- EDIT DAN HAPUS UNTUK PENDING / REVISION --}}
+                                        @if(in_array($logbook->status, ['pending', 'revision'], true))
+                                            <a
+                                                href="{{ route(
+                                                    'employee.logbooks.edit',
+                                                    $logbook
+                                                ) }}"
+                                                class="inline-flex items-center justify-center w-20 h-8 px-3 bg-yellow-500 hover:bg-yellow-600 text-white text-xs font-semibold rounded-lg shadow-sm transition"
+                                            >
+                                                {{ $logbook->status === 'revision' ? 'Perbaiki' : 'Edit' }}
+                                            </a>
 
-                                    {{-- DETAIL --}}
+                                            <form
+                                                id="delete-form-{{ $logbook->id }}"
+                                                action="{{ route(
+                                                    'employee.logbooks.destroy',
+                                                    $logbook
+                                                ) }}"
+                                                method="POST"
+                                                class="inline-flex m-0"
+                                            >
+                                                @csrf
+                                                @method('DELETE')
 
-                                    <a
-                                        href="{{ route(
-                                            'employee.logbooks.show',
-                                            $logbook
-                                        ) }}"
-                                        class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded"
-                                    >
-
-                                        Detail
-
-                                    </a>
-
-
-            {{-- EDIT DAN HAPUS UNTUK PENDING / REVISION --}}
-            @if(in_array($logbook->status, ['pending', 'revision'], true))
-
-                <a
-                    href="{{ route(
-                        'employee.logbooks.edit',
-                        $logbook
-                    ) }}"
-                    class="bg-yellow-500 hover:bg-yellow-600 text-white px-3 py-1 rounded"
-                >
-                    {{ $logbook->status === 'revision' ? 'Perbaiki' : 'Edit' }}
-                </a>
-
-                <form
-                    id="delete-form-{{ $logbook->id }}"
-                    action="{{ route(
-                        'employee.logbooks.destroy',
-                        $logbook
-                    ) }}"
-                    method="POST"
-                    class="inline"
-                >
-                    @csrf
-                    @method('DELETE')
-
-                    <button
-                        type="button"
-                        onclick="openDeleteModal({{ $logbook->id }})"
-                        class="bg-red-600 hover:bg-red-700 text-white px-3 py-1 rounded"
-                    >
-                        Hapus
-                    </button>
-                </form>
-
-            @endif
-
+                                                <button
+                                                    type="button"
+                                                    onclick="openDeleteModal({{ $logbook->id }})"
+                                                    class="inline-flex items-center justify-center w-20 h-8 px-3 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-lg shadow-sm transition"
+                                                >
+                                                    Hapus
+                                                </button>
+                                            </form>
+                                        @endif
+                                    </div>
                                 </td>
 
 
@@ -264,13 +229,6 @@
                                         </div>
                                         <p class="font-medium text-gray-700">Belum ada logbook.</p>
                                         <p class="text-xs text-gray-400 mt-1 max-w-sm">Anda belum mencatat kegiatan logbook hari ini. Mulai laporkan kegiatan kerja Anda sekarang.</p>
-                                        <a
-                                            href="{{ route('employee.logbooks.create') }}"
-                                            class="inline-flex items-center gap-1.5 mt-4 bg-[#054439] hover:bg-[#032e26] text-white px-4 py-2 rounded-lg text-xs font-semibold shadow-sm transition"
-                                        >
-                                            <span class="material-symbols-rounded" style="font-size:17px;">edit_note</span>
-                                            <span>Isi Logbook Sekarang</span>
-                                        </a>
                                     </div>
                                 </td>
 
@@ -327,9 +285,6 @@
             <p class="text-gray-500 text-center mt-2 leading-relaxed">
                 Apakah kamu yakin ingin menghapus logbook ini?
                 <br>
-                <span class="text-sm text-red-500 font-medium">
-                    Tindakan ini tidak dapat dibatalkan.
-                </span>
             </p>
 
             {{-- BUTTONS --}}

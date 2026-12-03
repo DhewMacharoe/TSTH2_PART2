@@ -48,7 +48,6 @@ class RegisteredUserController extends Controller
             'email'        => $request->email,
             'password'     => Hash::make($request->password),
             'role'         => 'employee',
-            'status'       => 'pending',
             'force_logout' => false,
         ]);
 
@@ -67,7 +66,7 @@ class RegisteredUserController extends Controller
         $user = Auth::user();
 
         // Jika user sudah disetujui, arahkan ke dashboard
-        if ($user && $user->status === 'approved') {
+        if ($user && $user->isApproved()) {
             return redirect()->route('dashboard');
         }
 

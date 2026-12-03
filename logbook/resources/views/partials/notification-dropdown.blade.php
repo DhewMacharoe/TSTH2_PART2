@@ -2,11 +2,35 @@
     use Carbon\Carbon;
     use Illuminate\Support\Facades\DB;
     use Illuminate\Support\Facades\Schema;
+    use App\Services\BirthdayNotificationService;
 
     $user = auth()->user();
     $notifications = [];
     $urlGudang = rtrim(config('app.url_gudang', env('URL_GUDANG', 'http://localhost:8002')), '/');
 
+    // Automatically check and dispatch birthday notifications for today if needed
+    try {
+        if ($user) {
+            BirthdayNotificationService::checkAndDispatchTodayBirthdays();
+        }
+    } catch (\Throwable $e) {}
+
+    // 1. Fetch Birthday Notifications from database for current user (only unread notifications)
+    $dbBirthdayNotifications = [];
+    $dbUnreadCount = 0;
+    try {
+        if ($user && Schema::hasTable('notifications')) {
+            $dbBirthdayNotifications = $user->unreadNotifications()
+                ->where('type', \App\Notifications\BirthdayNotification::class)
+                ->latest()
+                ->take(10)
+                ->get();
+
+            $dbUnreadCount = $dbBirthdayNotifications->count();
+        }
+    } catch (\Throwable $e) {}
+
+    // 2. Fetch Warehouse / Escalation Notifications
     try {
         if ($user && Schema::hasTable('permintaan_barangs')) {
             $pending = DB::table('permintaan_barangs')
@@ -85,7 +109,7 @@
                         ];
                     }
                 }
-                // 2. ESKALASI 3x24 JAM (>= 72 JAM) -> KEPALA DIVISI (ADMINISTRASI UNTUK GA, GENOMIC UNTUK RDI) & PIMPINAN
+                // 2. ESKALASI 3x24 JAM (>= 72 JAM) -> KEPALA DIVISI & PIMPINAN
                 elseif ($hours >= 72) {
                     $shouldAdd = false;
                     $targetKadiv = $isGA ? 'Divisi Administrasi (GA)' : 'Divisi Genomic (RdI)';
@@ -213,11 +237,95 @@
         }
     } catch (\Throwable $e) {}
 
-    $notifCount = count($notifications);
+    // Total unread notifications count: Warehouse items count + unread birthday DB notifications
+    $warehouseNotifCount = count($notifications);
+    $totalBadgeCount = $warehouseNotifCount + $dbUnreadCount;
 @endphp
 
-{{-- Notifikasi Dropdown Komponen Interaktif (Tidak Redirect Langsung) --}}
-<div class="relative" x-data="{ notifOpen: false }" @click.away="notifOpen = false">
+{{-- Notifikasi Dropdown Komponen Interaktif --}}
+<div class="relative" x-data="{
+    notifOpen: false,
+    selectedBirthday: null,
+    birthdayModalOpen: false,
+    unreadCount: {{ $totalBadgeCount }},
+    birthdayNotifCount: {{ count($dbBirthdayNotifications) }},
+    markAsRead(id) {
+        fetch('{{ url('/notifications') }}/' + id + '/read', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                'Accept': 'application/json'
+            }
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                const item = document.getElementById('notif-item-' + id);
+                if (item) {
+                    item.style.transition = 'all 0.3s ease';
+                    item.style.opacity = '0';
+                    item.style.transform = 'translateX(20px)';
+                    setTimeout(() => {
+                        item.remove();
+                        this.birthdayNotifCount = Math.max(0, this.birthdayNotifCount - 1);
+                        if (this.birthdayNotifCount === 0) {
+                            const header = document.getElementById('birthday-header');
+                            if (header) header.remove();
+                            if ({{ $warehouseNotifCount }} === 0) {
+                                const emptyEl = document.getElementById('notif-empty-state');
+                                if (emptyEl) emptyEl.style.display = 'block';
+                            }
+                        }
+                    }, 300);
+                }
+                if (this.selectedBirthday && this.selectedBirthday.id === id) {
+                    this.birthdayModalOpen = false;
+                }
+                this.unreadCount = Math.max(0, this.unreadCount - 1);
+            }
+        })
+        .catch(err => console.error(err));
+    },
+    markAllRead() {
+        fetch('{{ route('notifications.read-all') }}', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                'Accept': 'application/json'
+            }
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.success) {
+                document.querySelectorAll('.birthday-notif-item').forEach(el => {
+                    el.style.transition = 'all 0.3s ease';
+                    el.style.opacity = '0';
+                    el.style.transform = 'translateX(20px)';
+                    setTimeout(() => el.remove(), 300);
+                });
+                const header = document.getElementById('birthday-header');
+                if (header) {
+                    setTimeout(() => header.remove(), 300);
+                }
+                this.birthdayNotifCount = 0;
+                this.unreadCount = {{ $warehouseNotifCount }};
+                if ({{ $warehouseNotifCount }} === 0) {
+                    setTimeout(() => {
+                        const emptyEl = document.getElementById('notif-empty-state');
+                        if (emptyEl) emptyEl.style.display = 'block';
+                    }, 350);
+                }
+            }
+        })
+        .catch(err => console.error(err));
+    },
+    viewDetail(data) {
+        this.selectedBirthday = data;
+        this.birthdayModalOpen = true;
+    }
+}" @click.away="notifOpen = false">
     {{-- Tombol Lonceng --}}
     <button 
         @click="notifOpen = !notifOpen" 
@@ -227,11 +335,12 @@
         aria-label="Notifikasi"
     >
         <span class="material-symbols-rounded" style="font-size:20px;">notifications</span>
-        @if($notifCount > 0)
-            <span class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-[10px] font-extrabold rounded-full flex items-center justify-center shadow-md animate-pulse">
-                {{ $notifCount > 9 ? '9+' : $notifCount }}
+        <template x-if="unreadCount > 0">
+            <span 
+                x-text="unreadCount > 9 ? '9+' : unreadCount"
+                class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-[10px] font-extrabold rounded-full flex items-center justify-center shadow-md animate-pulse">
             </span>
-        @endif
+        </template>
     </button>
 
     {{-- Dropdown Popover --}}
@@ -250,68 +359,272 @@
         <div class="px-5 py-3.5 border-b border-gray-100 bg-gray-50/50 flex items-center justify-between">
             <div class="flex items-center gap-2">
                 <span class="material-symbols-rounded text-primary text-xl">notifications_active</span>
-                <h3 class="font-bold text-gray-900 text-sm">Notifikasi & Eskalasi</h3>
+                <h3 class="font-bold text-gray-900 text-sm">Notifikasi</h3>
             </div>
-            @if($notifCount > 0)
-                <span class="text-[11px] font-extrabold bg-red-100 text-red-700 px-2 py-0.5 rounded-full">
-                    {{ $notifCount }} Perlu Perhatian
-                </span>
-            @else
-                <span class="text-[11px] font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
-                    Tertangani
-                </span>
-            @endif
+            <div class="flex items-center gap-2">
+                @if($dbUnreadCount > 0)
+                    <button 
+                        @click="markAllRead()" 
+                        type="button" 
+                        class="text-[10px] font-semibold text-blue-600 hover:text-blue-800 transition"
+                        title="Tandai semua notifikasi sudah dibaca"
+                    >
+                        Tandai Semua Dibaca
+                    </button>
+                @endif
+                <template x-if="unreadCount > 0">
+                    <span class="text-[11px] font-extrabold bg-red-100 text-red-700 px-2 py-0.5 rounded-full" x-text="unreadCount + ' Baru'">
+                    </span>
+                </template>
+                <template x-if="unreadCount === 0">
+                    <span class="text-[11px] font-medium text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">
+                        Semua Terbaca
+                    </span>
+                </template>
+            </div>
         </div>
 
         {{-- Daftar Notifikasi --}}
         <div class="max-h-96 overflow-y-auto divide-y divide-gray-100 custom-scrollbar">
-            @forelse($notifications as $n)
-                <div class="p-4 hover:bg-gray-50/80 transition-colors {{ $n['card_bg'] }}">
-                    <div class="flex items-start gap-3">
-                        <div class="w-8 h-8 rounded-lg {{ $n['icon_color'] }} flex items-center justify-center shrink-0 mt-0.5">
-                            <span class="material-symbols-rounded" style="font-size:18px;">{{ $n['icon'] }}</span>
-                        </div>
-                        <div class="flex-1 min-w-0">
-                            <div class="flex items-center justify-between gap-2 mb-1">
-                                <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded border {{ $n['badge_color'] }}">
-                                    {{ $n['badge'] }}
-                                </span>
-                                <span class="text-[10px] text-gray-400 font-medium shrink-0">
-                                    {{ $n['time_ago'] }}
-                                </span>
-                            </div>
+            {{-- 1. Notifikasi Ulang Tahun Karyawan --}}
+            @if(count($dbBirthdayNotifications) > 0)
+                <div id="birthday-header" class="bg-gray-50/70 px-4 py-1.5 text-[10px] font-bold tracking-wider text-gray-500 uppercase flex items-center gap-1.5">
+                    <span class="material-symbols-rounded text-xs text-[#054439]">cake</span>
+                    <span>Ulang Tahun Karyawan</span>
+                </div>
+                @foreach($dbBirthdayNotifications as $notif)
+                    @php
+                        $data = $notif->data;
+                        $empName = $data['employee_name'] ?? 'Karyawan';
+                        $empDept = $data['employee_department'] ?? '';
+                        $empDiv = $data['employee_division'] ?? '';
+                        $empPhoto = $data['employee_photo'] ?? null;
+                        $birthDate = $data['birth_date'] ?? '';
+                        $greeting = $data['message'] ?? '';
+                        $detailJson = json_encode([
+                            'id' => $notif->id,
+                            'name' => $empName,
+                            'department' => $empDept,
+                            'division' => $empDiv,
+                            'photo' => $empPhoto ? asset('storage/' . $empPhoto) : null,
+                            'birth_date' => $birthDate,
+                            'message' => $greeting,
+                            'time_ago' => $notif->created_at->diffForHumans(),
+                        ]);
+                    @endphp
+                    <div 
+                        id="notif-item-{{ $notif->id }}" 
+                        class="p-4 hover:bg-gray-50/80 transition-colors birthday-notif-item bg-emerald-50/60 border-l-4 border-l-[#054439]"
+                    >
+                        <div class="flex items-start gap-3">
+                            {{-- Foto / Icon Kue --}}
+                            @if($empPhoto)
+                                <img src="{{ asset('storage/' . $empPhoto) }}" alt="{{ $empName }}" class="w-9 h-9 rounded-full object-cover shrink-0 mt-0.5 ring-2 ring-[#054439]/40">
+                            @else
+                                <div class="w-9 h-9 rounded-xl bg-emerald-100 text-[#054439] flex items-center justify-center shrink-0 mt-0.5 shadow-sm">
+                                    <span class="material-symbols-rounded" style="font-size:20px;">cake</span>
+                                </div>
+                            @endif
 
-                            <p class="text-xs font-bold text-gray-900 leading-snug">
-                                {{ $n['barang'] }} <span class="text-gray-500 font-normal">({{ $n['qty'] }})</span>
-                            </p>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center justify-between gap-2 mb-1">
+                                    <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded border bg-emerald-100 text-[#054439] border-emerald-200 flex items-center gap-1">
+                                        <span class="material-symbols-rounded text-[11px]">celebration</span>
+                                        Ulang Tahun
+                                    </span>
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="unread-indicator w-2 h-2 rounded-full bg-[#054439]"></span>
+                                        <span class="text-[10px] text-gray-400 font-medium shrink-0">
+                                            {{ $notif->created_at->diffForHumans() }}
+                                        </span>
+                                    </div>
+                                </div>
 
-                            <p class="text-[11px] text-gray-500 mt-0.5">
-                                Pemohon: <strong class="text-gray-700">{{ $n['pemohon'] }}</strong> &bull; <span class="text-primary font-medium">{{ $n['kategori'] }}</span>
-                            </p>
+                                <p class="text-xs font-bold text-gray-900 leading-snug">
+                                    Selamat Ulang Tahun, <span class="text-[#054439]">{{ $empName }}</span>! 🎂
+                                </p>
 
-                            <p class="text-[11px] text-gray-600 mt-1 leading-relaxed bg-white/70 p-1.5 rounded-lg border border-gray-100">
-                                {{ $n['message'] }}
-                            </p>
+                                @if($empDiv || $empDept)
+                                    <p class="text-[11px] text-gray-500 mt-0.5">
+                                        {{ $empDiv ? $empDiv : $empDept }}
+                                    </p>
+                                @endif
 
-                            <div class="mt-2 flex items-center justify-end">
-                                <a href="{{ $urlGudang }}/permintaan" class="inline-flex items-center gap-1 px-2.5 py-1 bg-white hover:bg-gray-100 text-primary border border-gray-200 rounded-lg text-[10px] font-bold shadow-sm transition-all group">
-                                    <span>Tinjau Permintaan</span>
-                                    <span class="material-symbols-rounded text-xs group-hover:translate-x-0.5 transition-transform">arrow_forward</span>
-                                </a>
+                                <p class="text-[11px] text-gray-600 mt-1 leading-relaxed bg-white/80 p-2 rounded-lg border border-emerald-100 shadow-2xs">
+                                    {{ Str::limit($greeting, 110) }}
+                                </p>
+
+                                <div class="mt-2.5 flex items-center justify-between gap-2">
+                                    <button 
+                                        type="button" 
+                                        @click="viewDetail({{ $detailJson }})"
+                                        class="inline-flex items-center gap-1 text-[11px] font-semibold text-[#054439] transition"
+                                    >
+                                        <span class="material-symbols-rounded text-sm">visibility</span>
+                                        <span>Lihat Detail</span>
+                                    </button>
+
+                                    <button 
+                                        type="button" 
+                                        @click="markAsRead('{{ $notif->id }}')"
+                                        class="mark-read-btn inline-flex items-center gap-1 px-2.5 py-1 bg-white hover:bg-gray-100 text-gray-700 border border-gray-200 rounded-lg text-[10px] font-semibold shadow-2xs transition"
+                                    >
+                                        <span class="material-symbols-rounded text-xs text-[#054439]">done_all</span>
+                                        <span>Tandai Sudah Dibaca</span>
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     </div>
+                @endforeach
+            @endif
+
+            {{-- 2. Notifikasi Permintaan Barang / Eskalasi Gudang --}}
+            @if(count($notifications) > 0)
+                <div class="bg-gray-50/70 px-4 py-1.5 text-[10px] font-bold tracking-wider text-gray-500 uppercase flex items-center gap-1.5">
+                    <span class="material-symbols-rounded text-xs text-blue-500">inventory_2</span>
+                    <span>Permintaan Barang & Eskalasi</span>
                 </div>
-            @empty
-                <div class="py-10 px-6 text-center text-gray-400">
-                    <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 mx-auto flex items-center justify-center mb-2">
-                        <span class="material-symbols-rounded text-2xl">check_circle</span>
+                @foreach($notifications as $n)
+                    <div class="p-4 hover:bg-gray-50/80 transition-colors {{ $n['card_bg'] }}">
+                        <div class="flex items-start gap-3">
+                            <div class="w-8 h-8 rounded-lg {{ $n['icon_color'] }} flex items-center justify-center shrink-0 mt-0.5">
+                                <span class="material-symbols-rounded" style="font-size:18px;">{{ $n['icon'] }}</span>
+                            </div>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center justify-between gap-2 mb-1">
+                                    <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded border {{ $n['badge_color'] }}">
+                                        {{ $n['badge'] }}
+                                    </span>
+                                    <span class="text-[10px] text-gray-400 font-medium shrink-0">
+                                        {{ $n['time_ago'] }}
+                                    </span>
+                                </div>
+
+                                <p class="text-xs font-bold text-gray-900 leading-snug">
+                                    {{ $n['barang'] }} <span class="text-gray-500 font-normal">({{ $n['qty'] }})</span>
+                                </p>
+
+                                <p class="text-[11px] text-gray-500 mt-0.5">
+                                    Pemohon: <strong class="text-gray-700">{{ $n['pemohon'] }}</strong> &bull; <span class="text-primary font-medium">{{ $n['kategori'] }}</span>
+                                </p>
+
+                                <p class="text-[11px] text-gray-600 mt-1 leading-relaxed bg-white/70 p-1.5 rounded-lg border border-gray-100">
+                                    {{ $n['message'] }}
+                                </p>
+
+                                <div class="mt-2 flex items-center justify-end">
+                                    <a href="{{ $urlGudang }}/permintaan" class="inline-flex items-center gap-1 px-2.5 py-1 bg-white hover:bg-gray-100 text-primary border border-gray-200 rounded-lg text-[10px] font-bold shadow-sm transition-all group">
+                                        <span>Tinjau Permintaan</span>
+                                        <span class="material-symbols-rounded text-xs group-hover:translate-x-0.5 transition-transform">arrow_forward</span>
+                                    </a>
+                                </div>
+                            </div>
+                        </div>
                     </div>
-                    <p class="text-xs font-bold text-gray-700">Semua Permintaan Tertangani</p>
-                    <p class="text-[11px] text-gray-400 mt-0.5">Tidak ada permintaan tertunda yang membutuhkan eskalasi saat ini.</p>
+                @endforeach
+            @endif
+
+            {{-- State Kosong Jika Tidak Ada Notifikasi Sama Sekali --}}
+            <div id="notif-empty-state" class="py-10 px-6 text-center text-gray-400" style="{{ (count($dbBirthdayNotifications) === 0 && count($notifications) === 0) ? '' : 'display:none;' }}">
+                <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 mx-auto flex items-center justify-center mb-2">
+                    <span class="material-symbols-rounded text-2xl">check_circle</span>
                 </div>
-            @endforelse
+                <p class="text-xs font-bold text-gray-700">Tidak Ada Notifikasi Baru</p>
+                <p class="text-[11px] text-gray-400 mt-0.5">Semua notifikasi dan tugas Anda sudah tertangani dengan baik.</p>
+            </div>
         </div>
+    </div>
 
+    {{-- MODAL DETAIL NOTIFIKASI ULANG TAHUN --}}
+    <div 
+        x-show="birthdayModalOpen" 
+        x-transition:enter="transition ease-out duration-200" 
+        x-transition:enter-start="opacity-0" 
+        x-transition:enter-end="opacity-100" 
+        x-transition:leave="transition ease-in duration-150" 
+        x-transition:leave-start="opacity-100" 
+        x-transition:leave-end="opacity-0" 
+        class="fixed inset-0 z-50 flex items-center justify-center bg-gray-900/60 backdrop-blur-xs p-4" 
+        style="display:none;"
+    >
+        <div 
+            @click.away="birthdayModalOpen = false" 
+            class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-gray-100 overflow-hidden transform transition-all"
+        >
+            {{-- Modal Header --}}
+            <div class="bg-gradient-to-r from-[#054439] via-[#085a4c] to-[#0d7362] px-6 py-6 text-white relative" style="background: linear-gradient(135deg, #054439 0%, #085a4c 50%, #0d7362 100%) !important; color: #ffffff !important;">
+                <button 
+                    @click="birthdayModalOpen = false" 
+                    type="button" 
+                    class="absolute top-4 right-4 text-white/80 hover:text-white transition"
+                    style="color: rgba(255, 255, 255, 0.85) !important; background: transparent; border: none; cursor: pointer;"
+                >
+                    <span class="material-symbols-rounded text-xl" style="color: #ffffff !important;">close</span>
+                </button>
+                <div class="flex items-center gap-3">
+                    <div class="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center text-white text-2xl shadow-inner" style="background-color: rgba(255, 255, 255, 0.2) !important;">
+                        <span style="font-size: 24px; line-height: 1;">🎂</span>
+                    </div>
+                    <div>
+                        <span class="text-xs font-bold tracking-widest uppercase bg-white/20 px-2 py-0.5 rounded-full text-white" style="background-color: rgba(255, 255, 255, 0.25) !important; color: #ffffff !important; display: inline-block;">
+                            Notifikasi
+                        </span>
+                        <h4 class="text-lg font-extrabold text-white mt-1" style="color: #ffffff !important; margin-top: 4px; font-weight: 800;">Ulang Tahun Karyawan</h4>
+                    </div>
+                </div>
+            </div>
+
+            {{-- Modal Body --}}
+            <template x-if="selectedBirthday">
+                <div class="p-6">
+                    <div class="flex items-center gap-4 mb-4 pb-4 border-b border-gray-100">
+                        <template x-if="selectedBirthday.photo">
+                            <img :src="selectedBirthday.photo" :alt="selectedBirthday.name" class="w-14 h-14 rounded-full object-cover ring-4 ring-emerald-100">
+                        </template>
+                        <template x-if="!selectedBirthday.photo">
+                            <div class="w-14 h-14 rounded-full bg-emerald-100 text-[#054439] flex items-center justify-center text-2xl font-bold ring-4 ring-emerald-50">
+                                <span class="material-symbols-rounded text-3xl">cake</span>
+                            </div>
+                        </template>
+                        <div>
+                            <h3 class="text-base font-bold text-gray-900" x-text="selectedBirthday.name"></h3>
+                            <p class="text-xs text-gray-500" x-text="(selectedBirthday.division ? selectedBirthday.division + ' &bull; ' : '') + (selectedBirthday.department || '')"></p>
+                            <p class="text-xs text-[#054439] font-semibold mt-0.5 flex items-center gap-1">
+                                <span class="material-symbols-rounded text-xs">calendar_today</span>
+                                <span x-text="selectedBirthday.birth_date"></span>
+                            </p>
+                        </div>
+                    </div>
+
+                    <div class="bg-gradient-to-br from-emerald-50/60 to-teal-50/40 rounded-xl p-4 border border-emerald-100/70 mb-5">
+                        <p class="text-xs font-semibold text-[#054439] mb-1 flex items-center gap-1">
+                            <span class="material-symbols-rounded text-sm text-[#054439]">celebration</span>
+                            Ucapan Selamat & Doa:
+                        </p>
+                        <p class="text-sm text-gray-700 leading-relaxed italic" x-text="'“' + selectedBirthday.message + '”'"></p>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-3 pt-2">
+                        <button 
+                            type="button" 
+                            @click="markAsRead(selectedBirthday.id)" 
+                            class="inline-flex items-center gap-1.5 px-4 py-2 bg-[#054439] hover:bg-[#032e26] text-white rounded-xl text-xs font-bold transition shadow-sm"
+                        >
+                            <span class="material-symbols-rounded text-sm">done_all</span>
+                            <span>Tandai Sudah Dibaca</span>
+                        </button>
+
+                        <button 
+                            type="button" 
+                            @click="birthdayModalOpen = false" 
+                            class="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-bold transition"
+                        >
+                            Tutup
+                        </button>
+                    </div>
+                </div>
+            </template>
+        </div>
     </div>
 </div>

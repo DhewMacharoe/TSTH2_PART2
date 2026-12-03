@@ -48,7 +48,7 @@
                     {{-- TANGGAL --}}
                     <div class="mb-5">
                         <label for="date" class="block mb-2 text-sm font-semibold text-gray-700">
-                            Tanggal & Waktu Kegiatan <span class="text-red-500">*</span>
+                            Tanggal & Waktu Kegiatan 
                         </label>
                         <input
                             type="datetime-local"
@@ -66,7 +66,7 @@
                     {{-- KEGIATAN --}}
                     <div class="mb-5">
                         <label for="activity" class="block mb-2 text-sm font-semibold text-gray-700">
-                            Kegiatan yang Dilakukan <span class="text-red-500">*</span>
+                            Kegiatan yang Dilakukan 
                         </label>
                         <textarea
                             name="activity"

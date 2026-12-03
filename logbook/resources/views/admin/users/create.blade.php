@@ -5,17 +5,9 @@
 {{-- ========================================================= --}}
 
 <x-slot name="header">
-    <div class="flex items-center justify-between">
-        <h2 class="font-semibold text-xl text-gray-800">
-            Tambah User Baru
-        </h2>
-        <a
-            href="{{ route('admin.users.index') }}"
-            class="text-sm text-gray-600 hover:text-gray-900 flex items-center gap-1 transition"
-        >
-            &larr; Kembali ke Daftar User
-        </a>
-    </div>
+    <h2 class="font-semibold text-xl text-gray-800">
+        Tambah User Baru
+    </h2>
 </x-slot>
 
 
@@ -42,7 +34,7 @@
 
                 <div class="mb-4">
                     <label for="name" class="block mb-2 font-medium text-gray-700">
-                        Nama Lengkap <span class="text-red-500">*</span>
+                        Nama Lengkap
                     </label>
 
                     <input
@@ -62,26 +54,32 @@
 
 
                 {{-- ================================================= --}}
-                {{-- EMAIL --}}
+                {{-- EMAIL / USERNAME --}}
                 {{-- ================================================= --}}
 
                 <div class="mb-4">
-                    <label for="email" class="block mb-2 font-medium text-gray-700">
-                        Email <span class="text-red-500">*</span>
+                    <label for="login_input" class="block mb-2 font-medium text-gray-700">
+                        Email / Username
                     </label>
 
                     <input
-                        type="email"
-                        name="email"
-                        id="email"
-                        value="{{ old('email') }}"
+                        type="text"
+                        name="login_input"
+                        id="login_input"
+                        value="{{ old('login_input', old('email')) }}"
                         autocomplete="off"
                         class="w-full border-gray-300 rounded-lg focus:border-blue-500 focus:ring-blue-500"
-                        placeholder="Masukkan email user"
+                        placeholder="Masukkan email atau username user"
                         required
                     >
 
+                    @error('login_input')
+                        <p class="text-red-500 text-sm mt-1">{{ $message }}</p>
+                    @enderror
                     @error('email')
+                        <p class="text-red-500 text-sm mt-1">{{ $message }}</p>
+                    @enderror
+                    @error('username')
                         <p class="text-red-500 text-sm mt-1">{{ $message }}</p>
                     @enderror
                 </div>
@@ -94,7 +92,7 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                     <div>
                         <label for="password" class="block mb-2 font-medium text-gray-700">
-                            Password <span class="text-red-500">*</span>
+                            Password
                         </label>
 
                         <input
@@ -114,7 +112,7 @@
 
                     <div>
                         <label for="password_confirmation" class="block mb-2 font-medium text-gray-700">
-                            Konfirmasi Password <span class="text-red-500">*</span>
+                            Konfirmasi Password
                         </label>
 
                         <input
@@ -130,40 +128,12 @@
 
 
                 {{-- ================================================= --}}
-                {{-- STATUS APPROVAL --}}
-                {{-- ================================================= --}}
-
-                <div class="mb-4">
-                    <label for="status" class="block mb-2 font-medium text-gray-700">
-                        Status Akun
-                    </label>
-
-                    <select
-                        name="status"
-                        id="status"
-                        class="w-full border-gray-300 rounded-lg focus:border-blue-500 focus:ring-blue-500"
-                    >
-                        <option value="approved" @selected(old('status', 'approved') === 'approved')>
-                            Disetujui (Approved) - Pengguna langsung aktif
-                        </option>
-                        <option value="pending" @selected(old('status') === 'pending')>
-                            Menunggu Persetujuan (Pending)
-                        </option>
-                    </select>
-
-                    @error('status')
-                        <p class="text-red-500 text-sm mt-1">{{ $message }}</p>
-                    @enderror
-                </div>
-
-
-                {{-- ================================================= --}}
                 {{-- ROLE SELECTION (TERSTRUKTUR) --}}
                 {{-- ================================================= --}}
 
                 <div class="mb-5 p-4 rounded-xl bg-gray-50 border border-gray-200">
                     <label for="role-select" class="block mb-1.5 font-bold text-gray-800">
-                        Pilih Role Pengguna <span class="text-red-500">*</span>
+                        Pilih Role Pengguna
                     </label>
                     <p class="text-xs text-gray-500 mb-3">
                         Pilih jenis role: PIC (Gudang/Lab), Kepala Departemen, Kepala Divisi, atau Karyawan Lapangan.
@@ -587,8 +557,8 @@ document.addEventListener('DOMContentLoaded', function () {
             return;
         }
 
-        // KEPALA DIVISI & EMPLOYEE
-        if (role === 'kepala_divisi' || role === 'employee') {
+        // KEPALA DIVISI
+        if (role === 'kepala_divisi') {
             departmentContainer.classList.remove('hidden');
             departmentRequired.classList.remove('hidden');
             departmentSelect.required = true;
@@ -604,6 +574,24 @@ document.addEventListener('DOMContentLoaded', function () {
 
             filterDivisions();
             updateCodePreview();
+            return;
+        }
+
+        // EMPLOYEE (KARYAWAN) - Tidak perlu Departemen dan Divisi saat Create User
+        if (role === 'employee') {
+            departmentContainer.classList.add('hidden');
+            departmentRequired.classList.add('hidden');
+            departmentSelect.value = '';
+            departmentSelect.required = false;
+
+            divisionContainer.classList.add('hidden');
+            divisionRequired.classList.add('hidden');
+            divisionSelect.value = '';
+            divisionSelect.required = false;
+
+            joinYearContainer.classList.add('hidden');
+            joinYearInput.required = false;
+            codePreviewContainer.classList.add('hidden');
             return;
         }
 
