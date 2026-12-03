@@ -66,6 +66,13 @@
     @endif
 
     {{-- Overview Stats --}}
+    <div class="mb-5 p-3.5 rounded-xl bg-blue-50/70 border border-blue-200/80 text-xs text-blue-900 flex items-start gap-2.5">
+        <span class="material-symbols-rounded text-blue-600 text-lg shrink-0 mt-0.5">help</span>
+        <div>
+            <span class="font-bold">Panduan Singkat:</span>
+            <span class="text-blue-800"><strong>Daftar Satuan</strong> adalah unit ukuran barang (contoh: Karung, Kilogram, Botol, Liter). <strong>Aturan Konversi</strong> dipakai agar sistem otomatis menghitung kesetaraan stok (contoh: <em>1 Karung = 50 Kilogram</em>).</span>
+        </div>
+    </div>
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         @if(auth()->user()->isPicGudang())
             <div class="bg-white p-5 rounded-xl border border-primary ring-1 ring-primary bg-primary/[0.02] shadow-sm">

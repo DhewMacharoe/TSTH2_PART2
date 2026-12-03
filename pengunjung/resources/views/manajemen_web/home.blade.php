@@ -56,25 +56,25 @@
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
-                        <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-2">Badge / Label Kecil Hero</label>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-2">Label Kecil di Atas Judul</label>
                         <input type="text" name="home_hero_badge"
                             class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all text-sm font-medium bg-gray-50/50 hover:bg-white" 
                             placeholder="Contoh: Kawasan Riset Unggulan Nasional"
                             value="{{ $konten['home_hero_badge']->value ?? '' }}">
-                        <p class="text-[11px] text-gray-400 mt-1.5">Teks kecil melayang di atas judul utama.</p>
+                        <p class="text-[11px] text-gray-400 mt-1.5">Teks singkat yang tampil tepat di atas judul utama beranda.</p>
                     </div>
 
                     <div>
-                        <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-2">Judul Utama Hero</label>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-2">Judul Utama Beranda</label>
                         <input type="text" name="home_hero_title"
                             class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all text-sm font-semibold bg-gray-50/50 hover:bg-white" 
                             placeholder="Contoh: Taman Sains dan Teknologi Herbal dan Hortikultura"
                             value="{{ $konten['home_hero_title']->value ?? '' }}">
-                        <p class="text-[11px] text-gray-400 mt-1.5">Kalimat utama yang paling mencolok di halaman beranda.</p>
+                        <p class="text-[11px] text-gray-400 mt-1.5">Kalimat utama yang paling mencolok saat pengunjung membuka website.</p>
                     </div>
 
                     <div class="md:col-span-2">
-                        <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-2">Deskripsi Lengkap Hero</label>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-2">Kalimat Pengantar Beranda</label>
                         <textarea name="home_hero_desc" rows="3"
                             class="w-full p-4 border-2 border-gray-200 rounded-xl focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all text-sm leading-relaxed bg-gray-50/50 hover:bg-white resize-none"
                             placeholder="Tuliskan gambaran ringkas mengenai pusat riset herbal TSTH2...">{{ $konten['home_hero_desc']->value ?? '' }}</textarea>
@@ -692,10 +692,10 @@
                 <div class="flex justify-between items-start mb-6 border-b border-gray-100 pb-4">
                     <div>
                         <div class="flex items-center gap-1.5 text-primary font-bold text-sm mb-1">
-                            <span class="material-symbols-rounded text-base">photo_library</span> Galeri Slider
+                            <span class="material-symbols-rounded text-base">photo_library</span> Foto Latar Utama
                         </div>
-                        <h2 class="text-lg font-extrabold text-gray-900">Foto Latar Belakang Hero</h2>
-                        <p class="text-xs text-gray-400">Gambar yang bergantian tampil di latar layar pembuka beranda.</p>
+                        <h2 class="text-lg font-extrabold text-gray-900">Foto Latar Layar Pembuka</h2>
+                        <p class="text-xs text-gray-400">Foto yang tampil bergantian di bagian paling atas halaman beranda.</p>
                     </div>
                     <button @click="open = true" class="inline-flex items-center gap-1.5 bg-primary hover:bg-primary-900 text-white font-bold py-2 px-3.5 rounded-xl text-xs shadow-sm transition">
                         <span>+</span> Unggah Foto
@@ -757,4 +757,23 @@
             </div>
         </div>
     </div>
+
+    <script>
+        // Pratinjau foto langsung saat memilih file gambar sebelum disimpan
+        document.querySelectorAll('input[type="file"][accept*="image"]').forEach(function (input) {
+            input.addEventListener('change', function (e) {
+                const file = e.target.files && e.target.files[0];
+                if (!file) return;
+                let previewWrap = input.parentElement.querySelector('.live-img-preview');
+                if (!previewWrap) {
+                    previewWrap = document.createElement('div');
+                    previewWrap.className = 'live-img-preview mt-3 flex items-center gap-3 p-2 bg-emerald-50 rounded-xl border border-emerald-200';
+                    previewWrap.innerHTML = '<img class="h-14 w-24 object-cover rounded-lg border border-emerald-200" alt="Pratinjau"><div class="text-[11px] text-emerald-800"><span class="font-bold block">Pratinjau Foto Baru</span>Klik Simpan untuk menerapkan.</div>';
+                    input.parentElement.appendChild(previewWrap);
+                }
+                const img = previewWrap.querySelector('img');
+                img.src = URL.createObjectURL(file);
+            });
+        });
+    </script>
 @endsection
