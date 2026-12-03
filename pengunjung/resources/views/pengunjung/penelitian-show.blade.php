@@ -446,6 +446,7 @@
 
                 {{-- Sidebar --}}
                 <div class="detail-sidebar">
+                    @if($field || $status || $peneliti || $facility || $location)
                     <div class="sc">
                         <h3 style="font-size:.9rem;font-weight:800;color:#0f172a;margin:0 0 1rem 0;display:flex;align-items:center;gap:.5rem;">
                             <span class="material-symbols-rounded" style="font-size:18px;color:#164E3F;">info</span>
@@ -457,6 +458,7 @@
                         @if($facility)<div class="ir"><span class="il">Fasilitas</span><span class="iv">{{ $facility }}</span></div>@endif
                         @if($location)<div class="ir"><span class="il">Lokasi</span><span class="iv">{{ $location }}</span></div>@endif
                     </div>
+                    @endif
 
                     <a href="{{ route('penelitian') }}"
                        style="display:flex;align-items:center;justify-content:center;gap:6px;background:#164E3F;color:white;font-weight:800;font-size:.88rem;padding:.85rem 1.5rem;border-radius:1rem;text-decoration:none;text-align:center;margin-bottom:1.25rem;box-shadow:0 4px 14px rgba(22,78,63,.25);">

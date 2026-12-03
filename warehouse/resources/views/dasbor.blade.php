@@ -55,12 +55,21 @@
     </div>
     <span class="text-xs text-gray-400">Warehouse Subsystem</span>
 </div>
-<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+@php
+    $stockByUnit = $stats['stock_by_unit'] ?? [];
+    $formatUnitQty = function ($val) {
+        return (float) $val == (int) $val
+            ? number_format((int) $val, 0, ',', '.')
+            : rtrim(rtrim(number_format((float) $val, 2, ',', '.'), '0'), ',');
+    };
+@endphp
+
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
     <div class="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm flex items-center justify-between">
         <div>
             <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider block">Item Terdaftar</span>
-            <span class="text-2xl font-extrabold text-gray-900 mt-1 block">{{ number_format($stats['total_barang'] ?? 0) }}</span>
-            <span class="text-[11px] text-gray-400 mt-0.5 block">Jenis barang aktif</span>
+            <span class="text-2xl font-extrabold text-gray-900 mt-1 block">{{ number_format($stats['total_barang'] ?? 0) }} <span class="text-sm font-semibold text-gray-500">Item</span></span>
+            <span class="text-[11px] text-gray-400 mt-0.5 block">Dalam {{ number_format($stats['total_kategori'] ?? 0) }} kategori aktif</span>
         </div>
         <div class="w-12 h-12 rounded-xl {{ auth()->user()->isPicLab() ? 'bg-purple-50 text-purple-700' : 'bg-emerald-50 text-emerald-700' }} flex items-center justify-center">
             <span class="material-symbols-rounded text-2xl">{{ auth()->user()->isPicLab() ? 'biotech' : 'inventory_2' }}</span>
@@ -68,12 +77,30 @@
     </div>
 
     <div class="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm flex items-center justify-between">
-        <div>
-            <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider block">Total Stok Fisik</span>
-            <span class="text-2xl font-extrabold text-gray-900 mt-1 block">{{ number_format($stats['total_stok'] ?? 0) }}</span>
-            <span class="text-[11px] text-gray-400 mt-0.5 block">Akumulasi seluruh batch</span>
+        <div class="min-w-0 pr-2">
+            <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider block">Stok Tersedia</span>
+            @if(count($stockByUnit) === 1)
+                @php
+                    $onlyUnit = array_key_first($stockByUnit);
+                    $onlyQty  = $stockByUnit[$onlyUnit];
+                @endphp
+                <span class="text-2xl font-extrabold text-gray-900 mt-1 block">
+                    {{ $formatUnitQty($onlyQty) }} <span class="text-sm font-semibold text-gray-600">{{ $onlyUnit }}</span>
+                </span>
+                <span class="text-[11px] text-gray-400 mt-0.5 block">Dari {{ number_format($stats['active_batches'] ?? 0) }} batch aktif</span>
+            @elseif(count($stockByUnit) > 1)
+                <span class="text-2xl font-extrabold text-gray-900 mt-1 block">
+                    {{ number_format($stats['active_batches'] ?? 0) }} <span class="text-sm font-semibold text-gray-500">Batch</span>
+                </span>
+                <span class="text-[11px] text-gray-500 mt-0.5 block truncate">
+                    {{ count($stockByUnit) }} jenis satuan (rincian di bawah)
+                </span>
+            @else
+                <span class="text-2xl font-extrabold text-gray-900 mt-1 block">0 <span class="text-sm font-semibold text-gray-500">Batch</span></span>
+                <span class="text-[11px] text-gray-400 mt-0.5 block">Belum ada stok aktif</span>
+            @endif
         </div>
-        <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center">
+        <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
             <span class="material-symbols-rounded text-2xl">stacks</span>
         </div>
     </div>
@@ -82,7 +109,7 @@
         <div>
             <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider block">Antrean Permintaan</span>
             <span class="text-2xl font-extrabold {{ ($stats['pending_request'] ?? 0) > 0 ? 'text-amber-600' : 'text-gray-900' }} mt-1 block">
-                {{ number_format($stats['pending_request'] ?? 0) }}
+                {{ number_format($stats['pending_request'] ?? 0) }} <span class="text-sm font-semibold {{ ($stats['pending_request'] ?? 0) > 0 ? 'text-amber-500' : 'text-gray-500' }}">Pengajuan</span>
             </span>
             <span class="text-[11px] {{ ($stats['pending_request'] ?? 0) > 0 ? 'text-amber-600 font-semibold' : 'text-gray-400' }} mt-0.5 block">
                 {{ ($stats['pending_request'] ?? 0) > 0 ? 'Perlu tindakan / approval' : 'Semua permintaan diproses' }}
@@ -95,15 +122,40 @@
 
     <div class="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm flex items-center justify-between">
         <div>
-            <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider block">Master Satuan</span>
-            <span class="text-2xl font-extrabold text-gray-900 mt-1 block">{{ number_format($stats['total_satuan'] ?? 0) }}</span>
-            <span class="text-[11px] text-gray-400 mt-0.5 block">Satuan & rumus konversi</span>
+            <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider block">Stok Habis / Kadaluarsa</span>
+            <span class="text-2xl font-extrabold {{ ($stats['urgent_items'] ?? 0) > 0 ? 'text-red-600' : 'text-gray-900' }} mt-1 block">
+                {{ number_format($stats['urgent_items'] ?? 0) }} <span class="text-sm font-semibold {{ ($stats['urgent_items'] ?? 0) > 0 ? 'text-red-500' : 'text-gray-500' }}">Batch</span>
+            </span>
+            <span class="text-[11px] {{ ($stats['urgent_items'] ?? 0) > 0 ? 'text-red-600 font-semibold' : 'text-gray-400' }} mt-0.5 block">
+                {{ ($stats['urgent_items'] ?? 0) > 0 ? 'Perlu restock atau pengecekan' : 'Semua batch dalam kondisi aman' }}
+            </span>
         </div>
-        <div class="w-12 h-12 rounded-xl bg-gray-100 text-gray-700 flex items-center justify-center">
-            <span class="material-symbols-rounded text-2xl">straighten</span>
+        <div class="w-12 h-12 rounded-xl {{ ($stats['urgent_items'] ?? 0) > 0 ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-600' }} flex items-center justify-center">
+            <span class="material-symbols-rounded text-2xl">{{ ($stats['urgent_items'] ?? 0) > 0 ? 'warning' : 'verified' }}</span>
         </div>
     </div>
 </div>
+
+{{-- Rincian Total Stok Fisik per Satuan (agar satuan selalu jelas dan tidak tercampur) --}}
+@if(!empty($stockByUnit))
+<div class="mb-6 bg-white p-4 sm:p-5 rounded-2xl border border-gray-200 shadow-sm">
+    <div class="flex items-center justify-between gap-2 mb-3">
+        <div class="flex items-center gap-2">
+            <span class="material-symbols-rounded text-blue-600 text-lg">scale</span>
+            <h3 class="text-xs font-bold text-gray-700 uppercase tracking-wider">Rincian Total Stok Fisik per Satuan</h3>
+        </div>
+        <a href="{{ route('gudang') }}" class="text-xs text-primary hover:underline font-bold">Lihat Detail Barang →</a>
+    </div>
+    <div class="flex flex-wrap gap-2.5">
+        @foreach($stockByUnit as $unitName => $unitQty)
+            <div class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gray-50 border border-gray-200">
+                <span class="text-sm font-extrabold text-gray-900">{{ $formatUnitQty($unitQty) }}</span>
+                <span class="text-xs font-bold text-blue-700 bg-blue-50 border border-blue-100 px-2 py-0.5 rounded-md">{{ $unitName }}</span>
+            </div>
+        @endforeach
+    </div>
+</div>
+@endif
 
 {{-- Actionable Alert Banner jika ada antrean permintaan atau stok perlu perhatian --}}
 @if(($stats['pending_request'] ?? 0) > 0 || ($stats['urgent_items'] ?? 0) > 0)
@@ -120,6 +172,21 @@
             </div>
         </div>
         <span class="material-symbols-rounded text-amber-700 group-hover:translate-x-1 transition-transform">arrow_forward</span>
+    </a>
+    @endif
+
+    @if(($stats['urgent_items'] ?? 0) > 0)
+    <a href="{{ route('gudang') }}" class="flex items-center justify-between gap-4 p-4 rounded-2xl bg-red-50 border border-red-200 hover:bg-red-100/70 transition-colors group">
+        <div class="flex items-center gap-3">
+            <span class="w-10 h-10 rounded-xl bg-red-500 text-white flex items-center justify-center shrink-0">
+                <span class="material-symbols-rounded text-xl">inventory</span>
+            </span>
+            <div>
+                <p class="text-sm font-extrabold text-red-950">{{ $stats['urgent_items'] }} Batch Stok Habis / Kadaluarsa</p>
+                <p class="text-xs text-red-800">Klik untuk memeriksa daftar barang yang perlu restock atau tindak lanjut.</p>
+            </div>
+        </div>
+        <span class="material-symbols-rounded text-red-700 group-hover:translate-x-1 transition-transform">arrow_forward</span>
     </a>
     @endif
 </div>

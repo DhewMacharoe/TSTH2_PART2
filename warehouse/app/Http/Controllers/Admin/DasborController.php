@@ -5,9 +5,11 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Barang;
 use App\Models\BarangBatch;
+use App\Models\KategoriBarang;
 use App\Models\PermintaanBarang;
 use App\Models\SatuanBarang;
 use App\Models\AktivitasGudang;
+use App\Services\StockFormatter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -26,62 +28,82 @@ class DasborController extends Controller
         // Statistik operasional gudang per role PIC (Lab / Gudang)
         $stats = [
             'total_barang'    => 0,
-            'total_stok'      => 0,
+            'total_kategori'  => 0,
+            'active_batches'  => 0,
+            'stock_by_unit'   => [],
             'pending_request' => 0,
             'total_satuan'    => 0,
             'urgent_items'    => 0,
         ];
 
-        if ($user->isPicLab()) {
-            $stats['total_barang']    = Barang::where('jenis_barang', 'lab')->count();
-            $stats['total_stok']      = BarangBatch::whereHas('barang', fn($q) => $q->where('jenis_barang', 'lab'))->sum('stok');
-            $stats['pending_request'] = PermintaanBarang::where('jenis_barang', 'lab')
+        $jenisScope = $user->isPicLab() ? 'lab' : ($user->isPicGudang() ? 'lapangan' : null);
+
+        if ($jenisScope !== null) {
+            $stats['total_barang']    = Barang::where('jenis_barang', $jenisScope)->count();
+            $stats['total_kategori']  = KategoriBarang::where('jenis_barang', $jenisScope)->count();
+            $stats['pending_request'] = PermintaanBarang::where('jenis_barang', $jenisScope)
                 ->whereIn('status', ['Menunggu Approval', 'Menunggu Pengambilan', 'Menunggu Verifikasi Pengembalian', 'Pending (Jadwal Ulang)'])
                 ->count();
-            $stats['total_satuan']    = SatuanBarang::where('jenis_barang', 'lab')->count();
-            $stats['urgent_items']    = BarangBatch::whereHas('barang', fn($q) => $q->where('jenis_barang', 'lab'))
-                ->where(function($q) {
-                    $q->where('stok', '<=', 0)
-                      ->orWhere(fn($s) => $s->where('stok', '>', 0)->whereNotNull('tanggal_kadaluarsa')->where('tanggal_kadaluarsa', '<', now()->startOfDay()));
-                })->count();
+            $stats['total_satuan']    = SatuanBarang::where('jenis_barang', $jenisScope)->count();
+
+            $scopedBatches = BarangBatch::with('barang')
+                ->whereHas('barang', fn($q) => $q->where('jenis_barang', $jenisScope))
+                ->get();
+
+            $stats['urgent_items'] = $scopedBatches->filter(function ($batch) {
+                if ((float) ($batch->stok ?? 0) <= 0) {
+                    return true;
+                }
+                return $batch->tanggal_kadaluarsa && $batch->tanggal_kadaluarsa->lt(now()->startOfDay());
+            })->count();
+
+            $stockByUnit = [];
+            $activeBatches = 0;
+            foreach ($scopedBatches as $batch) {
+                if ((float) ($batch->stok ?? 0) <= 0) {
+                    continue;
+                }
+                $activeBatches++;
+                $info = StockFormatter::formatBatch($batch);
+                foreach (($info['grouped'] ?? []) as $unitKey => $qty) {
+                    $unitLabel = StockFormatter::formatSatuanName($unitKey);
+                    $stockByUnit[$unitLabel] = ($stockByUnit[$unitLabel] ?? 0) + (float) $qty;
+                }
+            }
+            arsort($stockByUnit);
+            $stats['active_batches'] = $activeBatches;
+            $stats['stock_by_unit']  = $stockByUnit;
+
+            $keywordActivity = $jenisScope === 'lab' ? '%lab%' : '%gudang%';
             $recentPermintaan = PermintaanBarang::with(['user', 'barang'])
-                ->where('jenis_barang', 'lab')
+                ->where('jenis_barang', $jenisScope)
                 ->latest()
                 ->take(5)
                 ->get();
-            $recentActivities = AktivitasGudang::whereHas('barang', fn($q) => $q->where('jenis_barang', 'lab'))
-                ->orWhere('keterangan', 'like', '%lab%')
-                ->latest()
-                ->take(5)
-                ->get();
-        } elseif ($user->isPicGudang()) {
-            $stats['total_barang']    = Barang::where('jenis_barang', 'lapangan')->count();
-            $stats['total_stok']      = BarangBatch::whereHas('barang', fn($q) => $q->where('jenis_barang', 'lapangan'))->sum('stok');
-            $stats['pending_request'] = PermintaanBarang::where('jenis_barang', 'lapangan')
-                ->whereIn('status', ['Menunggu Approval', 'Menunggu Pengambilan', 'Menunggu Verifikasi Pengembalian', 'Pending (Jadwal Ulang)'])
-                ->count();
-            $stats['total_satuan']    = SatuanBarang::where('jenis_barang', 'lapangan')->count();
-            $stats['urgent_items']    = BarangBatch::whereHas('barang', fn($q) => $q->where('jenis_barang', 'lapangan'))
-                ->where(function($q) {
-                    $q->where('stok', '<=', 0)
-                      ->orWhere(fn($s) => $s->where('stok', '>', 0)->whereNotNull('tanggal_kadaluarsa')->where('tanggal_kadaluarsa', '<', now()->startOfDay()));
-                })->count();
-            $recentPermintaan = PermintaanBarang::with(['user', 'barang'])
-                ->where('jenis_barang', 'lapangan')
-                ->latest()
-                ->take(5)
-                ->get();
-            $recentActivities = AktivitasGudang::whereHas('barang', fn($q) => $q->where('jenis_barang', 'lapangan'))
-                ->orWhere('keterangan', 'like', '%gudang%')
+            $recentActivities = AktivitasGudang::whereHas('barang', fn($q) => $q->where('jenis_barang', $jenisScope))
+                ->orWhere('keterangan', 'like', $keywordActivity)
                 ->latest()
                 ->take(5)
                 ->get();
         } else {
             $stats['total_barang']    = Barang::count();
-            $stats['total_stok']      = BarangBatch::sum('stok');
+            $stats['total_kategori']  = KategoriBarang::count();
             $stats['pending_request'] = PermintaanBarang::where('status', 'Menunggu Approval')->count();
             $stats['total_satuan']    = SatuanBarang::count();
-            $stats['urgent_items']    = 0;
+
+            $allBatches = BarangBatch::with('barang')->where('stok', '>', 0)->get();
+            $stockByUnit = [];
+            foreach ($allBatches as $batch) {
+                $info = StockFormatter::formatBatch($batch);
+                foreach (($info['grouped'] ?? []) as $unitKey => $qty) {
+                    $unitLabel = StockFormatter::formatSatuanName($unitKey);
+                    $stockByUnit[$unitLabel] = ($stockByUnit[$unitLabel] ?? 0) + (float) $qty;
+                }
+            }
+            arsort($stockByUnit);
+            $stats['active_batches'] = $allBatches->count();
+            $stats['stock_by_unit']  = $stockByUnit;
+
             $recentPermintaan = PermintaanBarang::with(['user', 'barang'])
                 ->where('user_id', $user->id)
                 ->latest()

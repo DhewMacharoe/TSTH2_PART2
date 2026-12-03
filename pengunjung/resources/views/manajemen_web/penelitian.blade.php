@@ -217,16 +217,30 @@
                                 </div>
                             </td>
                             <td class="p-4 text-xs">
-                                <span class="font-bold text-gray-700 block">{{ $item->field ?? 'Pemuliaan & Biosains' }}</span>
-                                <span class="text-emerald-700 font-semibold">{{ $item->status_riset ?? 'Aktif Berjalan' }}</span>
+                                <span class="font-bold text-gray-700 block">{{ $item->field ?: '—' }}</span>
+                                <span class="text-emerald-700 font-semibold">{{ $item->status_riset ?: '—' }}</span>
                             </td>
                             <td class="p-4 text-xs">
+                                @php
+                                    $rCount = is_array($item->roadmap) ? count($item->roadmap) : 0;
+                                    $pCount = is_array($item->params) ? count($item->params) : 0;
+                                    $bCount = is_array($item->benchmarks) ? count($item->benchmarks) : 0;
+                                    $mCount = is_array($item->metrics) ? count($item->metrics) : 0;
+                                @endphp
                                 <div class="flex items-center gap-1.5 flex-wrap">
                                     <span class="px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 text-[10px] font-bold">Uraian</span>
-                                    <span class="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 text-[10px] font-bold">Roadmap ({{ is_array($item->roadmap) ? count($item->roadmap) : 'Default' }})</span>
-                                    <span class="px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 text-[10px] font-bold">Params ({{ is_array($item->params) ? count($item->params) : 'Default' }})</span>
-                                    <span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 text-[10px] font-bold">Komparasi</span>
-                                    <span class="px-2 py-0.5 rounded-md bg-teal-50 text-teal-700 text-[10px] font-bold">Metrik</span>
+                                    @if($rCount > 0)
+                                        <span class="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 text-[10px] font-bold">Roadmap ({{ $rCount }})</span>
+                                    @endif
+                                    @if($pCount > 0)
+                                        <span class="px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 text-[10px] font-bold">Params ({{ $pCount }})</span>
+                                    @endif
+                                    @if($bCount > 0)
+                                        <span class="px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 text-[10px] font-bold">Komparasi ({{ $bCount }})</span>
+                                    @endif
+                                    @if($mCount > 0)
+                                        <span class="px-2 py-0.5 rounded-md bg-teal-50 text-teal-700 text-[10px] font-bold">Metrik ({{ $mCount }})</span>
+                                    @endif
                                 </div>
                             </td>
                             <td class="p-4 text-right">
@@ -951,11 +965,11 @@
                         <div class="grid grid-cols-2 gap-3 text-xs">
                             <div class="p-3 rounded-xl bg-gray-50">
                                 <span class="text-gray-400 block font-bold">Peneliti Utama</span>
-                                <span class="font-bold text-gray-800" x-text="activeItem.peneliti || 'Tim Riset TSTH2'"></span>
+                                <span class="font-bold text-gray-800" x-text="activeItem.peneliti || '—'"></span>
                             </div>
                             <div class="p-3 rounded-xl bg-gray-50">
                                 <span class="text-gray-400 block font-bold">Bidang</span>
-                                <span class="font-bold text-gray-800" x-text="activeItem.field || 'Bioteknologi'"></span>
+                                <span class="font-bold text-gray-800" x-text="activeItem.field || '—'"></span>
                             </div>
                         </div>
                         <template x-if="activeItem.tujuan">
