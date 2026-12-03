@@ -213,7 +213,7 @@ class SatuanController extends Controller
             "Konversi satuan {$permintaan->dari_satuan} -> {$permintaan->ke_satuan} (x{$permintaan->multiplier}) [{$jenisLabel} - Kategori: {$permintaan->kategori}] ditambahkan oleh " . Auth::user()->name . "."
         );
 
-        return back()->with('success', 'Konversi satuan berhasil ditambahkan.');
+        return back()->with('success', 'Konversi satuan berhasil ditambahkan.')->with('active_tab', 'konversi');
     }
 
     public function destroyKonversi($id)
@@ -229,6 +229,6 @@ class SatuanController extends Controller
             $ket
         );
 
-        return back()->with('success', 'Konversi satuan berhasil dihapus.');
+        return back()->with('success', 'Konversi satuan berhasil dihapus.')->with('active_tab', 'konversi');
     }
 }
