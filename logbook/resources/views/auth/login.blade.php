@@ -26,7 +26,7 @@
 
 
     {{-- JUDUL --}}
-    <div class="mb-6 text-center">
+    <div class="mb-5 text-center">
 
         <h2 class="text-lg sm:text-xl font-bold tracking-tight text-gray-900">
             Masuk ke Akun
@@ -39,7 +39,7 @@
     </div>
 
 
-    <form method="POST" action="{{ route('login') }}" class="space-y-5">
+    <form method="POST" action="{{ route('login') }}" class="tsth-login-form space-y-4">
 
         @csrf
 
@@ -54,8 +54,8 @@
                 style="color: #000000 !important;"
             />
 
-            <div class="relative mt-2">
-                <span class="tsth-input-icon pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
+            <div class="tsth-input-wrap">
+                <span class="tsth-input-icon">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                     </svg>
@@ -63,7 +63,7 @@
 
                 <input
                     id="login"
-                    class="tsth-login-input tsth-has-left-icon block w-full pl-11 pr-4"
+                    class="tsth-login-input tsth-has-left-icon block w-full"
                     type="text"
                     name="login"
                     value="{{ old('login', old('email')) }}"
@@ -92,8 +92,8 @@
                 style="color: #000000 !important;"
             />
 
-            <div class="relative mt-2">
-                <span class="tsth-input-icon pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3.5">
+            <div class="tsth-input-wrap">
+                <span class="tsth-input-icon">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
                     </svg>
@@ -101,7 +101,7 @@
 
                 <input
                     id="password"
-                    class="tsth-login-input tsth-has-left-icon tsth-has-right-icon block w-full pl-11 pr-11"
+                    class="tsth-login-input tsth-has-left-icon tsth-has-right-icon block w-full"
                     type="password"
                     name="password"
                     placeholder="Masukkan password Anda"
@@ -113,7 +113,7 @@
                     type="button"
                     id="togglePasswordBtn"
                     onclick="togglePasswordVisibility()"
-                    class="tsth-eye-btn absolute inset-y-0 right-0 flex items-center pr-3.5 focus:outline-none"
+                    class="tsth-eye-btn focus:outline-none"
                     aria-label="Tampilkan atau sembunyikan password"
                     title="Tampilkan / Sembunyikan Password"
                 >
@@ -136,11 +136,11 @@
 
 
         {{-- REMEMBER ME & LUPA PASSWORD --}}
-        <div class="flex items-center justify-between gap-3 pt-0.5">
+        <div class="tsth-row-between pt-1">
 
             <label
                 for="remember_me"
-                class="inline-flex items-center cursor-pointer select-none"
+                class="tsth-remember-label"
             >
 
                 <input
@@ -151,7 +151,7 @@
                     style="accent-color: #054439;"
                 >
 
-                <span class="ms-2 text-sm text-gray-600">
+                <span class="text-sm text-gray-600">
                     Remember me
                 </span>
 
@@ -172,11 +172,11 @@
 
 
         {{-- TOMBOL MASUK --}}
-        <div class="pt-1">
+        <div class="pt-1.5">
 
             <button
                 type="submit"
-                class="tsth-btn-primary w-full inline-flex items-center justify-center gap-2 px-5 py-3 text-sm sm:text-base font-semibold tracking-wide cursor-pointer"
+                class="tsth-btn-primary"
             >
                 <span>Masuk</span>
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
