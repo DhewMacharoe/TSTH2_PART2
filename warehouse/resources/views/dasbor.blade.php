@@ -130,8 +130,8 @@
                 <span class="material-symbols-rounded text-xl">warning</span>
             </span>
             <div>
-                <p class="text-sm font-extrabold text-red-950">{{ $stats['urgent_items'] }} Batch Perlu Perhatian</p>
-                <p class="text-xs text-red-800">Stok menipis atau mendekati tanggal kadaluarsa. Cek daftar barang.</p>
+                <p class="text-sm font-extrabold text-red-950">{{ $stats['urgent_items'] }} Batch Stok Habis / Kadaluarsa</p>
+                <p class="text-xs text-red-800">Terdapat barang dengan stok habis atau sudah melewati tanggal kadaluarsa.</p>
             </div>
         </div>
         <span class="material-symbols-rounded text-red-700 group-hover:translate-x-1 transition-transform">arrow_forward</span>
