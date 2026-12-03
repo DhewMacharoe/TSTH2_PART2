@@ -179,60 +179,53 @@
                 </td>
 
                                 <td class="p-3 text-center">
+                                    <div class="inline-flex flex-wrap items-center justify-center gap-2">
+                                        
+                                        <a
+                                            href="<?php echo e(route(
+                                                'employee.logbooks.show',
+                                                $logbook
+                                            )); ?>"
+                                            class="inline-flex items-center justify-center w-20 h-8 px-3 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shadow-sm transition"
+                                        >
+                                            Detail
+                                        </a>
 
+                                        
+                                        <?php if(in_array($logbook->status, ['pending', 'revision'], true)): ?>
+                                            <a
+                                                href="<?php echo e(route(
+                                                    'employee.logbooks.edit',
+                                                    $logbook
+                                                )); ?>"
+                                                class="inline-flex items-center justify-center w-20 h-8 px-3 bg-yellow-500 hover:bg-yellow-600 text-white text-xs font-semibold rounded-lg shadow-sm transition"
+                                            >
+                                                <?php echo e($logbook->status === 'revision' ? 'Perbaiki' : 'Edit'); ?>
 
-                                    
+                                            </a>
 
-                                    <a
-                                        href="<?php echo e(route(
-                                            'employee.logbooks.show',
-                                            $logbook
-                                        )); ?>"
-                                        class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded"
-                                    >
+                                            <form
+                                                id="delete-form-<?php echo e($logbook->id); ?>"
+                                                action="<?php echo e(route(
+                                                    'employee.logbooks.destroy',
+                                                    $logbook
+                                                )); ?>"
+                                                method="POST"
+                                                class="inline-flex m-0"
+                                            >
+                                                <?php echo csrf_field(); ?>
+                                                <?php echo method_field('DELETE'); ?>
 
-                                        Detail
-
-                                    </a>
-
-
-            
-            <?php if(in_array($logbook->status, ['pending', 'revision'], true)): ?>
-
-                <a
-                    href="<?php echo e(route(
-                        'employee.logbooks.edit',
-                        $logbook
-                    )); ?>"
-                    class="bg-yellow-500 hover:bg-yellow-600 text-white px-3 py-1 rounded"
-                >
-                    <?php echo e($logbook->status === 'revision' ? 'Perbaiki' : 'Edit'); ?>
-
-                </a>
-
-                <form
-                    id="delete-form-<?php echo e($logbook->id); ?>"
-                    action="<?php echo e(route(
-                        'employee.logbooks.destroy',
-                        $logbook
-                    )); ?>"
-                    method="POST"
-                    class="inline"
-                >
-                    <?php echo csrf_field(); ?>
-                    <?php echo method_field('DELETE'); ?>
-
-                    <button
-                        type="button"
-                        onclick="openDeleteModal(<?php echo e($logbook->id); ?>)"
-                        class="bg-red-600 hover:bg-red-700 text-white px-3 py-1 rounded"
-                    >
-                        Hapus
-                    </button>
-                </form>
-
-            <?php endif; ?>
-
+                                                <button
+                                                    type="button"
+                                                    onclick="openDeleteModal(<?php echo e($logbook->id); ?>)"
+                                                    class="inline-flex items-center justify-center w-20 h-8 px-3 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-lg shadow-sm transition"
+                                                >
+                                                    Hapus
+                                                </button>
+                                            </form>
+                                        <?php endif; ?>
+                                    </div>
                                 </td>
 
 

@@ -249,19 +249,38 @@
 
                     {{-- FOTO / GAMBAR LANGSUNG --}}
                     @if (!empty($docImages))
+                        @php
+                            $docImageUrls = array_map(
+                                fn ($imgItem) => file_exists(public_path('storage/' . $imgItem))
+                                    ? asset('storage/' . $imgItem)
+                                    : route('storage.public', ['path' => $imgItem]),
+                                $docImages
+                            );
+                        @endphp
+
                         <div class="@if(count($docImages) === 1) max-w-2xl @else grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 @endif">
                             @foreach ($docImages as $imgItem)
                                 @php
-                                    $imageUrl = asset('storage/' . $imgItem);
+                                    $imageUrl = $docImageUrls[$loop->index];
                                 @endphp
 
-                                <div class="rounded-xl overflow-hidden border border-gray-200 bg-white">
+                                <div
+                                    class="relative group rounded-xl overflow-hidden border border-gray-200 bg-white cursor-pointer"
+                                    onclick="openImageModal({{ $loop->index }})"
+                                >
                                     <img
                                         src="{{ $imageUrl }}"
-                                        alt="Dokumentasi Pekerjaan"
-                                        class="block w-full {{ count($docImages) === 1 ? 'max-h-[550px]' : 'h-40 sm:h-48' }} object-contain sm:object-cover mx-auto cursor-pointer hover:opacity-95 transition"
-                                        onclick="openImageModal(this.src)"
+                                        alt="Dokumentasi Pekerjaan {{ $loop->iteration }}"
+                                        class="block w-full {{ count($docImages) === 1 ? 'max-h-[550px]' : 'h-40 sm:h-48' }} object-contain sm:object-cover mx-auto group-hover:opacity-95 transition"
                                     >
+                                    <div class="absolute inset-0 bg-black/0 group-hover:bg-black/20 transition flex items-end justify-end p-2 pointer-events-none">
+                                        <span class="opacity-0 group-hover:opacity-100 transition inline-flex items-center gap-1 px-2 py-1 rounded-md bg-black/70 text-white text-[11px] font-medium">
+                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/>
+                                            </svg>
+                                            <span>Lihat Penuh</span>
+                                        </span>
+                                    </div>
                                 </div>
                             @endforeach
                         </div>
@@ -269,33 +288,87 @@
                         {{-- MODAL MEMPERBESAR FOTO (FULLSCREEN) --}}
                         <div
                             id="imageModal"
-                            class="fixed inset-0 z-50 hidden items-center justify-center bg-black/90 p-4"
+                            class="fixed inset-0 hidden items-center justify-center p-4"
+                            style="z-index: 9999; background-color: rgba(0, 0, 0, 0.92);"
                             onclick="closeImageModal()"
                         >
                             <button
                                 type="button"
                                 onclick="closeImageModal()"
-                                class="fixed top-4 right-4 z-50 w-10 h-10 bg-white/20 hover:bg-white/40 text-white rounded-full flex items-center justify-center text-2xl transition"
+                                class="fixed top-4 right-4 w-10 h-10 rounded-full text-white flex items-center justify-center text-2xl transition cursor-pointer"
+                                style="z-index: 10000; background-color: rgba(255, 255, 255, 0.2);"
                                 aria-label="Tutup"
                             >
                                 &times;
                             </button>
+
+                            @if (count($docImageUrls) > 1)
+                                <button
+                                    type="button"
+                                    onclick="event.stopPropagation(); changeModalImage(-1)"
+                                    class="fixed left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full text-white flex items-center justify-center text-2xl transition cursor-pointer"
+                                    style="z-index: 10000; background-color: rgba(255, 255, 255, 0.2);"
+                                    aria-label="Foto sebelumnya"
+                                >
+                                    &#8249;
+                                </button>
+                                <button
+                                    type="button"
+                                    onclick="event.stopPropagation(); changeModalImage(1)"
+                                    class="fixed right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full text-white flex items-center justify-center text-2xl transition cursor-pointer"
+                                    style="z-index: 10000; background-color: rgba(255, 255, 255, 0.2);"
+                                    aria-label="Foto berikutnya"
+                                >
+                                    &#8250;
+                                </button>
+                                <div
+                                    id="modalImageCounter"
+                                    class="fixed bottom-4 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full text-xs font-semibold text-white"
+                                    style="z-index: 10000; background-color: rgba(0, 0, 0, 0.65);"
+                                ></div>
+                            @endif
+
                             <img
                                 id="modalImage"
                                 src=""
                                 alt="Dokumentasi Pekerjaan"
-                                class="max-w-full max-h-screen object-contain"
+                                class="rounded-lg shadow-2xl"
+                                style="max-width: 95vw; max-height: 90vh; object-fit: contain;"
                                 onclick="event.stopPropagation()"
                             >
                         </div>
 
                         <script>
-                            function openImageModal(src) {
-                                document.getElementById('modalImage').src = src;
+                            const docImageUrls = @json($docImageUrls);
+                            let currentModalImageIndex = 0;
+
+                            function openImageModal(indexOrSrc) {
+                                if (typeof indexOrSrc === 'number' && docImageUrls[indexOrSrc]) {
+                                    currentModalImageIndex = indexOrSrc;
+                                    document.getElementById('modalImage').src = docImageUrls[indexOrSrc];
+                                } else {
+                                    document.getElementById('modalImage').src = indexOrSrc;
+                                }
+
+                                updateModalCounter();
                                 const modal = document.getElementById('imageModal');
                                 modal.classList.remove('hidden');
                                 modal.classList.add('flex');
                                 document.body.style.overflow = 'hidden';
+                            }
+
+                            function changeModalImage(step) {
+                                if (!docImageUrls.length) return;
+                                currentModalImageIndex = (currentModalImageIndex + step + docImageUrls.length) % docImageUrls.length;
+                                document.getElementById('modalImage').src = docImageUrls[currentModalImageIndex];
+                                updateModalCounter();
+                            }
+
+                            function updateModalCounter() {
+                                const counter = document.getElementById('modalImageCounter');
+                                if (counter && docImageUrls.length > 1) {
+                                    counter.textContent = (currentModalImageIndex + 1) + ' / ' + docImageUrls.length;
+                                }
                             }
 
                             function closeImageModal() {
@@ -307,8 +380,15 @@
                             }
 
                             document.addEventListener('keydown', function (event) {
+                                const modal = document.getElementById('imageModal');
+                                if (modal.classList.contains('hidden')) return;
+
                                 if (event.key === 'Escape') {
                                     closeImageModal();
+                                } else if (event.key === 'ArrowLeft') {
+                                    changeModalImage(-1);
+                                } else if (event.key === 'ArrowRight') {
+                                    changeModalImage(1);
                                 }
                             });
                         </script>

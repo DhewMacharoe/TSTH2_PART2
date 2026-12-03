@@ -164,59 +164,52 @@
                 </td>
 
                                 <td class="p-3 text-center">
+                                    <div class="inline-flex flex-wrap items-center justify-center gap-2">
+                                        {{-- DETAIL --}}
+                                        <a
+                                            href="{{ route(
+                                                'employee.logbooks.show',
+                                                $logbook
+                                            ) }}"
+                                            class="inline-flex items-center justify-center w-20 h-8 px-3 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shadow-sm transition"
+                                        >
+                                            Detail
+                                        </a>
 
+                                        {{-- EDIT DAN HAPUS UNTUK PENDING / REVISION --}}
+                                        @if(in_array($logbook->status, ['pending', 'revision'], true))
+                                            <a
+                                                href="{{ route(
+                                                    'employee.logbooks.edit',
+                                                    $logbook
+                                                ) }}"
+                                                class="inline-flex items-center justify-center w-20 h-8 px-3 bg-yellow-500 hover:bg-yellow-600 text-white text-xs font-semibold rounded-lg shadow-sm transition"
+                                            >
+                                                {{ $logbook->status === 'revision' ? 'Perbaiki' : 'Edit' }}
+                                            </a>
 
-                                    {{-- DETAIL --}}
+                                            <form
+                                                id="delete-form-{{ $logbook->id }}"
+                                                action="{{ route(
+                                                    'employee.logbooks.destroy',
+                                                    $logbook
+                                                ) }}"
+                                                method="POST"
+                                                class="inline-flex m-0"
+                                            >
+                                                @csrf
+                                                @method('DELETE')
 
-                                    <a
-                                        href="{{ route(
-                                            'employee.logbooks.show',
-                                            $logbook
-                                        ) }}"
-                                        class="bg-blue-600 hover:bg-blue-700 text-white px-3 py-1 rounded"
-                                    >
-
-                                        Detail
-
-                                    </a>
-
-
-            {{-- EDIT DAN HAPUS UNTUK PENDING / REVISION --}}
-            @if(in_array($logbook->status, ['pending', 'revision'], true))
-
-                <a
-                    href="{{ route(
-                        'employee.logbooks.edit',
-                        $logbook
-                    ) }}"
-                    class="bg-yellow-500 hover:bg-yellow-600 text-white px-3 py-1 rounded"
-                >
-                    {{ $logbook->status === 'revision' ? 'Perbaiki' : 'Edit' }}
-                </a>
-
-                <form
-                    id="delete-form-{{ $logbook->id }}"
-                    action="{{ route(
-                        'employee.logbooks.destroy',
-                        $logbook
-                    ) }}"
-                    method="POST"
-                    class="inline"
-                >
-                    @csrf
-                    @method('DELETE')
-
-                    <button
-                        type="button"
-                        onclick="openDeleteModal({{ $logbook->id }})"
-                        class="bg-red-600 hover:bg-red-700 text-white px-3 py-1 rounded"
-                    >
-                        Hapus
-                    </button>
-                </form>
-
-            @endif
-
+                                                <button
+                                                    type="button"
+                                                    onclick="openDeleteModal({{ $logbook->id }})"
+                                                    class="inline-flex items-center justify-center w-20 h-8 px-3 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-lg shadow-sm transition"
+                                                >
+                                                    Hapus
+                                                </button>
+                                            </form>
+                                        @endif
+                                    </div>
                                 </td>
 
 

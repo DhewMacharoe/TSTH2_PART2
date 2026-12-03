@@ -448,6 +448,50 @@ Route::middleware(['auth'])->group(function () {
 
 /*
 |--------------------------------------------------------------------------
+| FALLBACK STORAGE PUBLIK
+|--------------------------------------------------------------------------
+| Melayani file dari storage/app/public ketika symlink public/storage tidak tersedia.
+*/
+
+Route::get('/files/{path}', function (string $path) {
+    $baseDir = realpath(storage_path('app/public'));
+    if (! $baseDir) {
+        abort(404);
+    }
+
+    $normalizedPath = str_replace(['\\', "\0"], ['/', ''], ltrim($path, '/'));
+    $fullPath = realpath($baseDir . DIRECTORY_SEPARATOR . $normalizedPath);
+
+    if (
+        ! $fullPath ||
+        ! str_starts_with($fullPath, $baseDir . DIRECTORY_SEPARATOR) ||
+        ! is_file($fullPath)
+    ) {
+        abort(404);
+    }
+
+    $mimeType = @mime_content_type($fullPath) ?: 'application/octet-stream';
+    $size = @filesize($fullPath);
+
+    $headers = [
+        'Content-Type' => $mimeType,
+        'Cache-Control' => 'public, max-age=86400',
+    ];
+    if ($size !== false) {
+        $headers['Content-Length'] = (string) $size;
+    }
+
+    return response()->stream(function () use ($fullPath) {
+        $stream = @fopen($fullPath, 'rb');
+        if ($stream !== false) {
+            fpassthru($stream);
+            fclose($stream);
+        }
+    }, 200, $headers);
+})->where('path', '.*')->name('storage.public');
+
+/*
+|--------------------------------------------------------------------------
 | AUTH ROUTES
 |--------------------------------------------------------------------------
 */

@@ -303,13 +303,6 @@
                     </div>
                     <span class="text-[9px] bg-white/10 text-white/60 px-1.5 py-0.5 rounded font-mono">↗</span>
                 </a>
-                <a href="<?php echo e(route('sso.jump', ['portal' => 'katalog', 'target' => '/admin/plants'])); ?>" target="_blank" class="sidebar-link justify-between">
-                    <div class="flex items-center gap-2.5">
-                        <span class="material-symbols-rounded">eco</span>
-                        <span>Katalog Tanaman</span>
-                    </div>
-                    <span class="text-[9px] bg-white/10 text-white/60 px-1.5 py-0.5 rounded font-mono">↗</span>
-                </a>
                 <a href="<?php echo e(route('sso.jump', ['portal' => 'warehouse', 'target' => '/dasbor'])); ?>" target="_blank" class="sidebar-link justify-between">
                     <div class="flex items-center gap-2.5">
                         <span class="material-symbols-rounded">warehouse</span>

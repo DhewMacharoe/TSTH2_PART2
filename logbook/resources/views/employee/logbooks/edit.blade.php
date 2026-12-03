@@ -204,25 +204,48 @@
                                 value="0"
                             >
 
+                            <input
+                                type="hidden"
+                                name="existing_images_submitted"
+                                value="1"
+                            >
+
                             {{-- Area Upload (Kotak Dokumentasi Pekerjaan) --}}
                             <div
                                 id="doc_upload_area"
-                                onclick="document.getElementById('doc_image_input').click()"
+                                onclick="if (!event.target.closest('.doc-preview-card')) document.getElementById('doc_image_input').click()"
                                 class="relative border-2 border-dashed border-gray-300 rounded-xl p-5 text-center cursor-pointer hover:border-blue-400 hover:bg-blue-50/50 bg-white transition group"
                             >
-                                {{-- Grid Preview Foto (menampilkan foto tersimpan atau foto lokal yang dipilih) --}}
+                                {{-- Grid Preview Foto (menampilkan foto tersimpan dan foto lokal baru yang dipilih) --}}
                                 <div
                                     id="doc_preview_grid"
                                     class="{{ empty($existingImages) ? 'hidden' : '' }} grid grid-cols-2 sm:grid-cols-3 gap-3 mb-3"
                                 >
                                     @if (!empty($existingImages))
                                         @foreach ($existingImages as $imgItem)
-                                            <div class="rounded-lg overflow-hidden border border-gray-200 bg-gray-50 h-28 sm:h-32 flex items-center justify-center">
+                                            @php
+                                                $existingImageUrl = file_exists(public_path('storage/' . $imgItem))
+                                                    ? asset('storage/' . $imgItem)
+                                                    : route('storage.public', ['path' => $imgItem]);
+                                            @endphp
+                                            <div class="relative rounded-lg overflow-hidden border border-gray-200 bg-gray-50 h-28 sm:h-32 flex items-center justify-center doc-preview-card existing-doc-card">
+                                                <input type="hidden" name="existing_documentation_images[]" value="{{ $imgItem }}">
                                                 <img
-                                                    src="{{ asset('storage/' . $imgItem) }}"
+                                                    src="{{ $existingImageUrl }}"
                                                     alt="Dokumentasi Tersimpan"
                                                     class="w-full h-full object-cover"
                                                 >
+                                                <button
+                                                    type="button"
+                                                    onclick="event.stopPropagation(); removeExistingDocPhoto(this)"
+                                                    class="absolute top-1.5 right-1.5 z-10 w-6 h-6 rounded-full bg-red-600 hover:bg-red-700 text-white flex items-center justify-center shadow-md transition"
+                                                    title="Hapus foto ini"
+                                                    aria-label="Hapus foto ini"
+                                                >
+                                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/>
+                                                    </svg>
+                                                </button>
                                             </div>
                                         @endforeach
                                     @endif
@@ -432,86 +455,152 @@
 
     {{-- JAVASCRIPT --}}
     <script>
-    function showDocPreviews(files) {
-        if (!files || files.length === 0) return;
+    let selectedDocFiles = [];
+    let docPreviewUrls = [];
 
+    function syncDocFileInput() {
+        const dt = new DataTransfer();
+        selectedDocFiles.forEach((file) => dt.items.add(file));
+        document.getElementById('doc_image_input').files = dt.files;
+    }
+
+    function renderDocPreviews() {
         const grid = document.getElementById('doc_preview_grid');
         const placeholder = document.getElementById('doc_upload_placeholder');
         const fileName = document.getElementById('doc_file_name');
         const removeBtn = document.getElementById('doc_remove_btn');
         const removeInput = document.getElementById('remove_documentation_image');
 
-        grid.innerHTML = '';
-        let validFiles = [];
+        docPreviewUrls.forEach((url) => URL.revokeObjectURL(url));
+        docPreviewUrls = [];
+        grid.querySelectorAll('.new-doc-card').forEach((el) => el.remove());
 
-        Array.from(files).forEach((file) => {
-            if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-                return;
-            }
-            if (file.size > 5 * 1024 * 1024) {
-                return;
-            }
-            validFiles.push(file);
-
+        selectedDocFiles.forEach((file, index) => {
             const div = document.createElement('div');
-            div.className = 'rounded-lg overflow-hidden border border-gray-200 bg-gray-50 h-28 sm:h-32 flex items-center justify-center';
+            div.className = 'relative rounded-lg overflow-hidden border border-gray-200 bg-gray-50 h-28 sm:h-32 flex items-center justify-center doc-preview-card new-doc-card';
+
+            const imgUrl = URL.createObjectURL(file);
+            docPreviewUrls.push(imgUrl);
+
             const img = document.createElement('img');
-            img.src = URL.createObjectURL(file);
+            img.src = imgUrl;
             img.alt = file.name;
             img.className = 'w-full h-full object-cover';
+
+            const removeOneBtn = document.createElement('button');
+            removeOneBtn.type = 'button';
+            removeOneBtn.className = 'absolute top-1.5 right-1.5 z-10 w-6 h-6 rounded-full bg-red-600 hover:bg-red-700 text-white flex items-center justify-center shadow-md transition';
+            removeOneBtn.title = 'Hapus foto ini';
+            removeOneBtn.setAttribute('aria-label', 'Hapus foto ini');
+            removeOneBtn.innerHTML = '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>';
+            removeOneBtn.addEventListener('click', function (e) {
+                e.stopPropagation();
+                removeSingleDocFile(index);
+            });
+
             div.appendChild(img);
+            div.appendChild(removeOneBtn);
             grid.appendChild(div);
         });
 
-        if (validFiles.length > 0) {
+        const existingCount = grid.querySelectorAll('.existing-doc-card').length;
+        const totalCount = existingCount + selectedDocFiles.length;
+
+        if (totalCount > 0) {
             grid.classList.remove('hidden');
             placeholder.classList.add('hidden');
-            fileName.textContent = '📎 ' + validFiles.length + ' foto dipilih';
+            if (selectedDocFiles.length > 0 && existingCount > 0) {
+                fileName.textContent = '📎 ' + existingCount + ' tersimpan, ' + selectedDocFiles.length + ' baru dipilih';
+            } else if (selectedDocFiles.length > 0) {
+                fileName.textContent = '📎 ' + selectedDocFiles.length + ' foto baru dipilih';
+            } else {
+                fileName.textContent = '📎 ' + existingCount + ' foto tersimpan';
+            }
             fileName.classList.remove('hidden');
             removeBtn.classList.remove('hidden');
             if (removeInput) {
                 removeInput.value = '0';
             }
         } else {
-            removeDocPhotos();
+            grid.classList.add('hidden');
+            placeholder.classList.remove('hidden');
+            fileName.classList.add('hidden');
+            removeBtn.classList.add('hidden');
+            if (removeInput) {
+                removeInput.value = '1';
+            }
+        }
+    }
+
+    function appendDocFiles(files) {
+        if (!files || files.length === 0) return;
+
+        const incoming = Array.from(files);
+        let hasInvalid = false;
+
+        incoming.forEach((file) => {
+            if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+                hasInvalid = true;
+                return;
+            }
+
+            const isDuplicate = selectedDocFiles.some(
+                (f) => f.name === file.name && f.size === file.size && f.lastModified === file.lastModified
+            );
+            if (!isDuplicate) {
+                selectedDocFiles.push(file);
+            }
+        });
+
+        syncDocFileInput();
+        renderDocPreviews();
+
+        if (hasInvalid) {
             alert('Pastikan file foto berupa JPG, PNG, atau WebP dan ukuran maks. 5 MB.');
         }
     }
 
+    function removeExistingDocPhoto(btn) {
+        const card = btn.closest('.existing-doc-card');
+        if (card) {
+            card.remove();
+        }
+        renderDocPreviews();
+    }
+
+    function removeSingleDocFile(index) {
+        selectedDocFiles.splice(index, 1);
+        syncDocFileInput();
+        renderDocPreviews();
+    }
+
     function removeDocPhotos() {
+        selectedDocFiles = [];
         document.getElementById('doc_image_input').value = '';
         document.getElementById('doc_camera_input').value = '';
 
         const grid = document.getElementById('doc_preview_grid');
-        grid.innerHTML = '';
-        grid.classList.add('hidden');
+        grid.querySelectorAll('.existing-doc-card').forEach((el) => el.remove());
 
-        document.getElementById('doc_upload_placeholder').classList.remove('hidden');
-        document.getElementById('doc_file_name').classList.add('hidden');
-        document.getElementById('doc_remove_btn').classList.add('hidden');
-
-        const removeInput = document.getElementById('remove_documentation_image');
-        if (removeInput) {
-            removeInput.value = '1';
-        }
+        renderDocPreviews();
     }
 
-    // Input galeri (bisa pilih lebih dari 1 file gambar dari lokal)
+    // Input galeri (bisa pilih lebih dari 1 file gambar dan tambah bertahap)
     document.getElementById('doc_image_input')
         .addEventListener('change', function(e) {
             if (e.target.files && e.target.files.length > 0) {
-                showDocPreviews(e.target.files);
+                appendDocFiles(e.target.files);
+            } else {
+                syncDocFileInput();
             }
         });
 
-    // Input kamera
+    // Input kamera (ditambahkan ke daftar foto yang sudah dipilih)
     document.getElementById('doc_camera_input')
         .addEventListener('change', function(e) {
             if (e.target.files && e.target.files.length > 0) {
-                const dt = new DataTransfer();
-                Array.from(e.target.files).forEach(f => dt.items.add(f));
-                document.getElementById('doc_image_input').files = dt.files;
-                showDocPreviews(e.target.files);
+                appendDocFiles(e.target.files);
+                e.target.value = '';
             }
         });
 
