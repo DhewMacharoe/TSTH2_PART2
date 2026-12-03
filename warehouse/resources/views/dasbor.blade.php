@@ -122,21 +122,6 @@
         <span class="material-symbols-rounded text-amber-700 group-hover:translate-x-1 transition-transform">arrow_forward</span>
     </a>
     @endif
-
-    @if(($stats['urgent_items'] ?? 0) > 0)
-    <a href="{{ route('gudang') }}" class="flex items-center justify-between gap-4 p-4 rounded-2xl bg-red-50 border border-red-200 hover:bg-red-100/70 transition-colors group">
-        <div class="flex items-center gap-3">
-            <span class="w-10 h-10 rounded-xl bg-red-500 text-white flex items-center justify-center shrink-0">
-                <span class="material-symbols-rounded text-xl">warning</span>
-            </span>
-            <div>
-                <p class="text-sm font-extrabold text-red-950">{{ $stats['urgent_items'] }} Batch Stok Habis / Kadaluarsa</p>
-                <p class="text-xs text-red-800">Terdapat barang dengan stok habis atau sudah melewati tanggal kadaluarsa.</p>
-            </div>
-        </div>
-        <span class="material-symbols-rounded text-red-700 group-hover:translate-x-1 transition-transform">arrow_forward</span>
-    </a>
-    @endif
 </div>
 @endif
 
