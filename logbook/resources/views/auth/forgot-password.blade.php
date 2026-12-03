@@ -8,8 +8,8 @@
     <div class="mb-6 text-center">
 
         <div class="flex items-center justify-center mb-3">
-            <div class="p-3 bg-blue-50 rounded-full">
-                <svg class="w-7 h-7 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div class="p-3 bg-emerald-50 rounded-full" style="background-color: #e9f5f2;">
+                <svg class="w-7 h-7 text-[#054439]" style="color: #054439;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                         d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
                 </svg>
@@ -36,12 +36,13 @@
             <x-input-label
                 for="email"
                 value="Alamat Email"
-                class="text-gray-700"
+                class="text-gray-900 dark:text-gray-900 font-semibold"
+                style="color: #000000 !important;"
             />
 
             <x-text-input
                 id="email"
-                class="block mt-2 w-full"
+                class="tsth-login-input block mt-2 w-full"
                 type="email"
                 name="email"
                 :value="old('email')"
@@ -62,7 +63,7 @@
         <div class="mt-6">
             <button
                 type="submit"
-                class="w-full px-5 py-2.5 bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white text-sm font-semibold rounded-lg shadow-sm transition-colors duration-200"
+                class="tsth-btn-primary w-full px-5 py-2.5 text-sm font-semibold cursor-pointer"
             >
                 Kirim Kode OTP
             </button>
@@ -73,7 +74,7 @@
         <div class="mt-5 text-center">
             <a
                 href="{{ route('login') }}"
-                class="text-sm text-blue-600 hover:text-blue-800 hover:underline transition"
+                class="tsth-link text-sm font-medium"
             >
                 &larr; Kembali ke halaman login
             </a>

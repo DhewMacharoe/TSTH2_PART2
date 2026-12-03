@@ -95,9 +95,9 @@ class LogbookController extends Controller
             'activity' => 'required|string',
             'progress' => $isAssigned ? 'required|integer|min:0|max:100' : 'nullable',
             'obstacle' => 'nullable|string',
-            'documentation_image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
-            'documentation_images' => 'nullable|array',
-            'documentation_images.*' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
+            'documentation_image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:10240',
+            'documentation_images' => 'nullable|array|max:5',
+            'documentation_images.*' => 'nullable|file|image|mimes:jpg,jpeg,png,webp|max:10240',
             'documentation_link' => 'nullable|string|max:2048',
             'documentation_links' => 'nullable|array',
             'documentation_links.*' => 'nullable|string|max:2048',
@@ -113,23 +113,50 @@ class LogbookController extends Controller
                 ->firstOrFail();
         }
 
-        // Upload dokumentasi foto (bisa lebih dari 1 file gambar)
+        // Upload dokumentasi foto
         $uploadedImages = [];
-        if ($request->hasFile('documentation_images')) {
-            $files = $request->file('documentation_images');
-            if (! is_array($files)) {
-                $files = [$files];
+
+        $files = $request->file('documentation_images', []);
+
+        if (!is_array($files)) {
+            $files = [$files];
+        }
+
+        // Mendukung input foto tunggal
+        if (empty($files) && $request->hasFile('documentation_image')) {
+            $files = [$request->file('documentation_image')];
+        }
+
+        foreach ($files as $index => $file) {
+
+            if (!$file) {
+                continue;
             }
-            foreach ($files as $file) {
-                if ($file && $file->isValid()) {
-                    $uploadedImages[] = $file->store('logbook-documentation', 'public');
-                }
+
+            if (!$file->isValid()) {
+                return back()
+                    ->withErrors([
+                        'documentation_images' =>
+                            'Foto ke-' . ($index + 1) .
+                            ' gagal diunggah. Kode error: ' .
+                            $file->getError()
+                    ])
+                    ->withInput();
             }
-        } elseif ($request->hasFile('documentation_image')) {
-            $file = $request->file('documentation_image');
-            if ($file && $file->isValid()) {
-                $uploadedImages[] = $file->store('logbook-documentation', 'public');
+
+            $path = $file->store('logbook-documentation', 'public');
+
+            if (!$path) {
+                return back()
+                    ->withErrors([
+                        'documentation_images' =>
+                            'Foto ke-' . ($index + 1) .
+                            ' gagal disimpan ke storage.'
+                    ])
+                    ->withInput();
             }
+
+            $uploadedImages[] = $path;
         }
 
         // Normalisasi dan validasi link dokumentasi (bisa lebih dari 1 link)
@@ -281,9 +308,9 @@ class LogbookController extends Controller
                 'activity' => 'required|string',
                 'progress' => $isAssigned ? 'required|integer|min:0|max:100' : 'nullable',
                 'obstacle' => 'nullable|string',
-                'documentation_image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
-                'documentation_images' => 'nullable|array',
-                'documentation_images.*' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
+                'documentation_image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:10240',
+                'documentation_images' => 'nullable|array|max:5',
+                'documentation_images.*' => 'nullable|file|image|mimes:jpg,jpeg,png,webp|max:10240',
                 'existing_documentation_images' => 'nullable|array',
                 'existing_documentation_images.*' => 'nullable|string',
                 'documentation_link' => 'nullable|string|max:2048',
@@ -310,35 +337,69 @@ class LogbookController extends Controller
                 $keptImages = $currentImages;
             }
 
-            // Upload foto dokumentasi baru jika ada (bisa lebih dari 1 file gambar)
+            // Upload foto dokumentasi baru
             $newUploadedImages = [];
+
             if ($request->hasFile('documentation_images') || $request->hasFile('documentation_image')) {
-                if ($request->hasFile('documentation_images')) {
-                    $files = $request->file('documentation_images');
-                    if (! is_array($files)) {
-                        $files = [$files];
+
+                $files = $request->file('documentation_images', []);
+
+                if (!is_array($files)) {
+                    $files = [$files];
+                }
+
+                // Mendukung input foto tunggal yang lama
+                if (empty($files) && $request->hasFile('documentation_image')) {
+                    $files = [$request->file('documentation_image')];
+                }
+
+                foreach ($files as $index => $file) {
+
+                    if (!$file) {
+                        continue;
                     }
-                    foreach ($files as $file) {
-                        if ($file && $file->isValid()) {
-                            $newUploadedImages[] = $file->store('logbook-documentation', 'public');
-                        }
+
+                    // Periksa status upload
+                    if (!$file->isValid()) {
+                        return back()
+                            ->withErrors([
+                                'documentation_images' =>
+                                    'Foto ke-' . ($index + 1) .
+                                    ' gagal diunggah. Kode error: ' .
+                                    $file->getError()
+                            ])
+                            ->withInput();
                     }
-                } elseif ($request->hasFile('documentation_image')) {
-                    $file = $request->file('documentation_image');
-                    if ($file && $file->isValid()) {
-                        $newUploadedImages[] = $file->store('logbook-documentation', 'public');
+
+                    // Simpan foto ke storage
+                    $path = $file->store('logbook-documentation', 'public');
+
+                    if (!$path) {
+                        return back()
+                            ->withErrors([
+                                'documentation_images' =>
+                                    'Foto ke-' . ($index + 1) .
+                                    ' gagal disimpan ke storage.'
+                            ])
+                            ->withInput();
                     }
+
+                    $newUploadedImages[] = $path;
                 }
             }
 
-            // Hapus dari storage hanya foto lama yang memang tidak dipertahankan
+            // Gabungkan foto lama dan foto baru
+            $allImages = array_values(array_merge(
+                $keptImages,
+                $newUploadedImages
+            ));
+
+            // Hapus foto lama yang sudah tidak digunakan
             foreach ($currentImages as $oldImg) {
-                if ($oldImg && ! in_array($oldImg, $keptImages, true)) {
+                if ($oldImg && !in_array($oldImg, $allImages, true)) {
                     Storage::disk('public')->delete($oldImg);
                 }
             }
-
-            $allImages = array_values(array_merge($keptImages, $newUploadedImages));
 
             // Normalisasi dan validasi link dokumentasi (bisa lebih dari 1 link)
             $normalizedLinks = [];

@@ -80,7 +80,7 @@
                     {{-- EMAIL / USERNAME --}}
                     <div class="mb-4">
                         <label for="login_input" class="block mb-2 font-medium text-gray-700">
-                            Email / Username 
+                            Email atau Username 
                         </label>
                         <input
                             type="text"
