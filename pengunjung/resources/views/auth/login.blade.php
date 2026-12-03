@@ -66,7 +66,8 @@
                     <div class="relative">
                         <span class="material-symbols-rounded absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" style="font-size: 20px;">mail</span>
                         <input id="email" type="email" name="email" value="{{ old('email') }}" required autofocus autocomplete="email"
-                            class="w-full pl-11 pr-4 py-3 rounded-xl border border-gray-300 text-gray-900 font-medium bg-gray-50 focus:bg-white focus:outline-none focus:border-emerald-800 focus:ring-4 focus:ring-emerald-700/15 transition-all @error('email') border-red-500 bg-red-50/40 @enderror"
+                            class="w-full py-3 rounded-xl border border-gray-300 text-gray-900 font-medium bg-gray-50 focus:bg-white focus:outline-none focus:border-emerald-800 focus:ring-4 focus:ring-emerald-700/15 transition-all @error('email') border-red-500 bg-red-50/40 @enderror"
+                            style="padding-left: 2.75rem; padding-right: 1rem;"
                             placeholder="nama@tsth2.id">
                     </div>
                     @error('email')
@@ -87,7 +88,8 @@
                     <div class="relative">
                         <span class="material-symbols-rounded absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" style="font-size: 20px;">lock</span>
                         <input id="password" type="password" name="password" required autocomplete="current-password"
-                            class="w-full pl-11 pr-12 py-3 rounded-xl border border-gray-300 text-gray-900 font-medium bg-gray-50 focus:bg-white focus:outline-none focus:border-emerald-800 focus:ring-4 focus:ring-emerald-700/15 transition-all @error('password') border-red-500 bg-red-50/40 @enderror"
+                            class="w-full py-3 rounded-xl border border-gray-300 text-gray-900 font-medium bg-gray-50 focus:bg-white focus:outline-none focus:border-emerald-800 focus:ring-4 focus:ring-emerald-700/15 transition-all @error('password') border-red-500 bg-red-50/40 @enderror"
+                            style="padding-left: 2.75rem; padding-right: 3rem;"
                             placeholder="Masukkan kata sandi">
                         <button type="button" onclick="togglePassword()" aria-label="Tampilkan atau sembunyikan kata sandi"
                             class="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors" tabindex="-1">
