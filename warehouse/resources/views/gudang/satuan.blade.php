@@ -66,6 +66,13 @@
     @endif
 
     {{-- Overview Stats --}}
+    <div class="mb-5 p-3.5 rounded-xl bg-blue-50/70 border border-blue-200/80 text-xs text-blue-900 flex items-start gap-2.5">
+        <span class="material-symbols-rounded text-blue-600 text-lg shrink-0 mt-0.5">help</span>
+        <div>
+            <span class="font-bold">Panduan Singkat:</span>
+            <span class="text-blue-800"><strong>Daftar Satuan</strong> adalah unit ukuran barang (contoh: Karung, Kilogram, Botol, Liter). <strong>Aturan Konversi</strong> dipakai agar sistem otomatis menghitung kesetaraan stok (contoh: <em>1 Karung = 50 Kilogram</em>).</span>
+        </div>
+    </div>
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         @if(auth()->user()->isPicGudang())
             <div class="bg-white p-5 rounded-xl border border-primary ring-1 ring-primary bg-primary/[0.02] shadow-sm">
@@ -237,40 +244,49 @@
         @endif
     </div>
 
-    {{-- Tabs Filter (Consistent Segment Switcher) --}}
+    {{-- Tabs Switcher Utama: Daftar Satuan vs Aturan Konversi --}}
+    <div x-data="{ mainTab: '{{ session('active_tab', 'satuan') }}' }">
     <div class="bg-white rounded-xl shadow-sm border border-gray-200 mb-6 p-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        @if(!auth()->user()->isPicGudang() && !auth()->user()->isPicLab())
-        <div class="inline-flex p-1 bg-gray-100 rounded-lg border border-gray-200/80">
-            <a href="{{ route('satuan.index', ['jenis' => 'all']) }}"
-               class="px-3.5 py-1.5 rounded-md text-xs font-semibold transition-colors {{ ($selectedJenis ?? 'all') === 'all' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-900' }}">
-                Semua Satuan ({{ $totalSatuan }})
-            </a>
-            <a href="{{ route('satuan.index', ['jenis' => 'lapangan']) }}"
-               class="px-3.5 py-1.5 rounded-md text-xs font-semibold transition-colors inline-flex items-center gap-1.5 {{ ($selectedJenis ?? 'all') === 'lapangan' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-900' }}">
-                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
-                <span>Gudang GA</span>
-                <span class="px-1.5 py-0.5 rounded-full text-[10px] {{ ($selectedJenis ?? 'all') === 'lapangan' ? 'bg-primary/10 text-primary font-bold' : 'bg-gray-200 text-gray-600' }}">{{ $totalSatuanLapangan }}</span>
-            </a>
-            <a href="{{ route('satuan.index', ['jenis' => 'lab']) }}"
-               class="px-3.5 py-1.5 rounded-md text-xs font-semibold transition-colors inline-flex items-center gap-1.5 {{ ($selectedJenis ?? 'all') === 'lab' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-900' }}">
-                <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18m0 0h10a2 2 0 002-2V9M9 21H5a2 2 0 01-2-2V9m0 0h18"/></svg>
-                <span>Lab RdI</span>
-                <span class="px-1.5 py-0.5 rounded-full text-[10px] {{ ($selectedJenis ?? 'all') === 'lab' ? 'bg-primary/10 text-primary font-bold' : 'bg-gray-200 text-gray-600' }}">{{ $totalSatuanLab }}</span>
-            </a>
+        <div class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex p-1 bg-gray-100 rounded-lg border border-gray-200/80">
+                <button type="button" @click="mainTab = 'satuan'"
+                    :class="mainTab === 'satuan' ? 'bg-white text-gray-900 shadow-sm font-bold' : 'text-gray-600 hover:text-gray-900 font-semibold'"
+                    class="px-3.5 py-1.5 rounded-md text-xs transition-colors inline-flex items-center gap-1.5">
+                    <span class="material-symbols-rounded text-base text-primary">straighten</span>
+                    <span>1. Daftar Satuan</span>
+                </button>
+                <button type="button" @click="mainTab = 'konversi'"
+                    :class="mainTab === 'konversi' ? 'bg-white text-gray-900 shadow-sm font-bold' : 'text-gray-600 hover:text-gray-900 font-semibold'"
+                    class="px-3.5 py-1.5 rounded-md text-xs transition-colors inline-flex items-center gap-1.5">
+                    <span class="material-symbols-rounded text-base text-primary">sync_alt</span>
+                    <span>2. Aturan Konversi ({{ $konversis->count() }})</span>
+                </button>
+            </div>
+
+            @if(!auth()->user()->isPicGudang() && !auth()->user()->isPicLab())
+            <div class="inline-flex p-1 bg-gray-100 rounded-lg border border-gray-200/80">
+                <a href="{{ route('satuan.index', ['jenis' => 'all']) }}"
+                   class="px-3 py-1.5 rounded-md text-xs font-semibold transition-colors {{ ($selectedJenis ?? 'all') === 'all' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-900' }}">
+                    Semua ({{ $totalSatuan }})
+                </a>
+                <a href="{{ route('satuan.index', ['jenis' => 'lapangan']) }}"
+                   class="px-3 py-1.5 rounded-md text-xs font-semibold transition-colors {{ ($selectedJenis ?? 'all') === 'lapangan' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-900' }}">
+                    Gudang GA ({{ $totalSatuanLapangan }})
+                </a>
+                <a href="{{ route('satuan.index', ['jenis' => 'lab']) }}"
+                   class="px-3 py-1.5 rounded-md text-xs font-semibold transition-colors {{ ($selectedJenis ?? 'all') === 'lab' ? 'bg-white text-gray-900 shadow-sm' : 'text-gray-600 hover:text-gray-900' }}">
+                    Lab RdI ({{ $totalSatuanLab }})
+                </a>
+            </div>
+            @endif
         </div>
-        @else
-        <div class="inline-flex items-center gap-2 px-3 py-1.5 bg-gray-100 text-gray-700 rounded-lg border border-gray-200 text-xs font-bold">
-            <span class="material-symbols-rounded text-base text-primary">{{ auth()->user()->isPicGudang() ? 'warehouse' : 'science' }}</span>
-            <span>{{ auth()->user()->isPicGudang() ? 'Master Satuan — Gudang General Affair (GA)' : 'Master Satuan — Lab Riset dan Inovasi (RdI)' }}</span>
-        </div>
-        @endif
 
         <div class="flex items-center gap-2 w-full sm:w-auto">
             <button type="button" onclick="document.getElementById('modalTambahKategori').classList.remove('hidden')" class="px-3.5 py-1.5 bg-primary hover:bg-primary-light text-white rounded-lg text-xs font-bold transition-all shadow-sm flex items-center gap-1.5 shrink-0">
                 <span class="material-symbols-rounded text-base">create_new_folder</span>
                 <span>+ Tambah Kategori</span>
             </button>
-            <div class="relative min-w-[200px] flex-1 sm:flex-initial">
+            <div x-show="mainTab === 'satuan'" class="relative min-w-[200px] flex-1 sm:flex-initial">
                 <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
                     <span class="material-symbols-rounded text-base">search</span>
                 </span>
@@ -280,10 +296,10 @@
         </div>
     </div>
 
-    {{-- Main Content Grid --}}
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+    {{-- TAB 1: DAFTAR SATUAN --}}
+    <div x-show="mainTab === 'satuan'" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
-        {{-- LEFT COLUMN: Forms --}}
+        {{-- LEFT COLUMN: Form Tambah Satuan --}}
         <div class="lg:col-span-1 space-y-6">
 
             {{-- Card Form 1: Tambah Satuan Baru --}}
@@ -294,114 +310,21 @@
                     </span>
                     <div>
                         <h2 class="text-sm font-bold text-gray-900">Tambah Satuan Baru</h2>
-                        <p class="text-xs text-gray-500">Daftarkan satuan peruntukan barang</p>
+                        <p class="text-xs text-gray-500">Pilih kategori lalu ketik nama satuannya</p>
                     </div>
                 </div>
 
                 <form action="{{ route('satuan.store') }}" method="POST" class="p-5 space-y-4">
                     @csrf
 
-                    {{-- Pilihan Jenis Peruntukan --}}
-                    <div>
-                        <label class="block text-xs font-bold text-gray-700 uppercase tracking-wider mb-2">
-                            Peruntukan Satuan <span class="text-red-500">*</span>
-                        </label>
-                        @if(auth()->user()->isPicGudang())
-                            <input type="hidden" name="jenis_barang" value="lapangan">
-                            <div class="flex items-center gap-2.5 p-3 bg-amber-50 border border-amber-200 rounded-xl">
-                                <span class="material-symbols-rounded text-lg text-amber-700">warehouse</span>
-                                <div>
-                                    <span class="block text-xs font-bold text-amber-950">Warehouse Gudang (GA)</span>
-                                    <span class="block text-[10px] text-amber-700">Pupuk, Bibit, Perkakas, Kebutuhan Umum</span>
-                                </div>
-                            </div>
-                        @elseif(auth()->user()->isPicLab())
-                            <input type="hidden" name="jenis_barang" value="lab">
-                            <div class="flex items-center gap-2.5 p-3 bg-purple-50 border border-purple-200 rounded-xl">
-                                <span class="material-symbols-rounded text-lg text-purple-700">science</span>
-                                <div>
-                                    <span class="block text-xs font-bold text-purple-950">Warehouse Laboratorium (RdI)</span>
-                                    <span class="block text-[10px] text-purple-700">Kimia, Reagen, Glassware, Instrumen</span>
-                                </div>
-                            </div>
-                        @else
-                            <div class="grid grid-cols-2 gap-2">
-                                <label class="flex items-center gap-2 p-3 border rounded-xl cursor-pointer transition-colors border-primary bg-primary/[0.04] text-gray-900" id="label-jenis-lapangan">
-                                    <input type="radio" name="jenis_barang" value="lapangan" checked class="text-primary focus:ring-primary" onchange="switchFormType('lapangan')">
-                                    <div class="text-left">
-                                        <span class="block text-xs font-bold text-gray-900">Gudang GA</span>
-                                        <span class="block text-[10px] text-gray-500">Pupuk, Bibit, Umum</span>
-                                    </div>
-                                </label>
-                                <label class="flex items-center gap-2 p-3 border rounded-xl cursor-pointer transition-colors border-gray-200 hover:border-gray-300 bg-white text-gray-700" id="label-jenis-lab">
-                                    <input type="radio" name="jenis_barang" value="lab" class="text-primary focus:ring-primary" onchange="switchFormType('lab')">
-                                    <div class="text-left">
-                                        <span class="block text-xs font-bold text-gray-900">Lab RdI</span>
-                                        <span class="block text-[10px] text-gray-500">Kimia, Reagen, Lab</span>
-                                    </div>
-                                </label>
-                            </div>
-                        @endif
-                    </div>
 
-                    {{-- Nama Satuan --}}
-                    <div>
-                        <label class="block text-xs font-bold text-gray-700 mb-1" for="nama_satuan">
-                            Nama Satuan <span class="text-red-500">*</span>
-                        </label>
-                        <input type="text" name="nama_satuan" id="nama_satuan"
-                               placeholder="Contoh: kg, sack, botol, ampul, pcs"
-                               class="w-full bg-gray-50/70 border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary p-2.5 font-medium text-sm transition-all"
-                               value="{{ old('nama_satuan') }}" required>
-                        @error('nama_satuan')
-                            <p class="mt-1 text-xs text-red-600 font-semibold">{{ $message }}</p>
-                        @enderror
-                    </div>
-
-                    {{-- Kategori Barang --}}
+                    {{-- Kategori Barang (Dropdown jelas) --}}
                     <div>
                         <label class="block text-xs font-bold text-gray-700 mb-1" for="kategori_satuan">
                             Kategori Barang <span class="text-red-500">*</span>
                         </label>
-                        <input list="kategori_options" name="kategori" id="kategori_satuan"
-                               class="w-full bg-gray-50/70 border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary p-2.5 font-medium text-sm transition-all"
-                               placeholder="Pilih atau ketik kategori baru" required>
-                        <datalist id="kategori_options">
-                            @foreach($kategoriList as $kat)
-                                <option value="{{ $kat }}">{{ $kat }}</option>
-                            @endforeach
-                        </datalist>
-                        <p class="text-[11px] text-gray-400 mt-1">Pilih kategori yang sesuai atau ketik kategori baru jika belum terdaftar.</p>
-                    </div>
-
-                    <button type="submit" class="w-full py-2.5 px-4 bg-primary text-white rounded-xl font-bold hover:bg-primary-light transition-colors shadow-md shadow-primary/20 text-sm flex items-center justify-center gap-1.5">
-                        <span class="material-symbols-rounded text-lg">add</span>
-                        Simpan Satuan
-                    </button>
-                </form>
-            </div>
-
-            {{-- Card Form 2: Atur Konversi Satuan --}}
-            <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
-                <div class="p-4 border-b border-gray-200 bg-gray-50/70 flex items-center gap-2.5">
-                    <span class="w-8 h-8 rounded-lg bg-gray-100 text-gray-700 flex items-center justify-center">
-                        <span class="material-symbols-rounded text-lg">sync_alt</span>
-                    </span>
-                    <div>
-                        <h2 class="text-sm font-bold text-gray-900">Atur Rumus Konversi</h2>
-                        <p class="text-xs text-gray-500">Pecah kemasan besar ke unit kecil secara otomatis</p>
-                    </div>
-                </div>
-
-                <form action="{{ route('satuan.konversi.store') }}" method="POST" class="p-5 space-y-4">
-                    @csrf
-
-                    <div>
-                        <label class="block text-xs font-bold text-gray-700 mb-1" for="konversi_kategori">
-                            Kategori Barang <span class="text-red-500">*</span>
-                        </label>
-                        <select name="kategori" id="konversi_kategori"
-                                class="w-full bg-gray-50/70 border border-gray-200 rounded-xl focus:ring-1 focus:ring-primary focus:border-primary p-2.5 font-medium text-sm transition-all cursor-pointer"
+                        <select name="kategori" id="kategori_satuan"
+                                class="w-full bg-gray-50/70 border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary p-2.5 font-medium text-sm transition-all cursor-pointer"
                                 required>
                             <option value="" disabled selected>-- Pilih Kategori --</option>
                             @foreach($kategoriList as $kat)
@@ -410,40 +333,23 @@
                         </select>
                     </div>
 
-                    {{-- Formula Row --}}
-                    <div class="bg-gray-50/70 p-3.5 rounded-xl border border-gray-200">
-                        <span class="block text-[11px] font-bold text-gray-500 uppercase tracking-wider mb-2">Rumus Konversi</span>
-                        <div class="flex items-center gap-2">
-                            <div class="flex-1">
-                                <label class="block text-[10px] font-bold text-gray-500 mb-0.5">1 Satuan Besar</label>
-                                <input list="satuan_options_konversi" name="dari_satuan" id="dari_satuan"
-                                       placeholder="cth: sack"
-                                       class="w-full bg-white border border-gray-200 rounded-lg p-2 text-xs font-bold uppercase focus:ring-primary focus:border-primary"
-                                       required>
-                            </div>
-                            <span class="font-bold text-gray-400 text-lg mt-3">=</span>
-                            <div class="w-20">
-                                <label class="block text-[10px] font-bold text-gray-500 mb-0.5">Jumlah</label>
-                                <input type="number" step="0.01" min="0.01" name="multiplier" id="multiplier"
-                                       placeholder="25"
-                                       class="w-full bg-white border border-gray-200 rounded-lg p-2 text-xs font-bold text-center focus:ring-primary focus:border-primary"
-                                       required>
-                            </div>
-                            <div class="flex-1">
-                                <label class="block text-[10px] font-bold text-gray-500 mb-0.5">Satuan Kecil</label>
-                                <input list="satuan_options_konversi" name="ke_satuan" id="ke_satuan"
-                                       placeholder="cth: kilo"
-                                       class="w-full bg-white border border-gray-200 rounded-lg p-2 text-xs font-bold uppercase focus:ring-primary focus:border-primary"
-                                       required>
-                            </div>
-                        </div>
-                        <datalist id="satuan_options_konversi"></datalist>
-                        <p class="text-[10px] text-gray-400 mt-2">Contoh: <strong>1 SACK</strong> = <strong>25 KILO</strong>. Saat request minta Kilo, sistem FIFO dapat otomatis memotong stok dari Sack.</p>
+                    {{-- Nama Satuan --}}
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1" for="nama_satuan">
+                            Nama Satuan <span class="text-red-500">*</span>
+                        </label>
+                        <input type="text" name="nama_satuan" id="nama_satuan"
+                               placeholder="Contoh: Kilogram, Karung, Botol, Liter"
+                               class="w-full bg-gray-50/70 border border-gray-200 rounded-xl focus:ring-2 focus:ring-primary/20 focus:border-primary p-2.5 font-medium text-sm transition-all"
+                               value="{{ old('nama_satuan') }}" required>
+                        @error('nama_satuan')
+                            <p class="mt-1 text-xs text-red-600 font-semibold">{{ $message }}</p>
+                        @enderror
                     </div>
 
-                    <button type="submit" class="w-full py-2.5 px-4 bg-primary text-white rounded-xl font-semibold hover:bg-primary-light transition-colors shadow-sm text-sm flex items-center justify-center gap-1.5">
-                        <span class="material-symbols-rounded text-lg">check</span>
-                        Simpan Rumus Konversi
+                    <button type="submit" class="w-full py-2.5 px-4 bg-primary text-white rounded-xl font-bold hover:bg-primary-light transition-colors shadow-md shadow-primary/20 text-sm flex items-center justify-center gap-1.5">
+                        <span class="material-symbols-rounded text-lg">add</span>
+                        Simpan Satuan
                     </button>
                 </form>
             </div>
@@ -512,7 +418,7 @@
                                                   onsubmit="return confirm('Hapus satuan \'{{ $satuan->nama_satuan }}\' dari kategori {{ $kategoriName }}?');" class="inline">
                                                 @csrf @method('DELETE')
                                                 <button type="submit" title="Hapus satuan ini"
-                                                        class="opacity-0 group-hover:opacity-100 w-4 h-4 flex items-center justify-center text-gray-400 hover:text-red-600 rounded transition-all">
+                                                        class="w-5 h-5 flex items-center justify-center text-gray-400 hover:text-red-600 hover:bg-red-50 rounded transition-all">
                                                     <span class="material-symbols-rounded text-xs">close</span>
                                                 </button>
                                             </form>
@@ -575,7 +481,7 @@
                                                   onsubmit="return confirm('Hapus satuan \'{{ $satuan->nama_satuan }}\' dari kategori {{ $kategoriName }}?');" class="inline">
                                                 @csrf @method('DELETE')
                                                 <button type="submit" title="Hapus satuan ini"
-                                                        class="opacity-0 group-hover:opacity-100 w-4 h-4 flex items-center justify-center text-gray-400 hover:text-red-600 rounded transition-all">
+                                                        class="w-5 h-5 flex items-center justify-center text-gray-400 hover:text-red-600 hover:bg-red-50 rounded transition-all">
                                                     <span class="material-symbols-rounded text-xs">close</span>
                                                 </button>
                                             </form>
@@ -596,9 +502,90 @@
                     <p class="text-sm text-gray-500">Gunakan form di sebelah kiri untuk menambahkan satuan pertama.</p>
                 </div>
             @endif
+        </div>
+    </div>
 
+    {{-- TAB 2: ATURAN KONVERSI --}}
+    <div x-show="mainTab === 'konversi'" x-cloak class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {{-- LEFT: Form Buat Rumus Konversi --}}
+        <div class="lg:col-span-1">
+            <div class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden">
+                <div class="p-4 border-b border-gray-200 bg-gray-50/70 flex items-center gap-2.5">
+                    <span class="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center">
+                        <span class="material-symbols-rounded text-lg">sync_alt</span>
+                    </span>
+                    <div>
+                        <h2 class="text-sm font-bold text-gray-900">Buat Aturan Konversi</h2>
+                        <p class="text-xs text-gray-500">Contoh: 1 Karung = 50 Kilogram</p>
+                    </div>
+                </div>
+
+                <form action="{{ route('satuan.konversi.store') }}" method="POST" class="p-5 space-y-4">
+                    @csrf
+
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1" for="konversi_kategori">
+                            1. Pilih Kategori Barang <span class="text-red-500">*</span>
+                        </label>
+                        <select name="kategori" id="konversi_kategori"
+                                class="w-full bg-gray-50/70 border border-gray-200 rounded-xl focus:ring-1 focus:ring-primary focus:border-primary p-2.5 font-medium text-sm transition-all cursor-pointer"
+                                required>
+                            <option value="" disabled selected>-- Pilih Kategori --</option>
+                            @foreach($kategoriList as $kat)
+                                <option value="{{ $kat }}">{{ $kat }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1" for="dari_satuan">
+                            2. Satuan Besar (1 unit) <span class="text-red-500">*</span>
+                        </label>
+                        <select name="dari_satuan" id="dari_satuan"
+                                class="w-full bg-gray-50/70 border border-gray-200 rounded-xl focus:ring-1 focus:ring-primary focus:border-primary p-2.5 font-bold text-sm transition-all cursor-pointer"
+                                required>
+                            <option value="" disabled selected>-- Pilih Kategori Dulu --</option>
+                        </select>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-bold text-gray-700 mb-1" for="multiplier">
+                                3. Isinya Berapa? <span class="text-red-500">*</span>
+                            </label>
+                            <input type="number" step="0.01" min="0.01" name="multiplier" id="multiplier"
+                                   placeholder="Contoh: 25"
+                                   class="w-full bg-gray-50/70 border border-gray-200 rounded-xl p-2.5 text-sm font-bold text-center focus:ring-primary focus:border-primary"
+                                   required>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-gray-700 mb-1" for="ke_satuan">
+                                4. Satuan Kecil <span class="text-red-500">*</span>
+                            </label>
+                            <select name="ke_satuan" id="ke_satuan"
+                                    class="w-full bg-gray-50/70 border border-gray-200 rounded-xl focus:ring-1 focus:ring-primary focus:border-primary p-2.5 font-bold text-sm transition-all cursor-pointer"
+                                    required>
+                                <option value="" disabled selected>-- Pilih Kategori Dulu --</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div id="konversi-preview" class="hidden p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 font-semibold">
+                        Artinya: <span id="konversi-preview-text" class="font-bold"></span>
+                    </div>
+
+                    <button type="submit" class="w-full py-2.5 px-4 bg-primary text-white rounded-xl font-bold hover:bg-primary-light transition-colors shadow-sm text-sm flex items-center justify-center gap-1.5">
+                        <span class="material-symbols-rounded text-lg">check</span>
+                        Simpan Aturan Konversi
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        {{-- RIGHT: Daftar Aturan Konversi Aktif --}}
+        <div class="lg:col-span-2 space-y-6">
             {{-- ═══ SECTION: ATURAN KONVERSI SATUAN ═══ --}}
-            <div id="section-konversi" class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden mt-6 scroll-mt-24">
+            <div id="section-konversi" class="bg-white rounded-xl shadow-sm border border-gray-200 overflow-hidden scroll-mt-24">
                 <div class="px-4 py-3 border-b border-gray-200 flex items-center justify-between bg-gray-50/70">
                     <div class="flex items-center gap-2.5">
                         <span class="w-8 h-8 rounded-lg bg-gray-100 text-gray-700 flex items-center justify-center">
@@ -675,6 +662,7 @@
 
         </div>
 
+    </div>
     </div>
 
     {{-- Modal Tambah Kategori --}}
@@ -783,62 +771,79 @@
     function switchFormType(type) {
         const labelLapangan = document.getElementById('label-jenis-lapangan');
         const labelLab = document.getElementById('label-jenis-lab');
-        const kategoriDatalist = document.getElementById('kategori_options');
-        const kategoriInput = document.getElementById('kategori_satuan');
+        const kategoriSelect = document.getElementById('kategori_satuan');
 
-        if (type === 'lapangan') {
-            if (labelLapangan && labelLab) {
+        const list = (type === 'lapangan') ? kategoriLapangan : kategoriLab;
+
+        if (labelLapangan && labelLab) {
+            if (type === 'lapangan') {
                 labelLapangan.className = 'flex items-center gap-2 p-3 border rounded-xl cursor-pointer transition-colors border-primary bg-primary/[0.04] text-gray-900';
                 labelLab.className = 'flex items-center gap-2 p-3 border rounded-xl cursor-pointer transition-colors border-gray-200 hover:border-gray-300 bg-white text-gray-700';
-            }
-
-            if (kategoriDatalist) {
-                kategoriDatalist.innerHTML = '';
-                kategoriLapangan.forEach(kat => {
-                    const opt = document.createElement('option');
-                    opt.value = kat;
-                    kategoriDatalist.appendChild(opt);
-                });
-            }
-            if (kategoriInput) kategoriInput.placeholder = 'Contoh: Pupuk, Bibit Tanaman, Alat Budidaya';
-        } else {
-            if (labelLapangan && labelLab) {
+            } else {
                 labelLab.className = 'flex items-center gap-2 p-3 border rounded-xl cursor-pointer transition-colors border-primary bg-primary/[0.04] text-gray-900';
                 labelLapangan.className = 'flex items-center gap-2 p-3 border rounded-xl cursor-pointer transition-colors border-gray-200 hover:border-gray-300 bg-white text-gray-700';
             }
+        }
 
-            if (kategoriDatalist) {
-                kategoriDatalist.innerHTML = '';
-                kategoriLab.forEach(kat => {
-                    const opt = document.createElement('option');
-                    opt.value = kat;
-                    kategoriDatalist.appendChild(opt);
-                });
-            }
-            if (kategoriInput) kategoriInput.placeholder = 'Contoh: Bahan Kimia, Reagen & Larutan, Alat Laboratorium';
+        if (kategoriSelect) {
+            const currentVal = kategoriSelect.value;
+            kategoriSelect.innerHTML = '<option value="" disabled selected>-- Pilih Kategori --</option>';
+            list.forEach(kat => {
+                const opt = document.createElement('option');
+                opt.value = kat;
+                opt.textContent = kat;
+                if (kat === currentVal) opt.selected = true;
+                kategoriSelect.appendChild(opt);
+            });
         }
     }
 
     document.addEventListener('DOMContentLoaded', function() {
-        // Initialize datalist for conversion
         const konversiKategori = document.getElementById('konversi_kategori');
-        const satuanOptionsKonversi = document.getElementById('satuan_options_konversi');
+        const dariSelect = document.getElementById('dari_satuan');
+        const keSelect = document.getElementById('ke_satuan');
+        const multiplierInput = document.getElementById('multiplier');
+        const previewBox = document.getElementById('konversi-preview');
+        const previewText = document.getElementById('konversi-preview-text');
 
         function updateKonversiUnits() {
             const selected = konversiKategori.value;
-            satuanOptionsKonversi.innerHTML = '';
-            if (selected && groupedSatuans[selected]) {
-                groupedSatuans[selected].forEach(item => {
+            const units = (selected && groupedSatuans[selected]) ? groupedSatuans[selected] : [];
+
+            [dariSelect, keSelect].forEach((sel, idx) => {
+                if (!sel) return;
+                if (units.length === 0) {
+                    sel.innerHTML = '<option value="" disabled selected>-- Belum ada satuan di kategori ini --</option>';
+                    return;
+                }
+                sel.innerHTML = `<option value="" disabled selected>-- Pilih ${idx === 0 ? 'Satuan Besar' : 'Satuan Kecil'} --</option>`;
+                units.forEach(item => {
                     const opt = document.createElement('option');
                     opt.value = item.nama_satuan;
-                    satuanOptionsKonversi.appendChild(opt);
+                    opt.textContent = item.nama_satuan.toUpperCase();
+                    sel.appendChild(opt);
                 });
+            });
+            updateKonversiPreview();
+        }
+
+        function updateKonversiPreview() {
+            if (!previewBox || !previewText || !dariSelect || !keSelect || !multiplierInput) return;
+            const dari = dariSelect.value;
+            const ke = keSelect.value;
+            const qty = multiplierInput.value;
+            if (dari && ke && qty) {
+                previewText.textContent = `1 ${dari.toUpperCase()} = ${qty} ${ke.toUpperCase()}`;
+                previewBox.classList.remove('hidden');
+            } else {
+                previewBox.classList.add('hidden');
             }
         }
 
-        if (konversiKategori) {
-            konversiKategori.addEventListener('change', updateKonversiUnits);
-        }
+        if (konversiKategori) konversiKategori.addEventListener('change', updateKonversiUnits);
+        if (dariSelect) dariSelect.addEventListener('change', updateKonversiPreview);
+        if (keSelect) keSelect.addEventListener('change', updateKonversiPreview);
+        if (multiplierInput) multiplierInput.addEventListener('input', updateKonversiPreview);
 
         // Initialize form type
         @if(auth()->user()->isPicLab())

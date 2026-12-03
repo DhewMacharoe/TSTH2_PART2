@@ -37,8 +37,24 @@
         </div>
     @endif
 
-    <!-- 1. KONTEN HERO PENELITIAN -->
-    <form action="{{ route('web.management.update') }}" method="POST" enctype="multipart/form-data" class="mb-8">
+    <div x-data="{ viewTab: 'daftar' }">
+        <div class="mb-6 flex flex-wrap items-center gap-2 bg-white p-1.5 rounded-2xl border border-gray-200 w-fit shadow-xs">
+            <button type="button" @click="viewTab = 'daftar'"
+                :class="viewTab === 'daftar' ? 'bg-primary text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100'"
+                class="px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5">
+                <span class="material-symbols-rounded text-base">biotech</span>
+                <span>Daftar Fasilitas &amp; Riset</span>
+            </button>
+            <button type="button" @click="viewTab = 'header'"
+                :class="viewTab === 'header' ? 'bg-primary text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100'"
+                class="px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5">
+                <span class="material-symbols-rounded text-base">tune</span>
+                <span>Pengaturan Judul Halaman</span>
+            </button>
+        </div>
+
+    <!-- 1. KONTEN HEADER PENELITIAN -->
+    <form x-show="viewTab === 'header'" x-cloak action="{{ route('web.management.update') }}" method="POST" enctype="multipart/form-data" class="mb-8">
         @csrf @method('PUT')
         <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-gray-100 hover:shadow-md transition-shadow">
             <div class="flex items-center gap-3 border-b border-gray-100 pb-5 mb-6">
@@ -46,27 +62,27 @@
                     <span class="material-symbols-rounded text-xl">push_pin</span>
                 </div>
                 <div>
-                    <h2 class="text-lg font-extrabold text-gray-900">Header Halaman Fasilitas & Riset</h2>
-                    <p class="text-xs text-gray-500">Teks dan gambar yang tampil di banner atas halaman publik Fasilitas & Penelitian.</p>
+                    <h2 class="text-lg font-extrabold text-gray-900">Judul &amp; Pengantar Halaman Riset</h2>
+                    <p class="text-xs text-gray-500">Teks dan foto latar yang tampil di bagian atas halaman publik Fasilitas &amp; Penelitian.</p>
                 </div>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
-                    <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-2">Judul Banner</label>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-2">Judul Halaman</label>
                     <input type="text" name="penelitian_hero_title"
                         class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all text-sm font-semibold bg-gray-50/50 hover:bg-white"
                         placeholder="Contoh: Fasilitas Riset Terintegrasi"
                         value="{{ $konten['penelitian_hero_title']->value ?? '' }}">
                 </div>
                 <div>
-                    <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-2">Deskripsi Banner</label>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-2">Keterangan Singkat</label>
                     <textarea name="penelitian_hero_desc" rows="2"
                         class="w-full p-4 border-2 border-gray-200 rounded-xl focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all text-sm leading-relaxed bg-gray-50/50 hover:bg-white resize-none"
                         placeholder="Deskripsi singkat tentang komitmen riset herbal di TSTH2...">{{ $konten['penelitian_hero_desc']->value ?? '' }}</textarea>
                 </div>
                 <div class="md:col-span-2">
-                    <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-2">Gambar Latar Banner</label>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-2">Foto Latar Bagian Atas</label>
                     <div class="p-4 border-2 border-dashed border-gray-200 rounded-2xl bg-gray-50/50 hover:bg-white transition-colors">
                         <input type="file" name="penelitian_hero_bg" class="w-full text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-primary file:text-white hover:file:bg-primary-900 cursor-pointer" accept="image/*">
                         @if (isset($konten['penelitian_hero_bg']) && $konten['penelitian_hero_bg']->image_path)
@@ -84,7 +100,7 @@
             <div class="mt-5 flex justify-end">
                 <button type="submit"
                     class="inline-flex items-center gap-2 bg-gray-900 hover:bg-black text-white font-bold py-2.5 px-6 rounded-xl text-xs transition shadow-md">
-                    <span class="material-symbols-rounded text-sm">save</span> Simpan Header Riset
+                    <span class="material-symbols-rounded text-sm">save</span> Simpan Perubahan
                 </button>
             </div>
         </div>
@@ -95,7 +111,7 @@
         {!! json_encode($penelitianes->getCollection()->keyBy('id')) !!}
     </script>
 
-    <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-gray-100 hover:shadow-md transition-shadow"
+    <div x-show="viewTab === 'daftar'" class="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-gray-100 hover:shadow-md transition-shadow"
          x-data="{
              items: JSON.parse(document.getElementById('penelitian-records')?.textContent || '{}'),
              open: false,
@@ -1040,5 +1056,6 @@
                 </div>
             </div>
         </div>
+    </div>
     </div>
 @endsection

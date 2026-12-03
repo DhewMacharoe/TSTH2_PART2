@@ -277,23 +277,38 @@
                 </div>
                 @endif
 
+            {{-- Server-side Search & Category Filter (berfungsi lintas semua halaman) --}}
+            <form method="GET" action="{{ route('gudang') }}" id="filterForm" class="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+                @if(request('jenis'))
+                    <input type="hidden" name="jenis" value="{{ request('jenis') }}">
+                @endif
                 {{-- Search Input --}}
                 <div class="relative min-w-[200px] sm:w-64">
                     <span class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
                         <span class="material-symbols-rounded text-base">search</span>
                     </span>
-                    <input type="text" id="searchInput" placeholder="Cari nama, kode, merek..." 
+                    <input type="text" id="searchInput" name="search" value="{{ request('search') }}" placeholder="Cari nama, kode, merek, lokasi..." 
                            class="w-full pl-9 pr-3 py-1.5 bg-white border border-gray-200 rounded-lg focus:ring-1 focus:ring-primary focus:border-primary text-xs font-medium text-gray-800 placeholder-gray-400 transition-colors">
                 </div>
 
                 {{-- Category Select --}}
-                <select id="filterKategori" 
+                <select id="filterKategori" name="kategori" onchange="this.form.submit()"
                         class="bg-white border-gray-200 text-gray-700 rounded-lg text-xs focus:ring-1 focus:ring-primary focus:border-primary py-1.5 pl-3 pr-8 font-medium transition-colors">
                     <option value="">Semua Kategori</option>
                     @foreach($barangsByCategory ?? [] as $kat => $count)
-                    <option value="{{ $kat }}">{{ $kat }}</option>
+                    <option value="{{ $kat }}" {{ request('kategori') === $kat ? 'selected' : '' }}>{{ $kat }}</option>
                     @endforeach
                 </select>
+
+                <button type="submit" class="px-3 py-1.5 bg-gray-900 hover:bg-black text-white rounded-lg text-xs font-semibold transition-colors">
+                    Cari
+                </button>
+                @if(request('search') || request('kategori'))
+                    <a href="{{ route('gudang', request('jenis') ? ['jenis' => request('jenis')] : []) }}" class="px-2.5 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-xs font-semibold transition-colors">
+                        Reset
+                    </a>
+                @endif
+            </form>
             </div>
 
             {{-- Actions --}}
@@ -1018,8 +1033,15 @@
                 });
             }
 
-            if (searchInput) searchInput.addEventListener('input', applyFilters);
-            if (filterKategori) filterKategori.addEventListener('change', applyFilters);
+            if (searchInput) {
+                searchInput.addEventListener('keydown', function(e) {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        const form = document.getElementById('filterForm');
+                        if (form) form.submit();
+                    }
+                });
+            }
 
             window.focusFilterKategori = function() {
                 const el = document.getElementById('filterKategori');

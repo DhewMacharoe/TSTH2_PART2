@@ -3,154 +3,131 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <title>Login - Sistem Gudang & Warehouse TSTH2</title>
+    <title>Masuk - TSTH2</title>
 
-    <!-- PWA Setup -->
     @include('partials.pwa-head')
 
-    <!-- Fonts & Icons -->
     <link rel="preconnect" href="https://fonts.bunny.net">
-    <link href="https://fonts.bunny.net/css?family=outfit:300,400,500,600,700,800|inter:400,500,600,700" rel="stylesheet" />
+    <link href="https://fonts.bunny.net/css?family=outfit:400,500,600,700,800|inter:400,500,600,700" rel="stylesheet" />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
 
-    <!-- Tailwind & App CSS -->
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <style>
         body { font-family: 'Inter', sans-serif; overflow-x: hidden; }
         h1, h2, h3, h4, h5, h6 { font-family: 'Outfit', sans-serif; }
     </style>
 </head>
-<body class="bg-gray-50 flex min-h-screen">
+<body class="min-h-screen bg-gradient-to-br from-emerald-950 via-[#054439] to-[#02231d] flex flex-col items-center justify-center p-4 sm:p-6 antialiased">
 
-    <!-- Split Layout Container -->
-    <div class="flex w-full min-h-screen">
-
-        <!-- Left Side: Branding (Hidden on mobile) -->
-        <div class="hidden lg:flex lg:w-1/2 relative items-center justify-center overflow-hidden" style="background: linear-gradient(135deg, #054439 0%, #02231d 100%);">
-            <!-- Ambient glows -->
-            <div class="absolute -top-32 -left-32 w-96 h-96 rounded-full blur-3xl pointer-events-none" style="background: rgba(212,175,55,0.12);"></div>
-            <div class="absolute -bottom-32 -right-32 w-96 h-96 rounded-full blur-3xl pointer-events-none" style="background: rgba(255,255,255,0.08);"></div>
-
-            <div class="relative z-10 p-12 text-center text-white max-w-lg">
-                <img src="{{ asset('assets/logo.png') }}" alt="Logo TSTH2" class="w-28 h-28 mx-auto mb-8 filter brightness-0 invert drop-shadow-xl">
-                <h1 class="text-4xl font-extrabold mb-4 tracking-tight">TSTH2 <span style="color: #D4AF37;">Warehouse</span></h1>
-                <p class="text-lg text-white/80 font-medium leading-relaxed mb-8">
-                    Sistem Manajemen Inventaris & Pergudangan Terpadu — Gudang Logistik General Affair (GA), Laboratorium RdI, dan Layanan Permintaan Barang.
-                </p>
-                <!-- Portal badges -->
-                <div class="grid grid-cols-2 gap-3 text-left">
-                    <div class="bg-white/10 backdrop-blur border border-white/20 rounded-xl p-3">
-                        <div class="flex items-center gap-2 mb-1">
-                            <span class="material-symbols-rounded text-sm" style="color: #D4AF37; font-size:16px;">warehouse</span>
-                            <span class="text-xs font-bold text-white/90">Gudang Logistik GA</span>
-                        </div>
-                        <p class="text-xs text-white/60">Stok lapangan & operasional umum</p>
-                    </div>
-                    <div class="bg-white/10 backdrop-blur border border-white/20 rounded-xl p-3">
-                        <div class="flex items-center gap-2 mb-1">
-                            <span class="material-symbols-rounded text-sm" style="color: #D4AF37; font-size:16px;">biotech</span>
-                            <span class="text-xs font-bold text-white/90">Gudang Lab RdI</span>
-                        </div>
-                        <p class="text-xs text-white/60">Reagen, instrumen & alat riset</p>
-                    </div>
-                    <div class="bg-white/10 backdrop-blur border border-white/20 rounded-xl p-3">
-                        <div class="flex items-center gap-2 mb-1">
-                            <span class="material-symbols-rounded text-sm" style="color: #D4AF37; font-size:16px;">shopping_cart</span>
-                            <span class="text-xs font-bold text-white/90">Permintaan Barang</span>
-                        </div>
-                        <p class="text-xs text-white/60">Pengajuan & approval pimpinan</p>
-                    </div>
-                    <div class="bg-white/10 backdrop-blur border border-white/20 rounded-xl p-3">
-                        <div class="flex items-center gap-2 mb-1">
-                            <span class="material-symbols-rounded text-sm" style="color: #D4AF37; font-size:16px;">history</span>
-                            <span class="text-xs font-bold text-white/90">Log & Audit Mutasi</span>
-                        </div>
-                        <p class="text-xs text-white/60">Pencatatan batch & kadaluarsa</p>
-                    </div>
+    <div class="w-full max-w-md">
+        <!-- Brand Header -->
+        <div class="text-center mb-6">
+            <a href="{{ config('app.url_pengunjung', env('URL_PENGUNJUNG', 'http://localhost:8000')) }}" class="inline-flex flex-col items-center gap-2.5 group">
+                <div class="w-16 h-16 rounded-2xl bg-white/10 backdrop-blur-sm border border-white/15 flex items-center justify-center p-2.5 shadow-lg">
+                    <img src="{{ asset('assets/logo.png') }}" alt="Logo TSTH2" class="w-full h-full object-contain filter brightness-0 invert">
                 </div>
-            </div>
+                <div>
+                    <span class="text-2xl font-extrabold text-white tracking-tight block">TSTH2</span>
+                    <span class="text-xs font-medium text-white/70 block">Taman Sains Teknologi Herbal dan Hortikultura</span>
+                </div>
+            </a>
         </div>
 
-        <!-- Right Side: Unified Login Form -->
-        <div class="w-full lg:w-1/2 flex flex-col items-center justify-center p-4 sm:p-8 lg:p-12 bg-white relative">
-
-            <!-- Mobile Logo -->
-            <div class="w-full flex justify-center lg:hidden mb-8">
-                <div class="flex items-center gap-2">
-                    <img src="{{ asset('assets/logo.png') }}" alt="Logo" class="w-10 h-10">
-                    <span class="text-xl font-bold text-gray-900">TSTH2 <span style="color: #054439;">Warehouse</span></span>
-                </div>
+        <!-- Login Card -->
+        <div class="bg-white rounded-2xl shadow-2xl border border-white/20 p-6 sm:p-8">
+            <div class="mb-6">
+                <h1 class="text-xl sm:text-2xl font-extrabold text-gray-900 tracking-tight">Masuk ke Akun Anda</h1>
+                <p class="text-gray-500 mt-1 text-sm">Masukkan email dan kata sandi yang terdaftar.</p>
             </div>
 
-            <div class="w-full max-w-md">
+            @if (session('status'))
+                <div class="mb-5 p-3.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-semibold flex items-center gap-2.5">
+                    <span class="material-symbols-rounded text-emerald-600 text-lg">check_circle</span>
+                    <span>{{ session('status') }}</span>
+                </div>
+            @endif
 
-                <!-- Header -->
-                <div class="text-center lg:text-left mb-8">
-                    <h2 class="text-2xl sm:text-3xl font-extrabold text-gray-900 tracking-tight">Masuk ke Sistem Gudang</h2>
-                    <p class="text-gray-500 mt-1.5 text-sm font-medium">
-                        Silakan masuk dengan akun PIC Gudang GA, PIC Lab RdI, Staf Warehouse, atau Pemohon Barang.
+            @if ($errors->any())
+                <div class="mb-5 p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-800 text-sm flex items-start gap-2.5" role="alert">
+                    <span class="material-symbols-rounded text-red-600 text-lg shrink-0 mt-0.5">error</span>
+                    <div>
+                        <p class="font-bold">Gagal Masuk</p>
+                        <p class="text-xs text-red-700 mt-0.5">Email atau kata sandi tidak sesuai. Silakan periksa kembali.</p>
+                    </div>
+                </div>
+            @endif
+
+            <form id="loginForm" method="POST" action="{{ route('login') }}" class="space-y-4">
+                @csrf
+
+                <!-- Email -->
+                <div>
+                    <label for="email" class="block text-sm font-bold text-gray-700 mb-1.5">Alamat Email</label>
+                    <div class="relative">
+                        <span class="material-symbols-rounded absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" style="font-size: 20px;">mail</span>
+                        <input id="email" type="email" name="email" value="{{ old('email') }}" required autofocus autocomplete="email"
+                            class="w-full py-3 rounded-xl border border-gray-300 text-gray-900 font-medium bg-gray-50 focus:bg-white focus:outline-none focus:border-emerald-800 focus:ring-4 focus:ring-emerald-700/15 transition-all @error('email') border-red-500 bg-red-50/40 @enderror"
+                            style="padding-left: 2.75rem; padding-right: 1rem;"
+                            placeholder="nama@tsth2.id">
+                    </div>
+                    @error('email')
+                        <p class="mt-1.5 text-xs text-red-600 font-semibold">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <!-- Password -->
+                <div>
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label for="password" class="block text-sm font-bold text-gray-700">Kata Sandi</label>
+                        @if (Route::has('password.permintaan'))
+                            <a href="{{ route('password.permintaan') }}" class="text-xs font-bold text-emerald-800 hover:underline">
+                                Lupa kata sandi?
+                            </a>
+                        @endif
+                    </div>
+                    <div class="relative">
+                        <span class="material-symbols-rounded absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" style="font-size: 20px;">lock</span>
+                        <input id="password" type="password" name="password" required autocomplete="current-password"
+                            class="w-full py-3 rounded-xl border border-gray-300 text-gray-900 font-medium bg-gray-50 focus:bg-white focus:outline-none focus:border-emerald-800 focus:ring-4 focus:ring-emerald-700/15 transition-all @error('password') border-red-500 bg-red-50/40 @enderror"
+                            style="padding-left: 2.75rem; padding-right: 3rem;"
+                            placeholder="Masukkan kata sandi">
+                        <button type="button" onclick="togglePassword()" aria-label="Tampilkan atau sembunyikan kata sandi"
+                            class="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-gray-100 transition-colors" tabindex="-1">
+                            <span class="material-symbols-rounded" id="pwd-eye" style="font-size:20px;">visibility</span>
+                        </button>
+                    </div>
+                    <p id="capslock-warning" class="hidden mt-1.5 text-xs text-amber-700 font-semibold flex items-center gap-1">
+                        <span class="material-symbols-rounded" style="font-size:15px;">warning</span>
+                        Tombol Caps Lock sedang aktif
                     </p>
+                    @error('password')
+                        <p class="mt-1.5 text-xs text-red-600 font-semibold">{{ $message }}</p>
+                    @enderror
                 </div>
 
-                @if (session('status'))
-                    <div class="mb-6 p-4 rounded-xl bg-green-50 border border-green-200 text-green-700 text-sm font-medium">
-                        {{ session('status') }}
-                    </div>
-                @endif
-
-                <form novalidate method="POST" action="{{ route('login') }}" class="space-y-5">
-                    @csrf
-
-                    <!-- Email -->
-                    <div>
-                        <label for="email" class="block text-sm font-bold text-gray-700 mb-2">Alamat Email</label>
-                        <input id="email" type="email" name="email" value="{{ old('email') }}" required autofocus
-                            class="w-full px-4 py-3 rounded-xl border border-gray-300 focus:outline-none transition-all font-medium bg-gray-50 focus:bg-white @error('email') border-red-500 @enderror"
-                            placeholder="gudang@tsth2.id / piclab@tsth2.id">
-                        @error('email')
-                            <p class="mt-2 text-sm text-red-600 font-medium">{{ $message }}</p>
-                        @enderror
-                    </div>
-
-                    <!-- Password -->
-                    <div>
-                        <label for="password" class="block text-sm font-bold text-gray-700 mb-2">Kata Sandi</label>
-                        <div class="relative">
-                            <input id="password" type="password" name="password" required
-                                class="w-full px-4 py-3 pr-12 rounded-xl border border-gray-300 focus:outline-none transition-all font-medium bg-gray-50 focus:bg-white @error('password') border-red-500 @enderror"
-                                placeholder="••••••••">
-                            <button type="button" onclick="togglePassword()" class="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700" tabindex="-1">
-                                <span class="material-symbols-rounded" id="pwd-eye" style="font-size:20px;">visibility</span>
-                            </button>
-                        </div>
-                        @error('password')
-                            <p class="mt-2 text-sm text-red-600 font-medium">{{ $message }}</p>
-                        @enderror
-                    </div>
-
-                    <!-- Remember -->
-                    <div class="flex items-center justify-between">
-                        <label class="flex items-center gap-2 cursor-pointer">
-                            <input type="checkbox" name="remember" class="w-4 h-4 rounded" style="accent-color: #054439;">
-                            <span class="text-sm font-medium text-gray-600">Ingat Saya</span>
-                        </label>
-                    </div>
-
-                    <!-- Submit -->
-                    <button type="submit" class="w-full py-3.5 px-4 text-white rounded-xl font-bold text-base shadow-lg transition-all transform hover:-translate-y-0.5 flex items-center justify-center gap-2" style="background: linear-gradient(135deg, #054439, #02231d); box-shadow: 0 4px 15px rgba(5,68,57,0.3);">
-                        <span class="material-symbols-rounded" style="font-size: 20px;">login</span>
-                        <span>Masuk ke Warehouse</span>
-                    </button>
-                </form>
-
-                <!-- Back to public portal -->
-                <div class="mt-8 text-center pt-6 border-t border-gray-100 flex flex-col gap-2">
-                    <a href="{{ config('app.url_pengunjung', env('URL_PENGUNJUNG', 'http://localhost:8000')) }}" class="text-xs font-semibold text-gray-500 hover:text-gray-900 transition-colors inline-flex items-center justify-center gap-1.5">
-                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
-                        Buka Portal Publik TSTH2 
-                    </a>
+                <!-- Remember -->
+                <div class="flex items-center pt-0.5">
+                    <label class="flex items-center gap-2 cursor-pointer select-none">
+                        <input type="checkbox" name="remember" class="w-4 h-4 rounded border-gray-300" style="accent-color: #054439;">
+                        <span class="text-sm font-medium text-gray-600">Tetap masuk di perangkat ini</span>
+                    </label>
                 </div>
-            </div>
+
+                <!-- Submit -->
+                <button type="submit" id="loginSubmitBtn"
+                    class="w-full py-3.5 px-4 text-white rounded-xl font-bold text-base shadow-lg transition-all hover:opacity-95 active:scale-[0.99] flex items-center justify-center gap-2 disabled:opacity-70 disabled:cursor-not-allowed"
+                    style="background: linear-gradient(135deg, #054439, #02231d); box-shadow: 0 4px 14px rgba(5,68,57,0.28);">
+                    <span class="material-symbols-rounded" id="loginBtnIcon" style="font-size: 20px;">login</span>
+                    <span id="loginBtnText">Masuk</span>
+                </button>
+            </form>
+        </div>
+
+        <div class="mt-6 text-center">
+            <a href="{{ config('app.url_pengunjung', env('URL_PENGUNJUNG', 'http://localhost:8000')) }}" class="text-xs font-semibold text-white/75 hover:text-white transition-colors inline-flex items-center gap-1.5">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
+                Kembali ke Beranda
+            </a>
         </div>
     </div>
 
@@ -165,6 +142,35 @@
                 pwd.type = 'password';
                 eye.textContent = 'visibility';
             }
+        }
+
+        const pwdInput = document.getElementById('password');
+        const capsWarn = document.getElementById('capslock-warning');
+        if (pwdInput && capsWarn) {
+            const checkCaps = (e) => {
+                if (e.getModifierState && e.getModifierState('CapsLock')) {
+                    capsWarn.classList.remove('hidden');
+                } else {
+                    capsWarn.classList.add('hidden');
+                }
+            };
+            pwdInput.addEventListener('keyup', checkCaps);
+            pwdInput.addEventListener('keydown', checkCaps);
+        }
+
+        const loginForm = document.getElementById('loginForm');
+        if (loginForm) {
+            loginForm.addEventListener('submit', function () {
+                const btn = document.getElementById('loginSubmitBtn');
+                const icon = document.getElementById('loginBtnIcon');
+                const text = document.getElementById('loginBtnText');
+                if (btn && text && icon) {
+                    btn.disabled = true;
+                    icon.textContent = 'progress_activity';
+                    icon.classList.add('animate-spin');
+                    text.textContent = 'Memproses...';
+                }
+            });
         }
     </script>
 </body>

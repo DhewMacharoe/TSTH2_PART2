@@ -37,8 +37,24 @@
         </div>
     @endif
 
-    <!-- 1. KONTEN HEADER / HERO BERITA -->
-    <form action="{{ route('web.management.update') }}" method="POST" enctype="multipart/form-data" class="mb-8">
+    <div x-data="{ viewTab: 'daftar' }">
+        <div class="mb-6 flex flex-wrap items-center gap-2 bg-white p-1.5 rounded-2xl border border-gray-200 w-fit shadow-xs">
+            <button type="button" @click="viewTab = 'daftar'"
+                :class="viewTab === 'daftar' ? 'bg-primary text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100'"
+                class="px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5">
+                <span class="material-symbols-rounded text-base">article</span>
+                <span>Daftar Berita</span>
+            </button>
+            <button type="button" @click="viewTab = 'header'"
+                :class="viewTab === 'header' ? 'bg-primary text-white shadow-sm' : 'text-gray-600 hover:bg-gray-100'"
+                class="px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5">
+                <span class="material-symbols-rounded text-base">tune</span>
+                <span>Pengaturan Judul Halaman</span>
+            </button>
+        </div>
+
+    <!-- 1. KONTEN HEADER BERITA -->
+    <form x-show="viewTab === 'header'" x-cloak action="{{ route('web.management.update') }}" method="POST" enctype="multipart/form-data" class="mb-8">
         @csrf 
         @method('PUT')
         <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-gray-100 hover:shadow-md transition-shadow">
@@ -47,21 +63,21 @@
                     <span class="material-symbols-rounded" style="font-size:20px;">push_pin</span>
                 </div>
                 <div>
-                    <h2 class="text-lg font-extrabold text-gray-900">Header Halaman Berita</h2>
-                    <p class="text-xs text-gray-500">Teks judul dan deskripsi yang tampil di banner atas halaman berita publik.</p>
+                    <h2 class="text-lg font-extrabold text-gray-900">Judul &amp; Pengantar Halaman Berita</h2>
+                    <p class="text-xs text-gray-500">Teks judul dan keterangan singkat yang tampil di bagian atas halaman berita publik.</p>
                 </div>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
-                    <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-2">Judul Banner Berita</label>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-2">Judul Halaman Berita</label>
                     <input type="text" name="berita_hero_title"
                         class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all text-sm font-semibold bg-gray-50/50 hover:bg-white" 
                         placeholder="Contoh: Berita & Publikasi Ilmiah"
                         value="{{ $konten['berita_hero_title']->value ?? '' }}">
                 </div>
                 <div>
-                    <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-2">Deskripsi Banner Berita</label>
+                    <label class="block text-xs font-bold uppercase tracking-wider text-gray-700 mb-2">Keterangan Singkat</label>
                     <textarea name="berita_hero_desc" rows="2"
                         class="w-full p-4 border-2 border-gray-200 rounded-xl focus:border-primary focus:ring-4 focus:ring-primary/10 transition-all text-sm leading-relaxed bg-gray-50/50 hover:bg-white resize-none"
                         placeholder="Ikuti perkembangan riset herbal terbaru, agenda kegiatan, dan artikel edukasi dari TSTH2...">{{ $konten['berita_hero_desc']->value ?? '' }}</textarea>
@@ -70,14 +86,14 @@
             <div class="mt-5 flex justify-end">
                 <button type="submit"
                     class="inline-flex items-center gap-2 bg-gray-900 hover:bg-black text-white font-bold py-2.5 px-6 rounded-xl text-xs transition shadow-md">
-                    <span class="material-symbols-rounded" style="font-size:16px;">save</span> Simpan Header Berita
+                    <span class="material-symbols-rounded" style="font-size:16px;">save</span> Simpan Perubahan
                 </button>
             </div>
         </div>
     </form>
 
     <!-- 2. DAFTAR BERITA -->
-    <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-gray-100 hover:shadow-md transition-shadow" 
+    <div x-show="viewTab === 'daftar'" class="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-gray-100 hover:shadow-md transition-shadow" 
          x-data="{ open: false, editOpen: false, detailOpen: false, activeItem: {} }">
         <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 border-b border-gray-100 pb-5 gap-4">
             <div>
@@ -331,5 +347,6 @@
                 </div>
             </div>
         </div>
+    </div>
     </div>
 @endsection

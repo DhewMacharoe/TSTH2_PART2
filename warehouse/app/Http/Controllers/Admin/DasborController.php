@@ -41,8 +41,8 @@ class DasborController extends Controller
             $stats['total_satuan']    = SatuanBarang::where('jenis_barang', 'lab')->count();
             $stats['urgent_items']    = BarangBatch::whereHas('barang', fn($q) => $q->where('jenis_barang', 'lab'))
                 ->where(function($q) {
-                    $q->where('stok', '<=', 5)
-                      ->orWhere(fn($s) => $s->whereNotNull('tanggal_kadaluarsa')->where('tanggal_kadaluarsa', '<=', now()->addDays(30)));
+                    $q->where('stok', '<=', 0)
+                      ->orWhere(fn($s) => $s->where('stok', '>', 0)->whereNotNull('tanggal_kadaluarsa')->where('tanggal_kadaluarsa', '<', now()->startOfDay()));
                 })->count();
             $recentPermintaan = PermintaanBarang::with(['user', 'barang'])
                 ->where('jenis_barang', 'lab')
@@ -62,7 +62,10 @@ class DasborController extends Controller
                 ->count();
             $stats['total_satuan']    = SatuanBarang::where('jenis_barang', 'lapangan')->count();
             $stats['urgent_items']    = BarangBatch::whereHas('barang', fn($q) => $q->where('jenis_barang', 'lapangan'))
-                ->where('stok', '<=', 10)->count();
+                ->where(function($q) {
+                    $q->where('stok', '<=', 0)
+                      ->orWhere(fn($s) => $s->where('stok', '>', 0)->whereNotNull('tanggal_kadaluarsa')->where('tanggal_kadaluarsa', '<', now()->startOfDay()));
+                })->count();
             $recentPermintaan = PermintaanBarang::with(['user', 'barang'])
                 ->where('jenis_barang', 'lapangan')
                 ->latest()
