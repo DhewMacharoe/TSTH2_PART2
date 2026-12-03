@@ -199,7 +199,7 @@ class PermintaanBarang extends Model
             return false;
         }
 
-        if ($user->isWebAdmin() || $user->role === 'pimpinan') {
+        if ($user->role === 'pimpinan') {
             return true;
         }
 

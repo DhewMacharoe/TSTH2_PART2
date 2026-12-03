@@ -99,8 +99,8 @@ Route::get('/dasbor', [DasborController::class, 'index'])
     ->middleware(['auth', 'verified'])
     ->name('dasbor');
 
-// Manajemen Web
-Route::middleware(['auth', 'role:web_admin'])->group(function () {
+// Manajemen Web (Admin & Web Admin)
+Route::middleware(['auth', 'role:web_admin|admin'])->group(function () {
     Route::get('/web-management/home',       [WebController::class, 'home'])->name('web.management.home');
     Route::get('/web-management/penelitian', [WebController::class, 'penelitian'])->name('web.management.penelitian');
     // Katalog Tanaman telah dipindahkan sepenuhnya ke Port 8003 (Katalog Flora) dengan SSO Otomatis
@@ -146,8 +146,8 @@ Route::middleware(['auth', 'role:web_admin'])->group(function () {
     Route::delete('/web-management/galeri/{id}/photo/{index}', [WebCrudController::class, 'destroyPhoto'])->name('web.management.galeri.destroyPhoto');
 });
 
-// Gudang (PIC Warehouse Gudang GA, PIC Lab RdI, & Web Admin)
-Route::middleware(['auth', 'role:pic_gudang|pic_lab|web_admin'])->group(function () {
+// Gudang (Hanya PIC Warehouse Gudang GA & PIC Lab RdI)
+Route::middleware(['auth', 'role:pic_gudang|pic_lab'])->group(function () {
     Route::post('/gudang/kategori',              [KategoriBarangController::class, 'store'])->name('gudang.kategori.store');
     Route::delete('/gudang/kategori/{id}',       [KategoriBarangController::class, 'destroy'])->name('gudang.kategori.destroy');
 

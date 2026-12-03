@@ -264,6 +264,7 @@
                     <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"></path></svg>
                     <span>Portal Publik</span>
                 </a>
+                @if(!in_array(Auth::user()->role, ['admin', 'web_admin'], true))
                 <a
                     href="{{ config('app.url_gudang', env('URL_GUDANG', 'http://warehouse.tsth2.id')) }}"
                     target="_blank"
@@ -273,6 +274,7 @@
                     <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"></path></svg>
                     <span>Sistem Gudang</span>
                 </a>
+                @endif
             </div>
 
             <div class="hidden sm:flex sm:items-center sm:ms-2">
@@ -374,9 +376,11 @@
                         <x-dropdown-link :href="config('app.url_pengunjung', env('URL_PENGUNJUNG', 'http://tsth2.id'))" target="_blank">
                             🌐 Portal Publik
                         </x-dropdown-link>
+                        @if(!in_array(Auth::user()->role, ['admin', 'web_admin'], true))
                         <x-dropdown-link :href="config('app.url_gudang', env('URL_GUDANG', 'http://warehouse.tsth2.id'))" target="_blank">
                             📦 Sistem Gudang
                         </x-dropdown-link>
+                        @endif
 
                         <div class="border-t border-gray-100"></div>
 
@@ -746,6 +750,7 @@
                 >
                     🌐 Portal Pengunjung 
                 </a>
+                @if(!in_array(Auth::user()->role, ['admin', 'web_admin'], true))
                 <a
                     href="{{ config('app.url_gudang', env('URL_GUDANG', 'http://localhost:8002')) }}"
                     target="_blank"
@@ -753,6 +758,7 @@
                 >
                     📦 Sistem Gudang (:8002)
                 </a>
+                @endif
                 <div class="border-t border-gray-100 my-1"></div>
 
                 <form

@@ -25,9 +25,9 @@ class PermintaanStatusController extends Controller
         $user       = Auth::user();
         $action     = $request->action;
 
-        // Pihak pengelola gudang / pejabat approver
+        // Pihak pengelola gudang / pejabat approver (PIC Gudang & PIC Lab)
         $isStaffOrApprover = in_array($user->role, [
-            'pic_gudang', 'pic_lab', 'web_admin', 'pimpinan'
+            'pic_gudang', 'pic_lab', 'pimpinan'
         ]);
 
         if ($isStaffOrApprover) {

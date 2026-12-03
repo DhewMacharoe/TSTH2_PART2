@@ -133,7 +133,7 @@ class DasborController extends Controller
         $recentLogbooks = collect();
 
         try {
-            $isLeader = in_array($user->role, ['pimpinan', 'kepala_departemen', 'kepala_divisi', 'web_admin']);
+            $isLeader = in_array($user->role, ['pimpinan', 'kepala_departemen', 'kepala_divisi', 'web_admin', 'admin']);
 
             if (Schema::hasTable('logbooks')) {
                 if ($isLeader) {

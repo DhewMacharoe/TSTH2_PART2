@@ -85,8 +85,8 @@ class PermintaanController extends Controller
             });
         }
 
-        // Filter berdasarkan hak akses pemohon
-        if (!in_array($user->role, ['pic_gudang', 'pic_lab', 'web_admin', 'pimpinan'])) {
+        // Filter berdasarkan hak akses pemohon & PIC gudang/lab
+        if (!in_array($user->role, ['pic_gudang', 'pic_lab', 'pimpinan'])) {
             $query->where('user_id', $user->id);
         }
 
@@ -99,7 +99,7 @@ class PermintaanController extends Controller
             $statsBase->where('jenis_barang', 'lapangan');
         } elseif ($user->role === 'pic_lab') {
             $statsBase->where('jenis_barang', 'lab');
-        } elseif (!in_array($user->role, ['web_admin', 'pimpinan'])) {
+        } elseif ($user->role !== 'pimpinan') {
             $statsBase->where('user_id', $user->id);
         }
 

@@ -16,7 +16,10 @@ class PermintaanChatController extends Controller
         $permintaan = PermintaanBarang::findOrFail($id);
         $user       = Auth::user();
 
-        if (!$user->isPicGudang() && !$user->isWebAdmin() && $permintaan->user_id !== $user->id) {
+        $isScopedPic = ($user->isPicGudang() && $permintaan->jenis_barang === 'lapangan')
+            || ($user->isPicLab() && $permintaan->jenis_barang === 'lab');
+
+        if (!$isScopedPic && $permintaan->user_id !== $user->id) {
             return response()->json(['error' => 'Unauthorized'], 403);
         }
 
@@ -54,7 +57,10 @@ class PermintaanChatController extends Controller
         $permintaan = PermintaanBarang::findOrFail($id);
         $user       = Auth::user();
 
-        if (!$user->isPicGudang() && !$user->isWebAdmin() && $permintaan->user_id !== $user->id) {
+        $isScopedPic = ($user->isPicGudang() && $permintaan->jenis_barang === 'lapangan')
+            || ($user->isPicLab() && $permintaan->jenis_barang === 'lab');
+
+        if (!$isScopedPic && $permintaan->user_id !== $user->id) {
             return response()->json(['error' => 'Unauthorized'], 403);
         }
         if (!$permintaan->isForumActive()) {

@@ -27,7 +27,29 @@ class RoleMiddleware
             }
         }
 
-        if (!in_array(auth()->user()->role, $allowedRoles)) {
+        $user = auth()->user();
+        $userRole = $user->role;
+        $normalizedRoles = [$userRole];
+        if ($userRole === 'web_admin') {
+            $normalizedRoles[] = 'admin';
+        } elseif ($userRole === 'admin') {
+            $normalizedRoles[] = 'web_admin';
+        }
+        if ($userRole === 'karyawan') {
+            $normalizedRoles[] = 'employee';
+        } elseif ($userRole === 'employee') {
+            $normalizedRoles[] = 'karyawan';
+        }
+
+        $hasAccess = count(array_intersect($normalizedRoles, $allowedRoles)) > 0;
+        if (!$hasAccess && method_exists($user, 'hasAnyRole')) {
+            try {
+                $hasAccess = $user->hasAnyRole($allowedRoles);
+            } catch (\Throwable $e) {
+            }
+        }
+
+        if (!$hasAccess) {
             abort(403, 'Anda tidak memiliki hak akses ke halaman ini.');
         }
 

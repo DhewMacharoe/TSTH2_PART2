@@ -84,7 +84,7 @@
             } elseif ($user->isPicLab()) {
                 $pendingRequests = \App\Models\PermintaanBarang::where('jenis_barang', 'lab')
                     ->whereIn('status', ['Menunggu Approval', 'Menunggu Pengambilan', 'Menunggu Verifikasi Pengembalian', 'Pending (Jadwal Ulang)'])->count();
-            } elseif ($user->isWebAdmin() || $user->role === 'pimpinan') {
+            } elseif ($user->role === 'pimpinan') {
                 $pendingRequests = \App\Models\PermintaanBarang::where('status', 'Menunggu Approval')->count();
             } else {
                 $pendingRequests = \App\Models\PermintaanBarang::where('user_id', $user->id)
@@ -94,7 +94,7 @@
 
         <!-- Navigation -->
         <nav class="flex-1 px-4 py-6 space-y-4 overflow-y-auto custom-scrollbar">
-            @if(auth()->user()->role === 'web_admin')
+            @if(auth()->user()->isWebAdmin())
                 <p class="px-4 text-[11px] font-bold text-white/40 uppercase tracking-wider mb-2">Konten Website</p>
                 
                 <a href="{{ route('web.management.home') }}" class="flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-300 font-medium {{ request()->routeIs('web.management.home') ? 'bg-accent text-white shadow-md font-bold' : 'text-white/70 hover:bg-white/10 hover:text-white' }}">
@@ -315,7 +315,7 @@
                     @hasSection('header_title')
                         @yield('header_title')
                     @else
-                        @if(auth()->user()->role === 'web_admin')
+                        @if(auth()->user()->isWebAdmin())
                             <h2 class="text-xl font-bold text-gray-800">Manajemen Web Publik</h2>
                         @else
                             <h2 class="text-xl font-bold text-gray-800">Dashboard</h2>
@@ -323,7 +323,7 @@
                     @endif
 
                     {{-- Portal Badge Indikator Pembatas Jelas --}}
-                    @if(auth()->user()->role === 'web_admin')
+                    @if(auth()->user()->isWebAdmin())
                     @elseif(auth()->user()->isPicGudang())
                         <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200 shadow-xs">
                             <span class="w-2 h-2 rounded-full bg-amber-500"></span>
@@ -398,7 +398,7 @@
 
     <!-- Mobile Bottom Navigation (Visible only on lg and below) -->
     <nav class="lg:hidden fixed bottom-0 left-0 right-0 bg-white shadow-[0_-4px_6px_-1px_rgba(0,0,0,0.1)] border-t border-gray-100 flex items-center justify-around z-50 h-16 pb-safe">
-        @if(auth()->user()->role === 'web_admin')
+        @if(auth()->user()->isWebAdmin())
             <a href="{{ route('web.management.home') }}" class="flex flex-col items-center justify-center w-full h-full space-y-1 {{ request()->routeIs('web.management.home') ? 'text-accent' : 'text-gray-400 hover:text-gray-600' }}">
                 <span class="mobile-nav-icon material-symbols-rounded">home</span>
                 <span class="text-[10px] font-bold">Beranda</span>
@@ -425,7 +425,7 @@
                 <span class="text-[10px] font-bold">Dashboard</span>
             </a>
             
-            @if(in_array(auth()->user()->role, ['pic_gudang', 'pic_lab', 'agronom', 'pimpinan', 'kepala_divisi', 'kepala_departemen', 'web_admin', 'employee', 'karyawan', 'leader']))
+            @if(in_array(auth()->user()->role, ['pic_gudang', 'pic_lab', 'agronom', 'pimpinan', 'kepala_divisi', 'kepala_departemen', 'employee', 'karyawan', 'leader']))
             <a href="{{ route('gudang') }}" class="flex flex-col items-center justify-center w-full h-full space-y-1 {{ request()->routeIs('gudang') || request()->routeIs('gudang.show') ? 'text-accent' : 'text-gray-400 hover:text-gray-600' }}">
                 <span class="mobile-nav-icon material-symbols-rounded">inventory_2</span>
                 <span class="text-[10px] font-bold">Barang</span>
@@ -441,7 +441,7 @@
                             $mobilePending = \App\Models\PermintaanBarang::where('jenis_barang', 'lapangan')->whereIn('status', ['Menunggu Approval', 'Menunggu Pengambilan', 'Menunggu Verifikasi Pengembalian', 'Pending (Jadwal Ulang)'])->count();
                         } elseif ($mUser->isPicLab()) {
                             $mobilePending = \App\Models\PermintaanBarang::where('jenis_barang', 'lab')->whereIn('status', ['Menunggu Approval', 'Menunggu Pengambilan', 'Menunggu Verifikasi Pengembalian', 'Pending (Jadwal Ulang)'])->count();
-                        } elseif ($mUser->isWebAdmin() || $mUser->role === 'pimpinan') {
+                        } elseif ($mUser->role === 'pimpinan') {
                             $mobilePending = \App\Models\PermintaanBarang::where('status', 'Menunggu Approval')->count();
                         } else {
                             $mobilePending = \App\Models\PermintaanBarang::where('user_id', $mUser->id)->whereIn('status', ['Menunggu Pengambilan', 'Pending (Jadwal Ulang)'])->count();

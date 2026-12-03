@@ -84,17 +84,17 @@ class User extends Authenticatable
 
     public function isWebAdmin(): bool
     {
-        return $this->role === 'web_admin';
+        return in_array($this->role, ['web_admin', 'admin']);
     }
 
     public function isApprover(): bool
     {
-        return in_array($this->role, ['pic_gudang', 'pic_lab', 'web_admin']);
+        return in_array($this->role, ['pic_gudang', 'pic_lab']);
     }
 
     public function canManageWarehouse(): bool
     {
-        return in_array($this->role, ['pic_gudang', 'pic_lab', 'web_admin']);
+        return in_array($this->role, ['pic_gudang', 'pic_lab']);
     }
 
     /**
@@ -172,7 +172,7 @@ class User extends Authenticatable
      */
     public function canFillLogbook(): bool
     {
-        return !in_array($this->role, ['web_admin', 'pic_gudang', 'pic_lab', 'admin_katalog']);
+        return !in_array($this->role, ['web_admin', 'admin', 'pic_gudang', 'pic_lab', 'admin_katalog']);
     }
 
     /**
@@ -181,7 +181,7 @@ class User extends Authenticatable
     public function canAccessGudang(): bool
     {
         return in_array($this->role, [
-            'pic_gudang', 'pic_lab', 'web_admin', 'agronom', 'pimpinan', 
+            'pic_gudang', 'pic_lab', 'agronom', 'pimpinan', 
             'employee', 'karyawan', 'warehouse'
         ]);
     }
