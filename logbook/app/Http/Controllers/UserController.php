@@ -299,8 +299,8 @@ class UserController extends Controller
             'email' => [
                 'nullable',
                 'email',
-                'unique:users,email',
-                'unique:user_credentials,email',
+                'unique:mysql_auth.users,email',
+                'unique:mysql_auth.user_credentials,email',
             ],
             'username' => [
                 'nullable',
@@ -308,8 +308,8 @@ class UserController extends Controller
                 'min:3',
                 'max:50',
                 'regex:/^[a-zA-Z0-9_.-]+$/',
-                'unique:users,username',
-                'unique:user_credentials,username',
+                'unique:mysql_auth.users,username',
+                'unique:mysql_auth.user_credentials,username',
             ],
             'password' => [
                 'required',
@@ -403,8 +403,16 @@ class UserController extends Controller
                 $validated['employee_code'] = $code;
                 $validated['force_logout']  = false;
                 
-                // Simpan user ke tabel users
+                // Simpan user ke tabel users (mysql_auth)
                 $newUser = User::create($validated);
+
+                // Sinkronkan role ke Spatie Laravel Permission
+                try {
+                    \App\Models\Role::firstOrCreate(['name' => $validated['role'], 'guard_name' => 'web']);
+                    $newUser->syncRoles([$validated['role']]);
+                } catch (\Throwable $e) {
+                    Log::warning('[SpatieRole] Gagal sinkron role saat create user: ' . $e->getMessage());
+                }
 
                 // Simpan ke tabel terpisah user_credentials
                 \App\Models\UserCredential::create([
@@ -483,8 +491,8 @@ class UserController extends Controller
             'email' => [
                 'nullable',
                 'email',
-                Rule::unique('users', 'email')->ignore($user->id),
-                Rule::unique('user_credentials', 'email')->ignore($user->id, 'user_id'),
+                Rule::unique('mysql_auth.users', 'email')->ignore($user->id),
+                Rule::unique('mysql_auth.user_credentials', 'email')->ignore($user->id, 'user_id'),
             ],
             'username' => [
                 'nullable',
@@ -492,8 +500,8 @@ class UserController extends Controller
                 'min:3',
                 'max:50',
                 'regex:/^[a-zA-Z0-9_.-]+$/',
-                Rule::unique('users', 'username')->ignore($user->id),
-                Rule::unique('user_credentials', 'username')->ignore($user->id, 'user_id'),
+                Rule::unique('mysql_auth.users', 'username')->ignore($user->id),
+                Rule::unique('mysql_auth.user_credentials', 'username')->ignore($user->id, 'user_id'),
             ],
             'role' => [
                 'required',
@@ -563,12 +571,20 @@ class UserController extends Controller
         // Terapkan force_logout = true agar user otomatis keluar jika sedang aktif
         $validated['force_logout'] = true;
 
-        // Invalidate record sesi pengguna di tabel sessions jika ada
+        // Invalidate record sesi pengguna di tabel sessions (mysql_auth) jika ada
         try {
-            DB::table('sessions')->where('user_id', $user->id)->delete();
+            DB::connection(config('session.connection') ?: 'mysql_auth')
+                ->table(config('session.table', 'sessions'))
+                ->where('user_id', $user->id)
+                ->delete();
         } catch (\Throwable $e) {}
 
         $user->update($validated);
+
+        try {
+            \App\Models\Role::firstOrCreate(['name' => $validated['role'], 'guard_name' => 'web']);
+            $user->syncRoles([$validated['role']]);
+        } catch (\Throwable $e) {}
 
         // Update atau create di tabel terpisah user_credentials
         \App\Models\UserCredential::updateOrCreate(
@@ -653,12 +669,20 @@ class UserController extends Controller
             }
         }
 
-        // Hapus sesi aktif dari database agar user langsung logout
+        // Hapus sesi aktif dari database terpusat agar user langsung logout
         try {
-            DB::table('sessions')->where('user_id', $user->id)->delete();
+            DB::connection(config('session.connection') ?: 'mysql_auth')
+                ->table(config('session.table', 'sessions'))
+                ->where('user_id', $user->id)
+                ->delete();
         } catch (\Throwable $e) {}
 
         $user->update($validated);
+
+        try {
+            \App\Models\Role::firstOrCreate(['name' => $validated['role'], 'guard_name' => 'web']);
+            $user->syncRoles([$validated['role']]);
+        } catch (\Throwable $e) {}
 
         return redirect()
             ->route('admin.users.index')

@@ -15,6 +15,11 @@ class KepalaDivisiLogbookController extends Controller
     {
         $user = auth()->user();
 
+        $employeeIds = \App\Models\User::where('department_id', $user->department_id)
+            ->where('division_id', $user->division_id)
+            ->where('role', 'employee')
+            ->pluck('id');
+
         $baseQuery = Logbook::with([
             'user',
             'task.target',
@@ -22,12 +27,7 @@ class KepalaDivisiLogbookController extends Controller
             'task.assignedBy',
             'reviewer',
         ])
-        ->whereHas('user', function ($query) use ($user) {
-            $query
-                ->where('department_id', $user->department_id)
-                ->where('division_id', $user->division_id)
-                ->where('role', 'employee');
-        });
+        ->whereIn('user_id', $employeeIds);
 
         // Logbook dari pekerjaan yang ditugaskan
         // oleh Kepala Divisi yang sedang login.

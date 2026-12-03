@@ -23,8 +23,8 @@ class LogbookImportSeeder extends Seeder
         // Eksekusi dump SQL
         DB::unprepared(File::get($sqlPath));
 
-        // 1. Reset password seluruh user asli dari dump ke 'password'
-        DB::table('users')->update([
+        // 1. Reset password seluruh user asli dari dump ke 'password' (di database mysql_auth)
+        DB::connection('mysql_auth')->table('users')->update([
             'password' => Hash::make('password'),
         ]);
 
@@ -41,19 +41,19 @@ class LogbookImportSeeder extends Seeder
         ];
 
         foreach ($defaultUsers as $u) {
-            DB::table('users')->updateOrInsert(['email' => $u['email']], $u);
+            DB::connection('mysql_auth')->table('users')->updateOrInsert(['email' => $u['email']], $u);
         }
 
         DB::statement('SET FOREIGN_KEY_CHECKS=1;');
 
         // Auto increment yang aman
-        DB::statement('ALTER TABLE users AUTO_INCREMENT = 200;');
+        DB::connection('mysql_auth')->statement('ALTER TABLE users AUTO_INCREMENT = 200;');
         DB::statement('ALTER TABLE logbooks AUTO_INCREMENT = 500;');
         DB::statement('ALTER TABLE tasks AUTO_INCREMENT = 200;');
         DB::statement('ALTER TABLE targets AUTO_INCREMENT = 100;');
         DB::statement('ALTER TABLE sub_targets AUTO_INCREMENT = 100;');
 
-        $userCount = DB::table('users')->count();
+        $userCount = DB::connection('mysql_auth')->table('users')->count();
         $lbCount   = DB::table('logbooks')->count();
 
         $this->command->info("✓ LogbookImportSeeder berhasil diimpor!");

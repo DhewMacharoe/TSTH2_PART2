@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Department;
 use App\Models\Division;
+use App\Models\User;
 use Illuminate\Http\Request;
 
 class DivisionController extends Controller
@@ -11,9 +12,18 @@ class DivisionController extends Controller
     public function index(Department $department)
     {
         $divisions = $department->divisions()
-            ->withCount('users')
             ->orderBy('name')
             ->paginate(10);
+
+        $userCounts = User::selectRaw('division_id, COUNT(*) as total')
+            ->whereNotNull('division_id')
+            ->groupBy('division_id')
+            ->pluck('total', 'division_id');
+
+        $divisions->getCollection()->transform(function ($division) use ($userCounts) {
+            $division->users_count = (int) ($userCounts[$division->id] ?? 0);
+            return $division;
+        });
 
         return view(
             'admin.divisions.index',

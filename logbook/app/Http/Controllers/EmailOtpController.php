@@ -32,7 +32,7 @@ class EmailOtpController extends Controller
                 'required',
                 'email',
                 'max:255',
-                Rule::unique('users', 'email')->ignore($user->id),
+                Rule::unique('mysql_auth.users', 'email')->ignore($user->id),
             ],
         ]);
 

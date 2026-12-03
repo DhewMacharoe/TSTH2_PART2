@@ -12,6 +12,11 @@ class User extends Authenticatable
 {
     use HasFactory, Notifiable, HasRoles;
 
+    /**
+     * Koneksi database akun terpusat (mysql_auth).
+     */
+    protected $connection = 'mysql_auth';
+
     protected $fillable = [
         'name',
         'email',
@@ -19,6 +24,8 @@ class User extends Authenticatable
         'password',
         'role',
         'force_logout',
+        'divisi',
+        'division',
         'department_id',
         'division_id',
         'employee_code',

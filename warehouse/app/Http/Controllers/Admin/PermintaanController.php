@@ -77,9 +77,10 @@ class PermintaanController extends Controller
 
         if ($request->filled('search')) {
             $s = trim($request->search);
-            $query->where(function ($q) use ($s) {
+            $matchingUserIds = \App\Models\User::where('name', 'like', "%{$s}%")->pluck('id');
+            $query->where(function ($q) use ($s, $matchingUserIds) {
                 $q->whereHas('barang', fn($b) => $b->where('nama_barang', 'like', "%{$s}%")->orWhere('kode_barang', 'like', "%{$s}%"))
-                  ->orWhereHas('user', fn($u) => $u->where('name', 'like', "%{$s}%"))
+                  ->orWhereIn('user_id', $matchingUserIds)
                   ->orWhere('catatan', 'like', "%{$s}%");
             });
         }

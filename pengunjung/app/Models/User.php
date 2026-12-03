@@ -14,6 +14,11 @@ class User extends Authenticatable
     use HasFactory, Notifiable, HasRoles;
 
     /**
+     * Koneksi database akun terpusat (mysql_auth).
+     */
+    protected $connection = 'mysql_auth';
+
+    /**
      * The attributes that are mass assignable.
      *
      * @var list<string>
@@ -21,9 +26,20 @@ class User extends Authenticatable
     protected $fillable = [
         'name',
         'email',
+        'username',
         'password',
         'role',
+        'force_logout',
         'divisi',
+        'division',
+        'department_id',
+        'division_id',
+        'employee_code',
+        'join_year',
+        'profile_photo',
+        'birth_date',
+        'phone',
+        'asal',
     ];
 
     /**

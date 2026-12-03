@@ -193,7 +193,7 @@ class TaskController extends Controller
 
             'assigned_to' => [
                 'required',
-                'exists:users,id',
+                'exists:mysql_auth.users,id',
             ],
 
             'title' => [
@@ -472,7 +472,7 @@ class TaskController extends Controller
 
             'assigned_to' => [
                 'required',
-                'exists:users,id',
+                'exists:mysql_auth.users,id',
             ],
 
             'title' => [

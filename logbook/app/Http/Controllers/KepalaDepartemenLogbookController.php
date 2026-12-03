@@ -27,20 +27,21 @@ class KepalaDepartemenLogbookController extends Controller
         $divisionIds = $divisions->pluck('id')->toArray();
 
         // Query logbook Kepala Divisi dalam departemen ini
+        $kadivUserIds = User::where('role', 'kepala_divisi')
+            ->where(function ($sub) use ($departmentId, $divisionIds) {
+                $sub->where('department_id', $departmentId);
+                if (!empty($divisionIds)) {
+                    $sub->orWhereIn('division_id', $divisionIds);
+                }
+            })
+            ->pluck('id');
+
         $baseQuery = Logbook::with([
             'user.department',
             'user.divisionRelation',
             'reviewer',
         ])
-        ->whereHas('user', function ($q) use ($departmentId, $divisionIds) {
-            $q->where('role', 'kepala_divisi')
-              ->where(function ($sub) use ($departmentId, $divisionIds) {
-                  $sub->where('department_id', $departmentId);
-                  if (!empty($divisionIds)) {
-                      $sub->orWhereIn('division_id', $divisionIds);
-                  }
-              });
-        });
+        ->whereIn('user_id', $kadivUserIds);
 
         // Summary metrics (hanya total logbook, menunggu review, dan perlu revisi)
         $totalLogbooks = (clone $baseQuery)->count();

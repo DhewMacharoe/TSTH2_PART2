@@ -234,34 +234,20 @@ class DashboardController extends Controller
         |--------------------------------------------------------------------------
         */
 
-        $divisionProgress = DB::table('logbooks')
-            ->join(
-                'users',
-                'logbooks.user_id',
-                '=',
-                'users.id'
-            )
-            ->select(
-                'users.division',
-                DB::raw(
-                    'AVG(logbooks.progress) as avg_progress'
-                )
-            )
-            ->whereNotNull('users.division')
-            ->where('users.division', '!=', '')
-            ->where('logbooks.status', 'approved')
-            ->groupBy('users.division')
-            ->get()
-            ->pluck(
-                'avg_progress',
-                'division'
-            )
-            ->map(
-                fn ($value) => round(
-                    (float) $value,
-                    1
-                )
-            );
+        $approvedLogs = DB::table('logbooks')
+            ->select('user_id', 'progress')
+            ->where('status', 'approved')
+            ->get();
+
+        $userDivisions = User::whereIn('id', $approvedLogs->pluck('user_id')->unique()->filter())
+            ->whereNotNull('division')
+            ->where('division', '!=', '')
+            ->pluck('division', 'id');
+
+        $divisionProgress = $approvedLogs
+            ->filter(fn ($row) => isset($userDivisions[$row->user_id]))
+            ->groupBy(fn ($row) => $userDivisions[$row->user_id])
+            ->map(fn ($items) => round((float) $items->avg('progress'), 1));
 
 
         /*
@@ -462,7 +448,7 @@ public function kepalaDepartemen(Request $request)
         'employee_id' => [
             'nullable',
             'integer',
-            Rule::exists('users', 'id')->where(function ($query) use (
+            Rule::exists('mysql_auth.users', 'id')->where(function ($query) use (
                 $department,
                 $request,
                 $departmentDivisionIds
@@ -594,15 +580,15 @@ public function kepalaDepartemen(Request $request)
     | TOTAL LOGBOOK SELURUH DEPARTEMEN (UNTUK PANEL DETAIL STATISTIK)
     |--------------------------------------------------------------------------
     */
+    $departmentUserIds = User::where('department_id', $department->id)->pluck('id');
+
     $allDepartmentLogbooks = Logbook::with([
         'user.divisionRelation',
         'task.target',
         'task.subTarget',
         'task.division',
     ])
-        ->whereHas('user', function ($query) use ($department) {
-            $query->where('department_id', $department->id);
-        })
+        ->whereIn('user_id', $departmentUserIds)
         ->latest('date')
         ->latest('id')
         ->get();
@@ -675,18 +661,17 @@ $revisionTaskList = $allTasks
     */
 
 
+    $monitoringUserIds = User::where('department_id', $department->id)
+        ->when($selectedChartDivisionId, fn ($q) => $q->where('division_id', $selectedChartDivisionId))
+        ->pluck('id');
+
     $logbookMonitoring = Logbook::with([
         'user',
         'task.target',
         'task.subTarget',
         'task.division',
     ])
-        ->whereHas('user', function ($query) use ($department, $selectedChartDivisionId) {
-            $query->where('department_id', $department->id);
-            if ($selectedChartDivisionId) {
-                $query->where('division_id', $selectedChartDivisionId);
-            }
-        })
+        ->whereIn('user_id', $monitoringUserIds)
         ->whereBetween('date', [$startDate->toDateString(), $endDate->toDateString()])
         ->when($selectedChartEmployeeId, function ($query) use ($selectedChartEmployeeId) {
             $query->where('user_id', $selectedChartEmployeeId);
@@ -1477,7 +1462,7 @@ $divisionTaskProgress = Task::select(
             'employee_id' => [
                 'nullable',
                 'integer',
-                Rule::exists('users', 'id')->where(function ($query) use ($user) {
+                Rule::exists('mysql_auth.users', 'id')->where(function ($query) use ($user) {
                     $query
                         ->where('department_id', $user->department_id)
                         ->where('division_id', $user->division_id)

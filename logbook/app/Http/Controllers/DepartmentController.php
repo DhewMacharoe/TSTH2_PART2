@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Department;
+use App\Models\User;
 use Illuminate\Http\Request;
 
 class DepartmentController extends Controller
@@ -14,10 +15,19 @@ class DepartmentController extends Controller
     {
         $departments = Department::withCount([
             'divisions',
-            'users',
         ])
             ->orderBy('name')
             ->paginate(10);
+
+        $userCounts = User::selectRaw('department_id, COUNT(*) as total')
+            ->whereNotNull('department_id')
+            ->groupBy('department_id')
+            ->pluck('total', 'department_id');
+
+        $departments->getCollection()->transform(function ($department) use ($userCounts) {
+            $department->users_count = (int) ($userCounts[$department->id] ?? 0);
+            return $department;
+        });
 
         return view(
             'admin.departments.index',

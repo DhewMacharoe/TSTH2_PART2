@@ -1404,15 +1404,16 @@ class LeaderDashboardController extends Controller
         | RINGKASAN AI GLOBAL (FALLBACK JIKA TANPA EMPLOYEE ID)
         |--------------------------------------------------------------------------
         */
+        $filteredEmployeeIds = User::where('role', 'employee')
+            ->when($filters['division_id'], function ($query) use ($filters) {
+                $query->where('division_id', $filters['division_id']);
+            })
+            ->pluck('id');
+
         $logs = Logbook::query()
             ->whereNotNull('task_id')
             ->whereBetween('date', [$startDate->toDateString(), $endDate->toDateString()])
-            ->whereHas('user', function ($query) use ($filters) {
-                $query->where('role', 'employee')
-                    ->when($filters['division_id'], function ($query) use ($filters) {
-                        $query->where('division_id', $filters['division_id']);
-                    });
-            })
+            ->whereIn('user_id', $filteredEmployeeIds)
             ->with([
                 'user.divisionRelation',
                 'task.target',
@@ -1512,7 +1513,7 @@ class LeaderDashboardController extends Controller
             'employee_id' => [
                 'nullable',
                 'integer',
-                Rule::exists('users', 'id')->where(function ($query) use ($request) {
+                Rule::exists('mysql_auth.users', 'id')->where(function ($query) use ($request) {
                     $query->where('role', 'employee');
 
                     if ($request->filled('division_id')) {

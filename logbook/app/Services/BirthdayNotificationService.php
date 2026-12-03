@@ -18,7 +18,7 @@ class BirthdayNotificationService
      */
     public static function checkAndDispatchTodayBirthdays(): int
     {
-        if (!Schema::hasTable('notifications') || !Schema::hasTable('users')) {
+        if (!Schema::hasTable('notifications') || !Schema::connection('mysql_auth')->hasTable('users')) {
             return 0;
         }
 

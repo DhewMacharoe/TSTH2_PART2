@@ -147,11 +147,21 @@ class DasborController extends Controller
                         ->count();
 
                     $recentLogbooks = DB::table('logbooks')
-                        ->leftJoin('users', 'logbooks.user_id', '=', 'users.id')
-                        ->select('logbooks.*', 'users.name as user_name')
-                        ->latest('logbooks.created_at')
+                        ->latest('created_at')
                         ->take(5)
                         ->get();
+
+                    if ($recentLogbooks->isNotEmpty() && Schema::connection('mysql_auth')->hasTable('users')) {
+                        $userNames = DB::connection('mysql_auth')
+                            ->table('users')
+                            ->whereIn('id', $recentLogbooks->pluck('user_id')->filter()->unique())
+                            ->pluck('name', 'id');
+
+                        $recentLogbooks->transform(function ($row) use ($userNames) {
+                            $row->user_name = $userNames[$row->user_id] ?? null;
+                            return $row;
+                        });
+                    }
                 } else {
                     $logbookStats['total_logbook']     = DB::table('logbooks')->where('user_id', $user->id)->count();
                     $logbookStats['logbook_bulan_ini'] = DB::table('logbooks')
@@ -201,8 +211,8 @@ class DasborController extends Controller
                 }
             }
 
-            if (Schema::hasTable('users')) {
-                $logbookStats['total_karyawan'] = DB::table('users')
+            if (Schema::connection('mysql_auth')->hasTable('users')) {
+                $logbookStats['total_karyawan'] = DB::connection('mysql_auth')->table('users')
                     ->whereIn('role', ['employee', 'karyawan', 'agronom', 'kepala_divisi', 'kepala_departemen'])
                     ->count();
             }
