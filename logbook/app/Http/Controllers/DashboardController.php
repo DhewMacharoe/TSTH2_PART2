@@ -2525,12 +2525,25 @@ public function pimpinanEmployees()
             'department',
             'divisionRelation',
         ])
-        ->withCount([
-            'assignedTasks',
-            'logbooks',
-        ])
         ->orderBy('name')
         ->get();
+
+    $employeeIds = $employees->pluck('id');
+
+    $taskCounts = Task::selectRaw('assigned_to, COUNT(*) as total')
+        ->whereIn('assigned_to', $employeeIds)
+        ->groupBy('assigned_to')
+        ->pluck('total', 'assigned_to');
+
+    $logbookCounts = Logbook::selectRaw('user_id, COUNT(*) as total')
+        ->whereIn('user_id', $employeeIds)
+        ->groupBy('user_id')
+        ->pluck('total', 'user_id');
+
+    $employees->each(function ($employee) use ($taskCounts, $logbookCounts) {
+        $employee->assigned_tasks_count = (int) ($taskCounts[$employee->id] ?? 0);
+        $employee->logbooks_count = (int) ($logbookCounts[$employee->id] ?? 0);
+    });
 
     return view(
         'pimpinan.employees.index',

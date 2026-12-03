@@ -55,6 +55,14 @@ class User extends Authenticatable
         return $this->hasOne(UserCredential::class, 'user_id');
     }
 
+    /**
+     * Notifikasi disimpan di database personal aplikasi (mysql), bukan mysql_auth.
+     */
+    public function notifications()
+    {
+        return $this->morphMany(DatabaseNotification::class, 'notifiable')->latest();
+    }
+
     /*
     |--------------------------------------------------------------------------
     | LOGBOOK

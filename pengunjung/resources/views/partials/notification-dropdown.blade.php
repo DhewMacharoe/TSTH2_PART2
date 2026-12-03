@@ -11,15 +11,16 @@
         if ($user && Schema::hasTable('permintaan_barangs')) {
             $pending = DB::table('permintaan_barangs')
                 ->leftJoin('barangs', 'permintaan_barangs.barang_id', '=', 'barangs.id')
-                ->leftJoin('users as pemohon', 'permintaan_barangs.user_id', '=', 'pemohon.id')
                 ->where('permintaan_barangs.status', 'Menunggu Approval')
                 ->select(
                     'permintaan_barangs.*',
-                    'barangs.nama_barang',
-                    'pemohon.name as pemohon_name'
+                    'barangs.nama_barang'
                 )
                 ->latest('permintaan_barangs.created_at')
                 ->get();
+
+            $pemohonNames = \App\Models\User::whereIn('id', $pending->pluck('user_id')->filter()->unique())
+                ->pluck('name', 'id');
 
             $userDivName = '';
             if (!empty($user->division_id) && Schema::hasTable('divisions')) {
@@ -41,7 +42,7 @@
                 $isRdI = ($p->jenis_barang === 'lab');     // Riset dan Inovasi
 
                 $namaBarang = $p->nama_barang ?? ('Barang #' . $p->barang_id);
-                $pemohon = $p->pemohon_name ?? 'Karyawan';
+                $pemohon = $pemohonNames[$p->user_id] ?? 'Karyawan';
                 $qty = $p->jumlah . ' ' . $p->satuan_diminta;
 
                 // 1. ESKALASI 7x24 JAM (>= 168 JAM) -> KEPALA DEPARTEMEN & PIMPINAN

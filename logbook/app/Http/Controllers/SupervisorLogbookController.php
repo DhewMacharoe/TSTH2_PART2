@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Logbook;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 
 class SupervisorLogbookController extends Controller
 {
@@ -13,13 +14,7 @@ class SupervisorLogbookController extends Controller
      */
     public function index(Request $request)
     {
-        $query = User::where('role', 'employee')
-            ->withCount([
-                'logbooks as total_logbooks_count',
-                'logbooks as pending_logbooks_count'  => fn ($q) => $q->where('status', 'pending'),
-                'logbooks as approved_logbooks_count' => fn ($q) => $q->where('status', 'approved'),
-                'logbooks as rejected_logbooks_count' => fn ($q) => $q->where('status', 'rejected'),
-            ]);
+        $query = User::where('role', 'employee');
 
         if ($request->filled('search')) {
             $query->where('name', 'like', '%' . $request->search . '%');
@@ -29,7 +24,46 @@ class SupervisorLogbookController extends Controller
             $query->where('division', $request->division);
         }
 
-        $employees = $query->orderByDesc('pending_logbooks_count')->orderBy('name')->paginate(10)->withQueryString();
+        $allEmployees = $query->orderBy('name')->get();
+        $employeeIds = $allEmployees->pluck('id');
+
+        $logbookStats = Logbook::selectRaw(
+            "user_id,
+             COUNT(*) as total_count,
+             SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending_count,
+             SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) as approved_count,
+             SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) as rejected_count"
+        )
+            ->whereIn('user_id', $employeeIds)
+            ->groupBy('user_id')
+            ->get()
+            ->keyBy('user_id');
+
+        $allEmployees->each(function ($employee) use ($logbookStats) {
+            $stat = $logbookStats->get($employee->id);
+            $employee->total_logbooks_count = (int) ($stat->total_count ?? 0);
+            $employee->pending_logbooks_count = (int) ($stat->pending_count ?? 0);
+            $employee->approved_logbooks_count = (int) ($stat->approved_count ?? 0);
+            $employee->rejected_logbooks_count = (int) ($stat->rejected_count ?? 0);
+        });
+
+        $sorted = $allEmployees->sortBy([
+            ['pending_logbooks_count', 'desc'],
+            ['name', 'asc'],
+        ])->values();
+
+        $perPage = 10;
+        $currentPage = LengthAwarePaginator::resolveCurrentPage();
+        $employees = new LengthAwarePaginator(
+            $sorted->forPage($currentPage, $perPage)->values(),
+            $sorted->count(),
+            $perPage,
+            $currentPage,
+            [
+                'path' => $request->url(),
+                'query' => $request->query(),
+            ]
+        );
 
         // Ambil daftar divisi untuk filter
         $divisions = User::where('role', 'employee')->whereNotNull('division')->pluck('division')->unique()->sort()->values();

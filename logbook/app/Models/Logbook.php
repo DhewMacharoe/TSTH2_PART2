@@ -11,6 +11,8 @@ class Logbook extends Model
 {
     use HasFactory;
 
+    protected $connection = 'mysql';
+
     protected $fillable = [
         'user_id',
         'task_id',

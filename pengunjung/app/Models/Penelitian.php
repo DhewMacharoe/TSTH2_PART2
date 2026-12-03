@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Penelitian extends Model
 {
+    protected $connection = 'mysql';
+
     protected $table = 'penelitian';
 
     protected $fillable = [

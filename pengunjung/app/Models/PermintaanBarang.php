@@ -10,6 +10,8 @@ class PermintaanBarang extends Model
 {
     use HasFactory;
 
+
+    protected $connection = 'mysql';
     protected $guarded = [];
 
     protected $casts = [

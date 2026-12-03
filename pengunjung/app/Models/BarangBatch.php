@@ -10,6 +10,8 @@ class BarangBatch extends Model
 {
     use HasFactory, HandlesBatchStok;
 
+
+    protected $connection = 'mysql';
     protected $guarded = [];
 
     protected $casts = [

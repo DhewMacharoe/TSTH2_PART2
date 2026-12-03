@@ -10,6 +10,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Task extends Model
     {
+    protected $connection = 'mysql';
+
     protected $fillable = [
         'target_id',
         'sub_target_id',

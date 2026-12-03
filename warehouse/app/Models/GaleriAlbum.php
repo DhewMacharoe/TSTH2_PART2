@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class GaleriAlbum extends Model
 {
+    protected $connection = 'mysql';
+
     protected $table = 'galeri_albums';
     protected $fillable = ['title', 'description', 'event_date', 'photos'];
 

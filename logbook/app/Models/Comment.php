@@ -12,6 +12,8 @@ class Comment extends Model
 {
     use HasFactory;
 
+    protected $connection = 'mysql';
+
     protected $fillable = [
         'logbook_id',
         'user_id',

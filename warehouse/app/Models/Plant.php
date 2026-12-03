@@ -10,6 +10,8 @@ class Plant extends Model
 {
     use HasFactory;
 
+
+    protected $connection = 'mysql';
     protected $fillable = [
         'category_id', 
         'location_type',

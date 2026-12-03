@@ -12,6 +12,8 @@ class SubTarget extends Model
 {
     use HasFactory;
 
+    protected $connection = 'mysql';
+
     protected $fillable = [
         'target_id',
         'title',

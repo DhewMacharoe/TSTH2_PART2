@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class AktivitasGudang extends Model
 {
+    protected $connection = 'mysql';
+
     protected $guarded = [];
 
     const MUTASI_MASUK   = 'masuk';

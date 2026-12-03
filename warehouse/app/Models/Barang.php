@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class Barang extends Model
 {
+    protected $connection = 'mysql';
+
     protected $table = 'barangs';
     protected $guarded = [];
 

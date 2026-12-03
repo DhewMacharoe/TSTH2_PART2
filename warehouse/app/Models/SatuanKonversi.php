@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class SatuanKonversi extends Model
 {
+    protected $connection = 'mysql';
+
     protected $fillable = ['kategori', 'jenis_barang', 'dari_satuan', 'ke_satuan', 'multiplier'];
 
     const TIPE_LAPANGAN = 'lapangan';

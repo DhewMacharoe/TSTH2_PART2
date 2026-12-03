@@ -9,6 +9,8 @@ class Category extends Model
 {
     use HasFactory;
 
+
+    protected $connection = 'mysql';
     protected $fillable = ['name', 'slug'];
 
     // Relasi: 1 Category punya banyak Plant

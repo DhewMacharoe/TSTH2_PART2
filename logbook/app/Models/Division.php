@@ -9,6 +9,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class Division extends Model
 {
+    protected $connection = 'mysql';
+
     protected $fillable = [
         'department_id',
         'name',

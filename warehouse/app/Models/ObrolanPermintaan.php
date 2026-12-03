@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Model;
 class ObrolanPermintaan extends Model
 {
     use HasFactory;
+
+    protected $connection = 'mysql';
     protected $table = 'obrolan_permintaan';
 
     protected $fillable = ['permintaan_barang_id', 'user_id', 'message', 'channel'];

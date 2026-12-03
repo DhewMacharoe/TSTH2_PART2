@@ -8,6 +8,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Target extends Model
 {
+    protected $connection = 'mysql';
+
     protected $fillable = [
         'project_id',
         'department_id',

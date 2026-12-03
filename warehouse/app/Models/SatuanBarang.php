@@ -6,6 +6,8 @@ use Illuminate\Database\Eloquent\Model;
 
 class SatuanBarang extends Model
 {
+    protected $connection = 'mysql';
+
     protected $table = 'satuan_barangs';
 
     protected $fillable = ['nama_satuan', 'kategori', 'jenis_barang', 'created_by'];

@@ -6,6 +6,7 @@ use App\Models\Division;
 use App\Models\Logbook;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Str;
 
 class LeaderLogbookController extends Controller
@@ -23,28 +24,6 @@ class LeaderLogbookController extends Controller
                         ->whereIn('status', ['approved', 'rejected'])
                         ->latest('date');
                 }
-            ])
-            ->withCount([
-                'logbooks as total_logbooks_count' => function ($query) {
-                    $query->whereIn(
-                        'status',
-                        ['approved', 'rejected']
-                    );
-                },
-
-                'logbooks as approved_logbooks_count' => function ($query) {
-                    $query->where(
-                        'status',
-                        'approved'
-                    );
-                },
-
-                'logbooks as rejected_logbooks_count' => function ($query) {
-                    $query->where(
-                        'status',
-                        'rejected'
-                    );
-                },
             ]);
 
         /*
@@ -81,26 +60,19 @@ class LeaderLogbookController extends Controller
         */
 
         if ($request->filled('month')) {
-
             [$year, $month] = array_pad(
                 explode('-', $request->month),
                 2,
                 null
             );
 
-            $query->whereHas(
-                'logbooks',
-                function ($logbook) use ($year, $month) {
+            $monthUserIds = Logbook::whereMonth('date', $month)
+                ->whereYear('date', $year)
+                ->whereIn('status', ['approved', 'rejected'])
+                ->distinct()
+                ->pluck('user_id');
 
-                    $logbook
-                        ->whereMonth('date', $month)
-                        ->whereYear('date', $year)
-                        ->whereIn(
-                            'status',
-                            ['approved', 'rejected']
-                        );
-                }
-            );
+            $query->whereIn('id', $monthUserIds);
         }
 
         /*
@@ -110,35 +82,59 @@ class LeaderLogbookController extends Controller
         */
 
         if ($request->filled('year')) {
+            $yearUserIds = Logbook::whereYear('date', $request->year)
+                ->whereIn('status', ['approved', 'rejected'])
+                ->distinct()
+                ->pluck('user_id');
 
-            $query->whereHas(
-                'logbooks',
-                function ($logbook) use ($request) {
-
-                    $logbook
-                        ->whereYear(
-                            'date',
-                            $request->year
-                        )
-                        ->whereIn(
-                            'status',
-                            ['approved', 'rejected']
-                        );
-                }
-            );
+            $query->whereIn('id', $yearUserIds);
         }
 
         /*
         |--------------------------------------------------------------------------
-        | Pagination
+        | Hitung Statistik Logbook Lintas Database (mysql) & Pagination
         |--------------------------------------------------------------------------
         */
 
-        $employees = $query
-            ->orderByDesc('total_logbooks_count')
-            ->orderBy('name')
-            ->paginate(10)
-            ->withQueryString();
+        $allEmployees = $query->orderBy('name')->get();
+        $employeeIds = $allEmployees->pluck('id');
+
+        $logbookStats = Logbook::selectRaw(
+            "user_id,
+             COUNT(*) as total_count,
+             SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) as approved_count,
+             SUM(CASE WHEN status = 'rejected' THEN 1 ELSE 0 END) as rejected_count"
+        )
+            ->whereIn('user_id', $employeeIds)
+            ->whereIn('status', ['approved', 'rejected'])
+            ->groupBy('user_id')
+            ->get()
+            ->keyBy('user_id');
+
+        $allEmployees->each(function ($employee) use ($logbookStats) {
+            $stat = $logbookStats->get($employee->id);
+            $employee->total_logbooks_count = (int) ($stat->total_count ?? 0);
+            $employee->approved_logbooks_count = (int) ($stat->approved_count ?? 0);
+            $employee->rejected_logbooks_count = (int) ($stat->rejected_count ?? 0);
+        });
+
+        $sorted = $allEmployees->sortBy([
+            ['total_logbooks_count', 'desc'],
+            ['name', 'asc'],
+        ])->values();
+
+        $perPage = 10;
+        $currentPage = LengthAwarePaginator::resolveCurrentPage();
+        $employees = new LengthAwarePaginator(
+            $sorted->forPage($currentPage, $perPage)->values(),
+            $sorted->count(),
+            $perPage,
+            $currentPage,
+            [
+                'path' => $request->url(),
+                'query' => $request->query(),
+            ]
+        );
 
         /*
         |--------------------------------------------------------------------------
