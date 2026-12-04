@@ -43,7 +43,7 @@
 
                         @error('date')
 
-                            <p class="text-red-500 text-sm mt-1">
+                            <p class="text-blue-500 text-sm mt-1">
 
                                 {{ $message }}
 
