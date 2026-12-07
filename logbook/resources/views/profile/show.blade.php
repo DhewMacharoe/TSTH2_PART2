@@ -1,164 +1,308 @@
+@php
+    $photoUrl = null;
+    if ($user->profile_photo) {
+        $photoUrl = file_exists(public_path('storage/' . $user->profile_photo))
+            ? asset('storage/' . $user->profile_photo)
+            : route('storage.public', ['path' => $user->profile_photo]);
+    }
+
+    $roleLabel = match ($user->role) {
+        'employee', 'karyawan' => 'Karyawan',
+        'kepala_divisi' => 'Kepala Divisi',
+        'kepala_departemen' => 'Kepala Departemen',
+        'pimpinan' => 'Pimpinan',
+        'admin', 'web_admin' => 'Administrator',
+        'pic_gudang' => 'PIC Warehouse (GA)',
+        'pic_lab' => 'PIC Warehouse (RdI)',
+        default => ucfirst(str_replace('_', ' ', $user->role ?? 'Pengguna')),
+    };
+
+    $dashboardUrl = match ($user->role) {
+        'pimpinan' => route('pimpinan.dashboard'),
+        'kepala_departemen' => route('kepala_departemen.dashboard'),
+        'kepala_divisi' => route('kepala_divisi.dashboard'),
+        'admin', 'web_admin' => route('admin.dashboard'),
+        default => route('dashboard'),
+    };
+@endphp
+
 <x-app-layout>
-    <div class="min-h-screen bg-gray-50 py-8">
-        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
+    <style>
+        [x-cloak] { display: none !important; }
+
+        .tsth-profile-hero {
+            position: relative;
+            background: linear-gradient(135deg, #054439 0%, #0a6353 55%, #02231d 100%);
+            overflow: hidden;
+        }
+        .tsth-profile-hero::before {
+            content: '';
+            position: absolute;
+            top: -45%;
+            right: -10%;
+            width: 340px;
+            height: 340px;
+            border-radius: 9999px;
+            background: radial-gradient(circle, rgba(52, 211, 153, 0.22) 0%, transparent 70%);
+            pointer-events: none;
+        }
+        .tsth-profile-hero::after {
+            content: '';
+            position: absolute;
+            bottom: -55%;
+            left: -8%;
+            width: 280px;
+            height: 280px;
+            border-radius: 9999px;
+            background: radial-gradient(circle, rgba(255, 255, 255, 0.08) 0%, transparent 70%);
+            pointer-events: none;
+        }
+        .tsth-avatar-btn {
+            position: relative;
+            transition: transform 0.22s ease, box-shadow 0.22s ease;
+        }
+        .tsth-avatar-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 12px 24px -6px rgba(0, 0, 0, 0.35);
+        }
+        .tsth-avatar-overlay {
+            opacity: 0;
+            transition: opacity 0.2s ease;
+        }
+        .tsth-avatar-btn:hover .tsth-avatar-overlay {
+            opacity: 1;
+        }
+        .tsth-info-tile {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 0.9rem;
+            padding: 0.95rem 1.15rem;
+            transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .tsth-info-tile:hover {
+            background: #ffffff;
+            border-color: #a7f3d0;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px -6px rgba(5, 68, 57, 0.12);
+        }
+    </style>
+
+    <div
+        x-data="{
+            photoModalOpen: false,
+            copiedField: null,
+            copyValue(field, val) {
+                if (!val || val === '-') return;
+                navigator.clipboard?.writeText(val).then(() => {
+                    this.copiedField = field;
+                    setTimeout(() => {
+                        if (this.copiedField === field) this.copiedField = null;
+                    }, 1600);
+                });
+            }
+        }"
+        @keydown.escape.window="photoModalOpen = false"
+        class="min-h-screen bg-gray-50 py-6 sm:py-8"
+    >
+        <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
 
             {{-- Header --}}
-            <div class="mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
-                    <h1 class="text-2xl font-bold text-gray-800">
-                        Profil Saya
-                    </h1>
-                    <p class="text-sm text-gray-500 mt-1">
-                        Informasi akun dan data pribadi Anda.
-                    </p>
+                    <h1 class="text-2xl font-bold text-gray-800 tracking-tight">Profil Saya</h1>
+                    <p class="text-sm text-gray-500 mt-0.5">Informasi akun dan data pribadi Anda.</p>
                 </div>
 
-                <a href="{{ route('profile.edit') }}"
-                   class="inline-flex items-center justify-center px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition">
-                    Edit Profil
-                </a>
+                <div class="flex items-center gap-2.5">
+                    <a href="{{ $dashboardUrl }}"
+                       class="inline-flex items-center gap-1.5 px-4 py-2.5 bg-white border border-gray-200 hover:border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-medium rounded-xl transition shadow-xs">
+                        <span class="material-symbols-rounded" style="font-size:18px;">arrow_back</span>
+                        <span>Dashboard</span>
+                    </a>
+
+                    <a href="{{ route('profile.edit') }}"
+                       class="inline-flex items-center gap-1.5 px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold rounded-xl transition shadow-sm">
+                        <span class="material-symbols-rounded" style="font-size:18px;">edit</span>
+                        <span>Edit Profil</span>
+                    </a>
+                </div>
             </div>
 
             {{-- Pesan sukses --}}
             @if (in_array(session('status'), ['profile-created', 'profile-updated']))
-                <div class="mb-6 rounded-lg border border-green-200 bg-green-50 px-5 py-4">
-                    <p class="text-sm font-medium text-green-700">
-                        Profil berhasil disimpan.
-                    </p>
+                <div x-data="{ show: true }" x-show="show" x-transition
+                     class="rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-3.5 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2 text-emerald-800 text-sm font-medium">
+                        <span class="material-symbols-rounded text-emerald-600" style="font-size:20px;">check_circle</span>
+                        <span>Profil berhasil disimpan.</span>
+                    </div>
+                    <button type="button" @click="show = false" class="text-emerald-600 hover:text-emerald-800">
+                        <span class="material-symbols-rounded" style="font-size:18px;">close</span>
+                    </button>
                 </div>
             @endif
 
-            {{-- Kartu profil --}}
+            {{-- Kartu Profil --}}
             <div class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
 
-                {{-- Foto dan identitas --}}
-                <div class="px-6 py-8 border-b border-gray-100">
-                    <div class="flex flex-col sm:flex-row items-center gap-5">
-
-                        <div class="w-24 h-24 rounded-full overflow-hidden bg-gray-100 border-2 border-gray-200 flex items-center justify-center shrink-0">
-                            @if ($user->profile_photo)
-                                <img
-                                    src="{{ \Illuminate\Support\Facades\Storage::url($user->profile_photo) }}"
-                                    alt="Foto Profil"
-                                    class="w-full h-full object-cover"
-                                >
+                {{-- Hero Header Emerald --}}
+                <div class="tsth-profile-hero px-6 py-8 sm:px-8 text-white">
+                    <div class="relative z-10 flex flex-col sm:flex-row items-center gap-5 sm:gap-6">
+                        <button
+                            type="button"
+                            @if($photoUrl) @click="photoModalOpen = true" @endif
+                            class="tsth-avatar-btn w-24 h-24 sm:w-28 sm:h-28 rounded-full overflow-hidden bg-white/10 border-4 border-white/25 flex items-center justify-center shrink-0 {{ $photoUrl ? 'cursor-zoom-in' : 'cursor-default' }}"
+                            title="{{ $photoUrl ? 'Klik untuk memperbesar foto' : 'Belum ada foto profil' }}"
+                        >
+                            @if ($photoUrl)
+                                <img src="{{ $photoUrl }}" alt="Foto Profil" class="w-full h-full object-cover">
+                                <span class="tsth-avatar-overlay absolute inset-0 bg-black/40 flex items-center justify-center text-white">
+                                    <span class="material-symbols-rounded" style="font-size:24px;">zoom_in</span>
+                                </span>
                             @else
-                                <svg class="w-12 h-12 text-gray-400"
-                                     fill="currentColor"
-                                     viewBox="0 0 24 24"
-                                     xmlns="http://www.w3.org/2000/svg">
-                                    <path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/>
-                                </svg>
+                                <span class="text-3xl font-bold text-white/90">
+                                    {{ strtoupper(substr($user->name ?? 'U', 0, 1)) }}
+                                </span>
                             @endif
-                        </div>
+                        </button>
 
-                        <div class="text-center sm:text-left">
-                            <h2 class="text-xl font-bold text-gray-800">
+                        <div class="text-center sm:text-left min-w-0 flex-1">
+                            <h2 class="text-xl sm:text-2xl font-bold tracking-tight truncate">
                                 {{ $user->name }}
                             </h2>
 
-                            <p class="text-sm text-gray-500 mt-1">
-                                {{ $user->email }}
-                            </p>
+                            @php
+                                $profileUsername = $user->username ?: $user->credential?->username;
+                            @endphp
+                            @if ($profileUsername)
+                                <p class="mt-1 text-sm text-emerald-100/90 truncate">
+                                    {{ $profileUsername }}
+                                </p>
+                            @endif
 
-                            <span class="inline-flex mt-3 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-xs font-medium">
-                                {{ ucfirst(str_replace('_', ' ', $user->role ?? 'Pengguna')) }}
-                            </span>
+                            <div class="mt-3 flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                                <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 border border-white/20 text-white text-xs font-semibold">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-300"></span>
+                                    {{ $roleLabel }}
+                                </span>
+
+                                @if ($user->divisionRelation?->name || $user->divisi)
+                                    <span class="inline-flex items-center px-3 py-1 rounded-full bg-black/20 border border-white/10 text-emerald-100 text-xs font-medium">
+                                        {{ $user->divisionRelation?->name ?? $user->divisi }}
+                                    </span>
+                                @endif
+                            </div>
                         </div>
-
                     </div>
                 </div>
 
-                {{-- Informasi pribadi --}}
+                {{-- Informasi Pribadi --}}
                 <div class="p-6 sm:p-8">
-                    <h3 class="text-base font-semibold text-gray-800 mb-6">
-                        Informasi Pribadi
-                    </h3>
+                    <div class="mb-5">
+                        <h3 class="text-base font-bold text-gray-800">Informasi Pribadi</h3>
+                    </div>
 
-                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-6">
-
-                        <div>
-                            <p class="text-xs font-medium text-gray-500 mb-1">
-                                Nama Lengkap
-                            </p>
-                            <p class="text-sm font-medium text-gray-800">
-                                {{ $user->name ?: '-' }}
-                            </p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div class="tsth-info-tile">
+                            <p class="text-xs font-medium text-gray-500">Nama Lengkap</p>
+                            <p class="text-sm font-semibold text-gray-800 mt-1">{{ $user->name ?: '-' }}</p>
                         </div>
 
-                        <div>
-                            <p class="text-xs font-medium text-gray-500 mb-1">
-                                Alamat Email
-                            </p>
-                            <p class="text-sm font-medium text-gray-800 break-all">
-                                {{ $user->email ?: '-' }}
-                            </p>
+                        <div class="tsth-info-tile">
+                            <p class="text-xs font-medium text-gray-500">Alamat Email</p>
+                            <p class="text-sm font-semibold text-gray-800 mt-1 break-all">{{ $user->email ?: '-' }}</p>
                         </div>
 
-                        <div>
-                            <p class="text-xs font-medium text-gray-500 mb-1">
-                                Nomor Telepon
-                            </p>
-                            <p class="text-sm font-medium text-gray-800">
-                                {{ $user->phone ?: '-' }}
-                            </p>
+                        <div class="tsth-info-tile">
+                            <p class="text-xs font-medium text-gray-500">Nomor Telepon</p>
+                            @if($user->phone)
+                                <div class="flex items-center justify-between gap-2 mt-1">
+                                    <span class="text-sm font-semibold text-gray-800">{{ $user->phone }}</span>
+                                    <button type="button" @click="copyValue('phone', @js($user->phone))" class="text-gray-400 hover:text-emerald-700 transition text-xs" title="Salin nomor telepon">
+                                        <span x-text="copiedField === 'phone' ? 'Tersalin' : 'Salin'"></span>
+                                    </button>
+                                </div>
+                            @else
+                                <p class="text-sm font-semibold text-gray-400 mt-1">-</p>
+                            @endif
                         </div>
 
-                        <div>
-                            <p class="text-xs font-medium text-gray-500 mb-1">
-                                Tanggal Lahir
-                            </p>
-                            <p class="text-sm font-medium text-gray-800">
+                        <div class="tsth-info-tile">
+                            <p class="text-xs font-medium text-gray-500">Tanggal Lahir</p>
+                            <p class="text-sm font-semibold {{ $user->birth_date ? 'text-gray-800' : 'text-gray-400' }} mt-1">
                                 {{ $user->birth_date ? \Illuminate\Support\Carbon::parse($user->birth_date)->format('d-m-Y') : '-' }}
                             </p>
                         </div>
 
-                        <div>
-                            <p class="text-xs font-medium text-gray-500 mb-1">
-                                Alamat
-                            </p>
-                            <p class="text-sm font-medium text-gray-800">
-                                {{ $user->alamat ?: '-' }}
+                        <div class="tsth-info-tile">
+                            <p class="text-xs font-medium text-gray-500">Alamat / Asal</p>
+                            <p class="text-sm font-semibold {{ $user->asal ? 'text-gray-800' : 'text-gray-400' }} mt-1">
+                                {{ $user->asal ?: '-' }}
                             </p>
                         </div>
 
-                        <div>
-                            <p class="text-xs font-medium text-gray-500 mb-1">
-                                Departemen
-                            </p>
-                            <p class="text-sm font-medium text-gray-800">
-                                {{ $user->department?->name ?? '-' }}
-                            </p>
+                        <div class="tsth-info-tile">
+                            <p class="text-xs font-medium text-gray-500">Departemen</p>
+                            <p class="text-sm font-semibold text-gray-800 mt-1">{{ $user->department?->name ?? '-' }}</p>
                         </div>
 
-                        <div>
-                            <p class="text-xs font-medium text-gray-500 mb-1">
-                                Divisi
-                            </p>
-                            <p class="text-sm font-medium text-gray-800">
-                                {{ $user->divisionRelation?->name ?? '-' }}
-                            </p>
+                        <div class="tsth-info-tile">
+                            <p class="text-xs font-medium text-gray-500">Divisi</p>
+                            <p class="text-sm font-semibold text-gray-800 mt-1">{{ $user->divisionRelation?->name ?? ($user->divisi ?: '-') }}</p>
                         </div>
 
+                        @if ($user->employee_code)
+                            <div class="tsth-info-tile">
+                                <p class="text-xs font-medium text-gray-500">Kode Karyawan</p>
+                                <p class="text-sm font-semibold text-gray-800 mt-1">{{ $user->employee_code }}</p>
+                            </div>
+                        @endif
                     </div>
                 </div>
 
-                {{-- Tombol navigasi --}}
-                <div class="px-6 py-5 sm:px-8 border-t border-gray-100 flex flex-col sm:flex-row gap-3">
-                <a href="{{ match (Auth::user()->role) {
-                        'admin' => route('dashboard'),
-                        'employee' => route('dashboard'),
-                        'kepala_divisi' => route('dashboard'),
-                        'kepala_departemen' => route('dashboard'),
-                        'pimpinan' => route('pimpinan.dashboard'),
-                        default => route('dashboard'),
-                    } }}"
-                class="inline-flex items-center justify-center px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition">
-                    Kembali ke Dashboard
-                </a>
-                </div>
+                {{-- Footer Aksi --}}
+                <div class="px-6 py-4 sm:px-8 bg-gray-50 border-t border-gray-100 flex flex-wrap items-center justify-between gap-3">
+                    <span class="text-xs text-gray-500">Ingin memperbarui email atau kata sandi?</span>
 
+                    <div class="flex flex-wrap items-center gap-2">
+                        <a href="{{ route('profile.edit') }}#email"
+                           class="inline-flex items-center px-3.5 py-2 text-xs sm:text-sm font-medium text-gray-700 bg-white border border-gray-200 hover:border-emerald-300 hover:text-emerald-800 rounded-xl transition">
+                            Ubah Email
+                        </a>
+                        <a href="{{ route('profile.edit') }}#password"
+                           class="inline-flex items-center px-3.5 py-2 text-xs sm:text-sm font-medium text-gray-700 bg-white border border-gray-200 hover:border-emerald-300 hover:text-emerald-800 rounded-xl transition">
+                            Ubah Password
+                        </a>
+                    </div>
+                </div>
             </div>
         </div>
+
+        {{-- Modal Preview Foto Profil (hanya menampilkan foto saja) --}}
+        @if($photoUrl)
+            <div
+                x-show="photoModalOpen"
+                x-cloak
+                x-transition.opacity
+                @click.self="photoModalOpen = false"
+                class="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
+            >
+                <div class="relative max-w-2xl max-h-[85vh] flex items-center justify-center">
+                    <button
+                        type="button"
+                        @click="photoModalOpen = false"
+                        aria-label="Tutup foto"
+                        class="absolute -top-3 -right-3 w-9 h-9 rounded-full bg-black/75 hover:bg-black text-white border border-white/25 flex items-center justify-center shadow-lg transition"
+                    >
+                        <span class="material-symbols-rounded" style="font-size:20px;">close</span>
+                    </button>
+                    <img
+                        src="{{ $photoUrl }}"
+                        alt="Foto Profil"
+                        class="max-h-[82vh] max-w-full w-auto rounded-2xl object-contain shadow-2xl"
+                    >
+                </div>
+            </div>
+        @endif
     </div>
 </x-app-layout>

@@ -1,316 +1,798 @@
+@php
+    $photoUrl = null;
+    if ($user->profile_photo) {
+        $photoUrl = file_exists(public_path('storage/' . $user->profile_photo))
+            ? asset('storage/' . $user->profile_photo)
+            : route('storage.public', ['path' => $user->profile_photo]);
+    }
+
+    $initialTab = ($errors->has('email') || $errors->has('otp')) ? 'email' : 'biodata';
+@endphp
+
 <x-app-layout>
-<div class="min-h-screen bg-gray-50 py-8">
-    <div class="max-w-2xl mx-auto px-6">
+    <style>
+        [x-cloak] { display: none !important; }
 
-        {{-- Header --}}
-        <div class="mb-8">
-            <h1 class="text-2xl font-bold text-gray-800">
-                Buat Profil
-            </h1>
-            <p class="text-gray-500 mt-1">
-                Lengkapi informasi akun, asal daerah, dan foto profil Anda.
-            </p>
-        </div>
+        .tsth-edit-hero {
+            position: relative;
+            background: linear-gradient(135deg, #054439 0%, #0a6353 60%, #02231d 100%);
+            overflow: hidden;
+        }
+        .tsth-edit-hero::after {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -10%;
+            width: 280px;
+            height: 280px;
+            border-radius: 9999px;
+            background: radial-gradient(circle, rgba(52, 211, 153, 0.22) 0%, transparent 70%);
+            pointer-events: none;
+        }
+        .tsth-tab-bar {
+            position: relative;
+            display: grid;
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 0.375rem;
+            padding: 0.375rem;
+        }
+        .tsth-tab-indicator {
+            position: absolute;
+            top: 0.375rem;
+            bottom: 0.375rem;
+            left: 0.375rem;
+            width: calc((100% - 0.75rem) / 3);
+            border-radius: 0.75rem;
+            background: #054439;
+            box-shadow: 0 4px 12px -2px rgba(5, 68, 57, 0.35);
+            transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+            pointer-events: none;
+        }
+        .tsth-tab-pill {
+            position: relative;
+            z-index: 1;
+            transition: color 0.24s ease;
+        }
+        .tsth-tab-pill.is-active {
+            color: #ffffff;
+        }
+        .tsth-panels-wrap {
+            position: relative;
+            overflow: hidden;
+            transition: height 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        .tsth-avatar-drop {
+            position: relative;
+            transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .tsth-avatar-drop:hover {
+            transform: scale(1.02);
+            border-color: #10b981;
+            box-shadow: 0 10px 20px -6px rgba(5, 68, 57, 0.22);
+        }
+        .tsth-avatar-cam {
+            opacity: 0;
+            transition: opacity 0.2s ease;
+        }
+        .tsth-avatar-drop:hover .tsth-avatar-cam {
+            opacity: 1;
+        }
+        .tsth-field-input {
+            width: 100%;
+            padding: 0.65rem 0.95rem;
+            border: 1px solid #d1d5db;
+            border-radius: 0.75rem;
+            font-size: 0.875rem;
+            background: #ffffff;
+            transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+        .tsth-field-input:focus {
+            outline: none;
+            border-color: #059669;
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16);
+        }
+    </style>
 
-        @if (in_array(session('status'), ['profile-created', 'profile-updated']))
-            <div class="mb-6 rounded-lg border border-emerald-200 bg-emerald-50 px-5 py-4">
-                <p class="text-sm font-medium text-emerald-700">
-                    Profil berhasil disimpan.
-                </p>
-            </div>
-        @endif
+    <div
+        x-data="{
+            activeTab: @js($initialTab),
+            photoUrl: @js($photoUrl),
+            hasExistingPhoto: @js((bool) $photoUrl),
+            removePhoto: false,
+            isDragging: false,
+            isCompressingPhoto: false,
+            isSavingProfile: false,
+            isSendingEmailOtp: false,
+            isSendingPasswordOtp: false,
+            photoNote: '',
+            copiedEmail: false,
+            currentEmail: @js($user->email ?? ''),
 
-        <form
-            method="POST"
-            action="{{ route('profile.store') }}"
-            enctype="multipart/form-data"
-            class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden"
-        >
-            @csrf
+            cameraModalOpen: false,
+            cameraStream: null,
+            cameraError: '',
 
-            {{-- Foto Profil --}}
-            <div class="px-6 py-6 border-b border-gray-100">
-                <h2 class="text-sm font-semibold text-gray-700 mb-4">Foto Profil</h2>
-                <div class="flex items-center gap-5">
+            init() {
+                const hash = window.location.hash.replace('#', '');
+                if (['biodata', 'email', 'password'].includes(hash)) {
+                    this.activeTab = hash;
+                }
+            },
 
-                    {{-- Preview --}}
-                    <div
-                        id="photo-preview-wrapper"
-                        class="w-20 h-20 rounded-full overflow-hidden bg-gray-100 border-2 border-gray-200 shrink-0 flex items-center justify-center"
-                    >
-                        @if ($user->profile_photo)
-                            <img
-                                id="photo-preview"
-                                src="{{ Storage::url($user->profile_photo) }}"
-                                alt="Foto Profil"
-                                class="w-full h-full object-cover"
-                            >
-                        @else
-                            <img
-                                id="photo-preview"
-                                src=""
-                                alt="Foto Profil"
-                                class="w-full h-full object-cover hidden"
-                            >
-                            <svg id="photo-placeholder" class="w-10 h-10 text-gray-400" fill="currentColor" viewBox="0 0 24 24">
-                                <path d="M12 12c2.7 0 4.8-2.1 4.8-4.8S14.7 2.4 12 2.4 7.2 4.5 7.2 7.2 9.3 12 12 12zm0 2.4c-3.2 0-9.6 1.6-9.6 4.8v2.4h19.2v-2.4c0-3.2-6.4-4.8-9.6-4.8z"/>
-                            </svg>
-                        @endif
-                    </div>
+            switchTab(tab) {
+                if (this.activeTab === tab) return;
 
-                    <div>
-                        <label
-                            for="profile_photo"
-                            class="cursor-pointer inline-flex items-center gap-2 px-4 py-2 bg-gray-100 hover:bg-gray-200 text-sm font-medium text-gray-700 rounded-lg transition"
-                        >
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
-                            </svg>
-                            Pilih Foto
-                        </label>
-                        <input
-                            type="file"
-                            id="profile_photo"
-                            name="profile_photo"
-                            accept=".jpg,.jpeg,.png,.webp"
-                            class="hidden"
-                            onchange="previewPhoto(this)"
-                        >
-                        <p class="text-xs text-gray-400 mt-2">JPG, PNG, WEBP. Maks. 5MB.</p>
-                        @error('profile_photo')
-                            <p class="text-xs text-red-600 mt-1">{{ $message }}</p>
-                        @enderror
-                    </div>
-                </div>
-            </div>
+                const wrap = this.$refs.panelsWrap;
+                const refMap = {
+                    biodata: this.$refs.panelBiodata,
+                    email: this.$refs.panelEmail,
+                    password: this.$refs.panelPassword,
+                };
+                const currentEl = refMap[this.activeTab];
+                const nextEl = refMap[tab];
 
-            {{-- Data Pribadi --}}
-            <div class="px-6 py-6 space-y-5">
-                <h2 class="text-sm font-semibold text-gray-700">Data Pribadi</h2>
+                if (wrap && currentEl && nextEl) {
+                    const startHeight = currentEl.offsetHeight;
+                    wrap.style.height = startHeight + 'px';
+                    wrap.offsetHeight; // force reflow
+                }
 
-                {{-- Nama Lengkap --}}
+                this.activeTab = tab;
+                history.replaceState(null, '', '#' + tab);
+
+                this.$nextTick(() => {
+                    if (wrap && nextEl) {
+                        const targetHeight = nextEl.offsetHeight;
+                        wrap.style.height = targetHeight + 'px';
+                        clearTimeout(this._panelHeightTimer);
+                        this._panelHeightTimer = setTimeout(() => {
+                            wrap.style.height = 'auto';
+                        }, 350);
+                    }
+                });
+            },
+
+            copyCurrentEmail() {
+                if (!this.currentEmail) return;
+                navigator.clipboard?.writeText(this.currentEmail).then(() => {
+                    this.copiedEmail = true;
+                    setTimeout(() => this.copiedEmail = false, 1600);
+                });
+            },
+
+            clearPhoto() {
+                this.$refs.photoInput.value = '';
+                if (this.$refs.cameraInput) this.$refs.cameraInput.value = '';
+                this.photoUrl = null;
+                this.removePhoto = this.hasExistingPhoto;
+                this.photoNote = this.hasExistingPhoto ? 'Foto akan dihapus saat profil disimpan.' : '';
+            },
+
+            handleDrop(e) {
+                this.isDragging = false;
+                if (e.dataTransfer?.files?.length) {
+                    this.processPhoto(e.dataTransfer.files[0]);
+                }
+            },
+
+            async handlePhotoChange(e) {
+                const file = e.target.files?.[0];
+                if (file) await this.processPhoto(file);
+            },
+
+            async openCamera() {
+                this.cameraError = '';
+                if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                    try {
+                        this.cameraStream = await navigator.mediaDevices.getUserMedia({
+                            video: { facingMode: 'user' },
+                            audio: false
+                        });
+                        this.cameraModalOpen = true;
+                        this.$nextTick(() => {
+                            if (this.$refs.cameraVideo) {
+                                this.$refs.cameraVideo.srcObject = this.cameraStream;
+                            }
+                        });
+                        return;
+                    } catch (err) {
+                        // Fallback ke input kamera perangkat bila getUserMedia ditolak / tidak tersedia
+                        if (this.$refs.cameraInput) {
+                            this.$refs.cameraInput.click();
+                            return;
+                        }
+                        this.cameraError = 'Tidak dapat mengakses kamera perangkat.';
+                    }
+                } else if (this.$refs.cameraInput) {
+                    this.$refs.cameraInput.click();
+                }
+            },
+
+            closeCamera() {
+                if (this.cameraStream) {
+                    this.cameraStream.getTracks().forEach((t) => t.stop());
+                    this.cameraStream = null;
+                }
+                if (this.$refs.cameraVideo) {
+                    this.$refs.cameraVideo.srcObject = null;
+                }
+                this.cameraModalOpen = false;
+            },
+
+            captureFromCamera() {
+                const video = this.$refs.cameraVideo;
+                if (!video || !video.videoWidth || !video.videoHeight) return;
+
+                const canvas = document.createElement('canvas');
+                canvas.width = video.videoWidth;
+                canvas.height = video.videoHeight;
+                const ctx = canvas.getContext('2d');
+                if (!ctx) return;
+
+                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                canvas.toBlob(async (blob) => {
+                    if (!blob) return;
+                    const capturedFile = new File([blob], 'kamera-profil.jpg', {
+                        type: 'image/jpeg',
+                        lastModified: Date.now()
+                    });
+                    this.closeCamera();
+                    await this.processPhoto(capturedFile);
+                }, 'image/jpeg', 0.9);
+            },
+
+            async processPhoto(file) {
+                const allowed = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+                const extOk = /\.(jpe?g|png|webp)$/i.test(file.name || '');
+                if ((!file.type || !allowed.includes(file.type.toLowerCase())) && !extOk) {
+                    alert('Format foto harus JPG, PNG, atau WebP.');
+                    this.$refs.photoInput.value = '';
+                    return;
+                }
+                if (file.size > 5 * 1024 * 1024) {
+                    alert('Ukuran foto maksimal 5 MB.');
+                    this.$refs.photoInput.value = '';
+                    return;
+                }
+
+                this.isCompressingPhoto = true;
+                this.photoNote = 'Memproses foto...';
+
+                const processed = await compressProfilePhoto(file);
+                try {
+                    const dt = new DataTransfer();
+                    dt.items.add(processed);
+                    this.$refs.photoInput.files = dt.files;
+                } catch (err) {}
+
+                this.photoUrl = URL.createObjectURL(processed);
+                this.removePhoto = false;
+                this.isCompressingPhoto = false;
+                this.photoNote = '';
+            }
+        }"
+        @keydown.escape.window="closeCamera()"
+        class="min-h-screen bg-gray-50 py-6 sm:py-8"
+    >
+        <div class="max-w-3xl mx-auto px-4 sm:px-6 space-y-6">
+
+            {{-- Header --}}
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                 <div>
-                    <label for="name" class="block text-sm font-medium text-gray-700 mb-1.5">
-                        Nama Lengkap 
-                    </label>
-                    <input
-                        type="text"
-                        id="name"
-                        name="name"
-                        value="{{ old('name', $user->name) }}"
-                        class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition @error('name') border-red-400 @enderror"
-                        required
-                    >
-                    @error('name')
-                        <p class="text-xs text-red-600 mt-1">{{ $message }}</p>
-                    @enderror
+                    <h1 class="text-2xl font-bold text-gray-800 tracking-tight">Edit Profil</h1>
+                    <p class="text-sm text-gray-500 mt-0.5">
+                        Perbarui foto, data pribadi, email, dan keamanan password akun Anda.
+                    </p>
                 </div>
 
-                {{-- No Telepon --}}
-                <div>
-                    <label for="phone" class="block text-sm font-medium text-gray-700 mb-1.5">
-                        No. Telepon
-                    </label>
-                    <input
-                        type="tel"
-                        id="phone"
-                        name="phone"
-                        value="{{ old('phone', $user->phone) }}"
-                        placeholder="Contoh: 08123456789"
-                        class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition @error('phone') border-red-400 @enderror"
-                    >
-                    @error('phone')
-                        <p class="text-xs text-red-600 mt-1">{{ $message }}</p>
-                    @enderror
-                </div>
-
-                {{-- Tanggal Lahir --}}
-                <div>
-                    <label for="birth_date" class="block text-sm font-medium text-gray-700 mb-1.5">
-                        Tanggal Lahir
-                    </label>
-                    <input
-                        type="date"
-                        id="birth_date"
-                        name="birth_date"
-                        value="{{ old('birth_date', $user->birth_date?->format('Y-m-d')) }}"
-                        class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition @error('birth_date') border-red-400 @enderror"
-                    >
-                    @error('birth_date')
-                        <p class="text-xs text-red-600 mt-1">{{ $message }}</p>
-                    @enderror
-                </div>
-
-            {{-- Asal --}}
-            <div>
-                <label for="alamat" class="block text-sm font-medium text-gray-700 mb-1.5">
-                    Alamat
-                </label>
-
-                <input
-                    type="text"
-                    id="alamat"
-                    name="alamat"
-                    value="{{ old('alamat', $user->alamat) }}"
-                    placeholder="Contoh: JL. Merpati No. 01"
-                    class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent transition @error('alamat') border-red-400 @enderror"
-                >
-
-                @error('alamat')
-                    <p class="text-xs text-red-600 mt-1">{{ $message }}</p>
-                @enderror
-            </div>
-
-
-            </div>
-
-            {{-- Footer Actions --}}
-            <div class="px-6 py-4 bg-gray-50 border-t border-gray-100 flex items-center justify-between">
-            <a href="{{ route('profile.show') }}"
-            class="inline-flex items-center justify-center px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-lg transition">                     
-             Kembali
+                <a href="{{ route('profile.show') }}"
+                   class="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-white border border-gray-200 hover:border-gray-300 hover:bg-gray-50 text-gray-700 text-sm font-medium rounded-xl transition shadow-xs">
+                    <span class="material-symbols-rounded" style="font-size:18px;">visibility</span>
+                    <span>Lihat Profil</span>
                 </a>
+            </div>
 
+            {{-- Pesan Sukses --}}
+            @if (in_array(session('status'), ['profile-created', 'profile-updated']))
+                <div x-data="{ show: true }" x-show="show" x-transition
+                     class="rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-3.5 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2 text-emerald-800 text-sm font-medium">
+                        <span class="material-symbols-rounded text-emerald-600" style="font-size:20px;">check_circle</span>
+                        <span>Profil berhasil disimpan.</span>
+                    </div>
+                    <button type="button" @click="show = false" class="text-emerald-600 hover:text-emerald-800">
+                        <span class="material-symbols-rounded" style="font-size:18px;">close</span>
+                    </button>
+                </div>
+            @endif
+
+            {{-- Validasi Error --}}
+            @if ($errors->any())
+                <div class="rounded-xl border border-red-200 bg-red-50 px-5 py-4">
+                    <p class="text-sm font-semibold text-red-700 mb-1">Periksa kembali input Anda:</p>
+                    <ul class="list-disc pl-5 text-xs text-red-600 space-y-0.5">
+                        @foreach ($errors->all() as $error)
+                            <li>{{ $error }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
+
+            {{-- Tab Navigasi --}}
+            <div class="tsth-tab-bar bg-white rounded-2xl border border-gray-200 shadow-xs">
+                <span
+                    class="tsth-tab-indicator"
+                    :style="'transform: translateX(' + ({ biodata: 0, email: 100, password: 200 }[activeTab] ?? 0) + '%)'"
+                ></span>
                 <button
-                    type="submit"
-                    class="inline-flex items-center gap-2 px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg transition"
+                    type="button"
+                    @click="switchTab('biodata')"
+                    :class="activeTab === 'biodata' ? 'is-active' : 'text-gray-600 hover:text-gray-900'"
+                    class="tsth-tab-pill py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center"
                 >
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>
-                    </svg>
-                    Simpan Profil
+                    Data Pribadi
+                </button>
+                <button
+                    type="button"
+                    @click="switchTab('email')"
+                    :class="activeTab === 'email' ? 'is-active' : 'text-gray-600 hover:text-gray-900'"
+                    class="tsth-tab-pill py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center"
+                >
+                    Ubah Email
+                </button>
+                <button
+                    type="button"
+                    @click="switchTab('password')"
+                    :class="activeTab === 'password' ? 'is-active' : 'text-gray-600 hover:text-gray-900'"
+                    class="tsth-tab-pill py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center justify-center"
+                >
+                    Ubah Password
                 </button>
             </div>
 
-        </form>
+            <div x-ref="panelsWrap" class="tsth-panels-wrap">
+            {{-- TAB 1: DATA PRIBADI --}}
+            <form
+                x-ref="panelBiodata"
+                x-show="activeTab === 'biodata'"
+                x-transition:enter="transition ease-out duration-300"
+                x-transition:enter-start="opacity-0 translate-y-2"
+                x-transition:enter-end="opacity-100 translate-y-0"
+                x-transition:leave="transition ease-in duration-200 absolute inset-x-0 top-0 pointer-events-none"
+                x-transition:leave-start="opacity-100 translate-y-0"
+                x-transition:leave-end="opacity-0 -translate-y-1"
+                method="POST"
+                action="{{ route('profile.update') }}"
+                enctype="multipart/form-data"
+                @submit="isSavingProfile = true"
+                class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden"
+            >
+                @csrf
+                <input type="hidden" name="remove_profile_photo" :value="removePhoto ? '1' : '0'">
 
-         {{-- Pengaturan Email --}}
-                <div class="mt-6 bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
-                    <div class="px-6 py-6">
-                        <h2 class="text-sm font-semibold text-gray-700 mb-1">
-                            Pengaturan Email
-                        </h2>
-
-                        <p class="text-sm text-gray-500 mb-5">
-                            Ubah alamat email akun melalui verifikasi kode OTP.
-                        </p>
-
-                        {{-- Email Saat Ini --}}
-                        <div class="mb-5">
-                            <label class="block text-sm font-medium text-gray-700 mb-1.5">
-                                Email Saat Ini
-                            </label>
-
-                            <input
-                                type="email"
-                                value="{{ $user->email }}"
-                                readonly
-                                class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm bg-gray-100 text-gray-600 cursor-not-allowed"
-                            >
+                {{-- Banner Foto Profil --}}
+                <div
+                    class="tsth-edit-hero px-6 py-6 text-white transition"
+                    @dragover.prevent="isDragging = true"
+                    @dragleave.prevent="isDragging = false"
+                    @drop.prevent="handleDrop($event)"
+                >
+                    <div class="relative z-10 flex flex-col sm:flex-row items-center gap-5">
+                        <div
+                            @click="$refs.photoInput.click()"
+                            class="tsth-avatar-drop w-24 h-24 rounded-full overflow-hidden bg-white/10 border-4 cursor-pointer shrink-0 flex items-center justify-center"
+                            :class="isDragging ? 'border-emerald-300 scale-105' : 'border-white/25'"
+                            title="Klik atau seret foto ke sini"
+                        >
+                            <template x-if="photoUrl">
+                                <img :src="photoUrl" alt="Foto Profil" class="w-full h-full object-cover">
+                            </template>
+                            <template x-if="!photoUrl">
+                                <span class="text-2xl font-bold text-white/90">
+                                    {{ strtoupper(substr($user->name ?? 'U', 0, 1)) }}
+                                </span>
+                            </template>
+                            <span class="tsth-avatar-cam absolute inset-0 bg-black/45 flex items-center justify-center text-white">
+                                <span class="material-symbols-rounded" style="font-size:24px;">photo_camera</span>
+                            </span>
                         </div>
 
-                        {{-- Form Email Baru --}}
-                        <form method="POST" action="{{ route('profile.email-otp.send') }}">
-                            @csrf
+                        <div class="text-center sm:text-left flex-1">
+                            <h2 class="text-base font-bold">Foto Profil</h2>
+                            <p class="text-xs text-emerald-100/85 mt-0.5">
+                                Pilih dari galeri, seret gambar, atau ambil langsung dari kamera (JPG, PNG, WebP, maks. 5 MB).
+                            </p>
 
-                            <div class="mb-4">
-                                <label for="new_email" class="block text-sm font-medium text-gray-700 mb-1.5">
-                                    Email Baru
+                            <div class="mt-3 flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                                <label
+                                    for="profile_photo"
+                                    class="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-white text-emerald-900 hover:bg-emerald-50 text-xs font-semibold rounded-lg transition shadow-xs"
+                                >
+                                    <span class="material-symbols-rounded" style="font-size:16px;">photo_library</span>
+                                    <span x-text="photoUrl ? 'Ganti Foto' : 'Pilih Foto'"></span>
                                 </label>
 
-                                <input
-                                    type="email"
-                                    id="new_email"
-                                    name="email"
-                                    value="{{ old('email') }}"
-                                    placeholder="Masukkan alamat email baru"
-                                    maxlength="255"
-                                    required
-                                    class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 @error('email') border-red-400 @enderror"
+                                <button
+                                    type="button"
+                                    @click="openCamera()"
+                                    class="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-emerald-500/25 hover:bg-emerald-500/40 border border-emerald-300/35 text-white text-xs font-semibold rounded-lg transition"
                                 >
+                                    <span class="material-symbols-rounded" style="font-size:16px;">photo_camera</span>
+                                    <span>Ambil Foto</span>
+                                </button>
 
-                                @error('email')
-                                    <p class="text-xs text-red-600 mt-1">{{ $message }}</p>
-                                @enderror
-
-                                @error('otp')
-                                    <p class="text-xs text-red-600 mt-1">{{ $message }}</p>
-                                @enderror
+                                <button
+                                    type="button"
+                                    x-show="photoUrl"
+                                    x-cloak
+                                    @click="clearPhoto()"
+                                    class="inline-flex items-center gap-1 px-3 py-1.5 bg-red-500/20 hover:bg-red-500/30 border border-red-300/30 text-white text-xs font-medium rounded-lg transition"
+                                >
+                                    <span class="material-symbols-rounded" style="font-size:15px;">delete</span>
+                                    <span>Hapus Foto</span>
+                                </button>
                             </div>
 
-                            <button
-                                type="submit"
-                                class="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg transition"
+                            <input
+                                x-ref="photoInput"
+                                type="file"
+                                id="profile_photo"
+                                name="profile_photo"
+                                accept=".jpg,.jpeg,.png,.webp"
+                                class="hidden"
+                                @change="handlePhotoChange($event)"
                             >
-                                Kirim Kode OTP
-                            </button>
-                        </form>
 
-                {{-- Pengaturan Password --}}
-                <div class="mt-6 bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden">
-                    <div class="px-6 py-6">
-                        <h2 class="text-sm font-semibold text-gray-700 mb-1">
-                            Pengaturan Password
-                        </h2>
+                            <input
+                                x-ref="cameraInput"
+                                type="file"
+                                accept="image/jpeg,image/png,image/webp"
+                                capture="user"
+                                class="hidden"
+                                @change="handlePhotoChange($event)"
+                            >
 
-                        <p class="text-sm text-gray-500 mb-5">
-                            Ubah password akun melalui verifikasi kode OTP yang dikirim ke email kamu.
-                        </p>
+                            <p x-show="photoNote" x-cloak class="text-xs text-emerald-200 mt-2 font-medium" x-text="photoNote"></p>
+                            @error('profile_photo')
+                                <p class="text-xs text-red-200 mt-1.5 font-medium">{{ $message }}</p>
+                            @enderror
+                        </div>
+                    </div>
+                </div>
 
-                        {{-- Email Akun --}}
-                        <div class="mb-5">
-                            <label class="block text-sm font-medium text-gray-700 mb-1.5">
-                                Email Akun
+                {{-- Form Data Pribadi --}}
+                <div class="px-6 py-6 space-y-5">
+                    <h2 class="text-xs font-bold uppercase tracking-wider text-gray-500">
+                        Data Pribadi
+                    </h2>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                        <div class="sm:col-span-2">
+                            <label for="name" class="block text-sm font-medium text-gray-700 mb-1.5">
+                                Nama Lengkap <span class="text-red-500">*</span>
                             </label>
+                            <input
+                                type="text"
+                                id="name"
+                                name="name"
+                                value="{{ old('name', $user->name) }}"
+                                class="tsth-field-input @error('name') border-red-400 @enderror"
+                                required
+                            >
+                            @error('name')
+                                <p class="text-xs text-red-600 mt-1">{{ $message }}</p>
+                            @enderror
+                        </div>
 
+                        <div>
+                            <label for="phone" class="block text-sm font-medium text-gray-700 mb-1.5">
+                                No. Telepon
+                            </label>
+                            <input
+                                type="tel"
+                                id="phone"
+                                name="phone"
+                                value="{{ old('phone', $user->phone) }}"
+                                placeholder="Contoh: 08123456789"
+                                class="tsth-field-input @error('phone') border-red-400 @enderror"
+                            >
+                            @error('phone')
+                                <p class="text-xs text-red-600 mt-1">{{ $message }}</p>
+                            @enderror
+                        </div>
+
+                        <div>
+                            <label for="birth_date" class="block text-sm font-medium text-gray-700 mb-1.5">
+                                Tanggal Lahir
+                            </label>
+                            <input
+                                type="date"
+                                id="birth_date"
+                                name="birth_date"
+                                value="{{ old('birth_date', $user->birth_date?->format('Y-m-d')) }}"
+                                class="tsth-field-input @error('birth_date') border-red-400 @enderror"
+                            >
+                            @error('birth_date')
+                                <p class="text-xs text-red-600 mt-1">{{ $message }}</p>
+                            @enderror
+                        </div>
+
+                        <div class="sm:col-span-2">
+                            <label for="asal" class="block text-sm font-medium text-gray-700 mb-1.5">
+                                Alamat / Asal
+                            </label>
+                            <input
+                                type="text"
+                                id="asal"
+                                name="asal"
+                                value="{{ old('asal', $user->asal) }}"
+                                placeholder="Contoh: Jl. Merpati No. 01"
+                                class="tsth-field-input @error('asal') border-red-400 @enderror"
+                            >
+                            @error('asal')
+                                <p class="text-xs text-red-600 mt-1">{{ $message }}</p>
+                            @enderror
+                        </div>
+                    </div>
+                </div>
+
+                {{-- Footer Actions --}}
+                <div class="px-6 py-4 bg-gray-50 border-t border-gray-100 flex items-center justify-between gap-3">
+                    <a href="{{ route('profile.show') }}"
+                       class="inline-flex items-center justify-center px-4 py-2.5 bg-white border border-gray-300 hover:bg-gray-100 text-gray-700 text-sm font-medium rounded-xl transition">
+                        Kembali
+                    </a>
+
+                    <button
+                        type="submit"
+                        :disabled="isCompressingPhoto || isSavingProfile"
+                        class="inline-flex items-center gap-2 px-6 py-2.5 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white text-sm font-semibold rounded-xl transition shadow-sm"
+                    >
+                        <span x-text="isCompressingPhoto ? 'Memproses Foto...' : (isSavingProfile ? 'Menyimpan...' : 'Simpan Profil')"></span>
+                    </button>
+                </div>
+            </form>
+
+            {{-- TAB 2: PENGATURAN EMAIL --}}
+            <div
+                x-ref="panelEmail"
+                x-show="activeTab === 'email'"
+                x-cloak
+                x-transition:enter="transition ease-out duration-300"
+                x-transition:enter-start="opacity-0 translate-y-2"
+                x-transition:enter-end="opacity-100 translate-y-0"
+                x-transition:leave="transition ease-in duration-200 absolute inset-x-0 top-0 pointer-events-none"
+                x-transition:leave-start="opacity-100 translate-y-0"
+                x-transition:leave-end="opacity-0 -translate-y-1"
+                class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden"
+            >
+                <div class="px-6 py-6 space-y-5">
+                    <div>
+                        <h2 class="text-base font-bold text-gray-800">Pengaturan Email</h2>
+                        <p class="text-sm text-gray-500 mt-0.5">
+                            Ubah alamat email akun melalui verifikasi kode OTP.
+                        </p>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1.5">Email Saat Ini</label>
+                        <div class="flex items-center gap-2">
                             <input
                                 type="email"
                                 value="{{ $user->email }}"
                                 readonly
-                                class="w-full px-4 py-2.5 border border-gray-300 rounded-lg text-sm bg-gray-100 text-gray-600 cursor-not-allowed"
+                                class="tsth-field-input bg-gray-100 text-gray-600 cursor-not-allowed"
                             >
+                            @if($user->email)
+                                <button
+                                    type="button"
+                                    @click="copyCurrentEmail()"
+                                    class="shrink-0 px-3.5 py-2.5 rounded-xl border border-gray-200 bg-white hover:bg-gray-50 text-xs font-medium text-gray-700 inline-flex items-center transition"
+                                >
+                                    <span x-text="copiedEmail ? 'Tersalin' : 'Salin'"></span>
+                                </button>
+                            @endif
+                        </div>
+                    </div>
+
+                    <form method="POST" action="{{ route('profile.email-otp.send') }}" @submit="isSendingEmailOtp = true" class="space-y-4">
+                        @csrf
+                        <div>
+                            <label for="new_email" class="block text-sm font-medium text-gray-700 mb-1.5">Email Baru</label>
+                            <input
+                                type="email"
+                                id="new_email"
+                                name="email"
+                                value="{{ old('email') }}"
+                                placeholder="Masukkan alamat email baru"
+                                maxlength="255"
+                                required
+                                class="tsth-field-input @error('email') border-red-400 @enderror"
+                            >
+                            @error('email')
+                                <p class="text-xs text-red-600 mt-1">{{ $message }}</p>
+                            @enderror
+                            @error('otp')
+                                <p class="text-xs text-red-600 mt-1">{{ $message }}</p>
+                            @enderror
                         </div>
 
-                        {{-- Form Kirim OTP Password --}}
-                        <form method="POST" action="{{ route('profile.password-otp.send') }}">
-                            @csrf
-
-                            @error('otp')
-                                <p class="text-xs text-red-600 mb-3">
-                                    {{ $message }}
-                                </p>
-                            @enderror
-
-                            <button
-                                type="submit"
-                                class="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-lg transition"
-                            >
-                                Kirim OTP untuk Ubah Password
-                            </button>
-                        </form>
-                    </div>
+                        <button
+                            type="submit"
+                            :disabled="isSendingEmailOtp"
+                            class="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white text-sm font-semibold rounded-xl transition shadow-sm"
+                        >
+                            <span x-text="isSendingEmailOtp ? 'Mengirim...' : 'Kirim Kode OTP'"></span>
+                        </button>
+                    </form>
                 </div>
-
-                    </div>
-                </div>
-
             </div>
+
+            {{-- TAB 3: PENGATURAN PASSWORD --}}
+            <div
+                x-ref="panelPassword"
+                x-show="activeTab === 'password'"
+                x-cloak
+                x-transition:enter="transition ease-out duration-300"
+                x-transition:enter-start="opacity-0 translate-y-2"
+                x-transition:enter-end="opacity-100 translate-y-0"
+                x-transition:leave="transition ease-in duration-200 absolute inset-x-0 top-0 pointer-events-none"
+                x-transition:leave-start="opacity-100 translate-y-0"
+                x-transition:leave-end="opacity-0 -translate-y-1"
+                class="bg-white rounded-2xl border border-gray-200 shadow-sm overflow-hidden"
+            >
+                <div class="px-6 py-6 space-y-5">
+                    <div>
+                        <h2 class="text-base font-bold text-gray-800">Pengaturan Password</h2>
+                        <p class="text-sm text-gray-500 mt-0.5">
+                            Ubah password akun melalui verifikasi kode OTP yang dikirim ke email Anda.
+                        </p>
+                    </div>
+
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1.5">Email Akun</label>
+                        <input
+                            type="email"
+                            value="{{ $user->email ?: 'Email belum terdaftar' }}"
+                            readonly
+                            class="tsth-field-input bg-gray-100 text-gray-600 cursor-not-allowed"
+                        >
+                    </div>
+
+                    <form method="POST" action="{{ route('profile.password-otp.send') }}" @submit="isSendingPasswordOtp = true">
+                        @csrf
+                        @error('otp')
+                            <p class="text-xs text-red-600 mb-3">{{ $message }}</p>
+                        @enderror
+
+                        <button
+                            type="submit"
+                            :disabled="isSendingPasswordOtp || {{ blank($user->email) ? 'true' : 'false' }}"
+                            class="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white text-sm font-semibold rounded-xl transition shadow-sm"
+                        >
+                            <span x-text="isSendingPasswordOtp ? 'Mengirim...' : 'Kirim OTP untuk Ubah Password'"></span>
+                        </button>
+                    </form>
+                </div>
+            </div>
+            </div>
+
         </div>
 
-<script>
-function previewPhoto(input) {
-    const preview  = document.getElementById('photo-preview');
-    const placeholder = document.getElementById('photo-placeholder');
+        {{-- Modal Kamera Live untuk Ambil Foto Profil --}}
+        <div
+            x-show="cameraModalOpen"
+            x-cloak
+            x-transition.opacity
+            @click.self="closeCamera()"
+            class="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+            <div class="bg-white rounded-2xl overflow-hidden shadow-2xl max-w-md w-full">
+                <div class="flex items-center justify-between px-4 py-3 border-b border-gray-100">
+                    <h3 class="text-sm font-semibold text-gray-800">Ambil Foto Profil</h3>
+                    <button type="button" @click="closeCamera()" class="p-1 text-gray-500 hover:text-gray-800 rounded-lg hover:bg-gray-100 transition">
+                        <span class="material-symbols-rounded" style="font-size:20px;">close</span>
+                    </button>
+                </div>
+                <div class="bg-black flex items-center justify-center">
+                    <video x-ref="cameraVideo" autoplay playsinline class="w-full max-h-[60vh] object-cover"></video>
+                </div>
+                <div class="px-4 py-3.5 bg-gray-50 border-t border-gray-100 flex items-center justify-end gap-2">
+                    <button
+                        type="button"
+                        @click="closeCamera()"
+                        class="px-4 py-2 text-xs sm:text-sm font-medium text-gray-700 bg-white border border-gray-300 hover:bg-gray-100 rounded-xl transition"
+                    >
+                        Batal
+                    </button>
+                    <button
+                        type="button"
+                        @click="captureFromCamera()"
+                        class="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl transition"
+                    >
+                        <span class="material-symbols-rounded" style="font-size:18px;">photo_camera</span>
+                        <span>Jepret Foto</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
 
-    if (input.files && input.files[0]) {
-        const reader = new FileReader();
-        reader.onload = function(e) {
-            preview.src = e.target.result;
-            preview.classList.remove('hidden');
-            if (placeholder) placeholder.classList.add('hidden');
-        };
-        reader.readAsDataURL(input.files[0]);
+    <script>
+    function compressProfilePhoto(file) {
+        const TARGET_BYTES = 1400 * 1024;
+        const MAX_DIM = 1280;
+
+        return new Promise((resolve) => {
+            if (!file || file.size <= TARGET_BYTES) {
+                resolve(file);
+                return;
+            }
+
+            const img = new Image();
+            const objUrl = URL.createObjectURL(file);
+
+            img.onload = function () {
+                URL.revokeObjectURL(objUrl);
+
+                let width = img.naturalWidth || img.width;
+                let height = img.naturalHeight || img.height;
+                if (width > MAX_DIM || height > MAX_DIM) {
+                    if (width >= height) {
+                        height = Math.round((height * MAX_DIM) / width);
+                        width = MAX_DIM;
+                    } else {
+                        width = Math.round((width * MAX_DIM) / height);
+                        height = MAX_DIM;
+                    }
+                }
+
+                const canvas = document.createElement('canvas');
+                canvas.width = width;
+                canvas.height = height;
+                const ctx = canvas.getContext('2d');
+                if (!ctx) {
+                    resolve(file);
+                    return;
+                }
+
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(0, 0, width, height);
+                ctx.drawImage(img, 0, 0, width, height);
+
+                const qualities = [0.85, 0.70, 0.55];
+                let idx = 0;
+
+                function encodeStep() {
+                    canvas.toBlob(function (blob) {
+                        if (!blob) {
+                            resolve(file);
+                            return;
+                        }
+                        if (blob.size <= TARGET_BYTES || idx >= qualities.length - 1) {
+                            const base = (file.name || 'profile').replace(/\.[^.]+$/, '');
+                            const nextFile = new File([blob], base + '.jpg', {
+                                type: 'image/jpeg',
+                                lastModified: Date.now(),
+                            });
+                            resolve(nextFile.size < file.size ? nextFile : file);
+                            return;
+                        }
+                        idx++;
+                        encodeStep();
+                    }, 'image/jpeg', qualities[idx]);
+                }
+
+                encodeStep();
+            };
+
+            img.onerror = function () {
+                URL.revokeObjectURL(objUrl);
+                resolve(file);
+            };
+
+            img.src = objUrl;
+        });
     }
-}
-</script>
+    </script>
 </x-app-layout>

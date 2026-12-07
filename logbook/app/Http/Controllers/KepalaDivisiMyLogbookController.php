@@ -3,11 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Models\Logbook;
+use App\Services\LogbookDocumentationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
 class KepalaDivisiMyLogbookController extends Controller
 {
+    public function __construct(
+        private readonly LogbookDocumentationService $documentationService
+    ) {}
     /**
      * Menampilkan daftar logbook pribadi milik Kepala Divisi yang sedang login.
      */
@@ -52,58 +56,24 @@ class KepalaDivisiMyLogbookController extends Controller
      */
     public function store(Request $request)
     {
+        $this->documentationService->assertNoRawUploadErrors($request);
+
         $validated = $request->validate([
             'date' => 'required|date',
             'activity' => 'required|string',
             'obstacle' => 'nullable|string',
-            'documentation_image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
-            'documentation_images' => 'nullable|array',
-            'documentation_images.*' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
+            'documentation_image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:10240',
+            'documentation_images' => 'nullable|array|max:5',
+            'documentation_images.*' => 'nullable|file|image|mimes:jpg,jpeg,png,webp|max:10240',
             'documentation_link' => 'nullable|string|max:2048',
             'documentation_links' => 'nullable|array',
             'documentation_links.*' => 'nullable|string|max:2048',
             'next_plan' => 'nullable|string',
-        ]);
+        ], $this->documentationService->validationMessages());
 
-        // Upload dokumentasi foto (bisa lebih dari 1 file gambar)
-        $uploadedImages = [];
-        if ($request->hasFile('documentation_images')) {
-            $files = $request->file('documentation_images');
-            if (! is_array($files)) {
-                $files = [$files];
-            }
-            foreach ($files as $file) {
-                if ($file && $file->isValid()) {
-                    $uploadedImages[] = $file->store('logbook-documentation', 'public');
-                }
-            }
-        } elseif ($request->hasFile('documentation_image')) {
-            $file = $request->file('documentation_image');
-            if ($file && $file->isValid()) {
-                $uploadedImages[] = $file->store('logbook-documentation', 'public');
-            }
-        }
-
-        // Normalisasi dan validasi link dokumentasi
-        $normalizedLinks = [];
-        $rawLinks = $request->input('documentation_links');
-        if (! is_array($rawLinks) && $request->filled('documentation_link')) {
-            $rawLinks = [$request->input('documentation_link')];
-        }
-
-        if (is_array($rawLinks)) {
-            foreach ($rawLinks as $rawLink) {
-                $norm = $this->normalizeDocumentationLink($rawLink);
-                if ($norm) {
-                    if (! filter_var($norm, FILTER_VALIDATE_URL)) {
-                        return back()
-                            ->withErrors(['documentation_links' => "Format tautan '{$rawLink}' tidak valid."])
-                            ->withInput();
-                    }
-                    $normalizedLinks[] = $norm;
-                }
-            }
-        }
+        // Upload dokumentasi foto & tautan dokumentasi
+        $uploadedImages = $this->documentationService->storeUploadedImages($request);
+        $normalizedLinks = $this->documentationService->normalizeAndValidateLinks($request);
 
         // Simpan logbook pribadi Kepala Divisi (tipe independent, tanpa progres tugas)
         Logbook::create([
@@ -175,81 +145,48 @@ class KepalaDivisiMyLogbookController extends Controller
                 ->with('error', 'Logbook yang sudah disetujui tidak dapat diubah.');
         }
 
+        $this->documentationService->assertNoRawUploadErrors($request);
+
         $validated = $request->validate([
             'date' => 'required|date',
             'activity' => 'required|string',
             'obstacle' => 'nullable|string',
-            'documentation_image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
-            'documentation_images' => 'nullable|array',
-            'documentation_images.*' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
+            'documentation_image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:10240',
+            'documentation_images' => 'nullable|array|max:5',
+            'documentation_images.*' => 'nullable|file|image|mimes:jpg,jpeg,png,webp|max:10240',
+            'existing_documentation_images' => 'nullable|array',
+            'existing_documentation_images.*' => 'nullable|string',
             'documentation_link' => 'nullable|string|max:2048',
             'documentation_links' => 'nullable|array',
             'documentation_links.*' => 'nullable|string|max:2048',
             'next_plan' => 'nullable|string',
-        ]);
+        ], $this->documentationService->validationMessages());
 
         $currentImages = $logbook->documentation_images;
-        $allImages = $currentImages;
 
-        // Jika user memilih untuk menghapus foto
         if ($request->boolean('remove_documentation_image')) {
-            foreach ($currentImages as $oldImg) {
-                if ($oldImg) {
-                    Storage::disk('public')->delete($oldImg);
-                }
-            }
-            $allImages = [];
+            $keptImages = [];
+        } elseif ($request->boolean('existing_images_submitted')) {
+            $submittedExisting = $request->input('existing_documentation_images', []);
+            $submittedExisting = is_array($submittedExisting) ? $submittedExisting : [];
+            $keptImages = array_values(array_intersect($currentImages, $submittedExisting));
+        } elseif ($request->hasFile('documentation_images') || $request->hasFile('documentation_image')) {
+            $keptImages = [];
+        } else {
+            $keptImages = $currentImages;
         }
 
-        // Upload foto baru jika ada
-        if ($request->hasFile('documentation_images') || $request->hasFile('documentation_image')) {
-            foreach ($currentImages as $oldImg) {
-                if ($oldImg) {
-                    Storage::disk('public')->delete($oldImg);
-                }
-            }
+        $newUploadedImages = $this->documentationService->storeUploadedImages($request);
+        $allImages = array_values(array_merge($keptImages, $newUploadedImages));
 
-            $newUploadedImages = [];
-            if ($request->hasFile('documentation_images')) {
-                $files = $request->file('documentation_images');
-                if (! is_array($files)) {
-                    $files = [$files];
-                }
-                foreach ($files as $file) {
-                    if ($file && $file->isValid()) {
-                        $newUploadedImages[] = $file->store('logbook-documentation', 'public');
-                    }
-                }
-            } elseif ($request->hasFile('documentation_image')) {
-                $file = $request->file('documentation_image');
-                if ($file && $file->isValid()) {
-                    $newUploadedImages[] = $file->store('logbook-documentation', 'public');
-                }
+        foreach ($currentImages as $oldImg) {
+            if ($oldImg && !in_array($oldImg, $allImages, true)) {
+                Storage::disk('public')->delete($oldImg);
             }
-
-            $allImages = $newUploadedImages;
         }
 
         // Normalisasi dan validasi link dokumentasi
-        $normalizedLinks = [];
-        $rawLinks = $request->input('documentation_links');
-        if (! is_array($rawLinks) && $request->filled('documentation_link')) {
-            $rawLinks = [$request->input('documentation_link')];
-        }
-
-        if (is_array($rawLinks)) {
-            foreach ($rawLinks as $rawLink) {
-                $norm = $this->normalizeDocumentationLink($rawLink);
-                if ($norm) {
-                    if (! filter_var($norm, FILTER_VALIDATE_URL)) {
-                        return back()
-                            ->withErrors(['documentation_links' => "Format tautan '{$rawLink}' tidak valid."])
-                            ->withInput();
-                    }
-                    $normalizedLinks[] = $norm;
-                }
-            }
-        }
+        $normalizedLinks = $this->documentationService->normalizeAndValidateLinks($request);
 
         $logbook->update([
             'date' => $validated['date'],

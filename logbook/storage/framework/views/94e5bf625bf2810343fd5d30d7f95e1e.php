@@ -141,7 +141,7 @@
             $pendingPermintaan = 0;
             try {
                 if (\Illuminate\Support\Facades\Schema::hasTable('permintaan_barangs')) {
-                    if (in_array(Auth::user()->role, ['pimpinan', 'admin', 'web_admin'])) {
+                    if (Auth::user()->role === 'pimpinan') {
                         $pendingPermintaan = \Illuminate\Support\Facades\DB::table('permintaan_barangs')->where('status', 'Menunggu Approval')->count();
                     } else {
                         $pendingPermintaan = \Illuminate\Support\Facades\DB::table('permintaan_barangs')
@@ -300,13 +300,6 @@
                     <div class="flex items-center gap-2.5">
                         <span class="material-symbols-rounded">web</span>
                         <span>Manajemen Web</span>
-                    </div>
-                    <span class="text-[9px] bg-white/10 text-white/60 px-1.5 py-0.5 rounded font-mono">↗</span>
-                </a>
-                <a href="<?php echo e(route('sso.jump', ['portal' => 'warehouse', 'target' => '/dasbor'])); ?>" target="_blank" class="sidebar-link justify-between">
-                    <div class="flex items-center gap-2.5">
-                        <span class="material-symbols-rounded">warehouse</span>
-                        <span>Sistem Gudang</span>
                     </div>
                     <span class="text-[9px] bg-white/10 text-white/60 px-1.5 py-0.5 rounded font-mono">↗</span>
                 </a>

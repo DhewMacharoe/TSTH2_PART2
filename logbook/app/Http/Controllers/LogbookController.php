@@ -4,11 +4,15 @@ namespace App\Http\Controllers;
 
 use App\Models\Logbook;
 use App\Models\Task;
+use App\Services\LogbookDocumentationService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 
 class LogbookController extends Controller
 {
+    public function __construct(
+        private readonly LogbookDocumentationService $documentationService
+    ) {}
     /*
     |--------------------------------------------------------------------------
     | DAFTAR LOGBOOK
@@ -88,6 +92,8 @@ class LogbookController extends Controller
 
         $isAssigned = $request->input('logbook_type', 'assigned') === 'assigned';
 
+        $this->documentationService->assertNoRawUploadErrors($request);
+
         $validated = $request->validate([
             'logbook_type' => 'required|in:assigned,independent',
             'task_id' => 'required_if:logbook_type,assigned|nullable|integer|exists:tasks,id',
@@ -102,7 +108,7 @@ class LogbookController extends Controller
             'documentation_links' => 'nullable|array',
             'documentation_links.*' => 'nullable|string|max:2048',
             'next_plan' => 'nullable|string',
-        ]);
+        ], $this->documentationService->validationMessages());
 
         $task = null;
 
@@ -113,72 +119,9 @@ class LogbookController extends Controller
                 ->firstOrFail();
         }
 
-        // Upload dokumentasi foto
-        $uploadedImages = [];
-
-        $files = $request->file('documentation_images', []);
-
-        if (!is_array($files)) {
-            $files = [$files];
-        }
-
-        // Mendukung input foto tunggal
-        if (empty($files) && $request->hasFile('documentation_image')) {
-            $files = [$request->file('documentation_image')];
-        }
-
-        foreach ($files as $index => $file) {
-
-            if (!$file) {
-                continue;
-            }
-
-            if (!$file->isValid()) {
-                return back()
-                    ->withErrors([
-                        'documentation_images' =>
-                            'Foto ke-' . ($index + 1) .
-                            ' gagal diunggah. Kode error: ' .
-                            $file->getError()
-                    ])
-                    ->withInput();
-            }
-
-            $path = $file->store('logbook-documentation', 'public');
-
-            if (!$path) {
-                return back()
-                    ->withErrors([
-                        'documentation_images' =>
-                            'Foto ke-' . ($index + 1) .
-                            ' gagal disimpan ke storage.'
-                    ])
-                    ->withInput();
-            }
-
-            $uploadedImages[] = $path;
-        }
-
-        // Normalisasi dan validasi link dokumentasi (bisa lebih dari 1 link)
-        $normalizedLinks = [];
-        $rawLinks = $request->input('documentation_links');
-        if (! is_array($rawLinks) && $request->filled('documentation_link')) {
-            $rawLinks = [$request->input('documentation_link')];
-        }
-
-        if (is_array($rawLinks)) {
-            foreach ($rawLinks as $rawLink) {
-                $norm = $this->normalizeDocumentationLink($rawLink);
-                if ($norm) {
-                    if (! filter_var($norm, FILTER_VALIDATE_URL)) {
-                        return back()
-                            ->withErrors(['documentation_links' => "Format tautan '{$rawLink}' tidak valid."])
-                            ->withInput();
-                    }
-                    $normalizedLinks[] = $norm;
-                }
-            }
-        }
+        // Upload dokumentasi foto & tautan dokumentasi
+        $uploadedImages = $this->documentationService->storeUploadedImages($request);
+        $normalizedLinks = $this->documentationService->normalizeAndValidateLinks($request);
 
         // Siapkan data logbook.
         $data = [
@@ -302,6 +245,8 @@ class LogbookController extends Controller
 
             $isAssigned = ($logbook->logbook_type ?? 'assigned') === 'assigned';
 
+            $this->documentationService->assertNoRawUploadErrors($request);
+
             // Validasi data form.
             $validated = $request->validate([
                 'date' => 'required|date',
@@ -317,7 +262,7 @@ class LogbookController extends Controller
                 'documentation_links' => 'nullable|array',
                 'documentation_links.*' => 'nullable|string|max:2048',
                 'next_plan' => 'nullable|string',
-            ]);
+            ], $this->documentationService->validationMessages());
 
             // Ambil task. Nilainya boleh null untuk logbook mandiri.
             $task = $logbook->task;
@@ -338,55 +283,7 @@ class LogbookController extends Controller
             }
 
             // Upload foto dokumentasi baru
-            $newUploadedImages = [];
-
-            if ($request->hasFile('documentation_images') || $request->hasFile('documentation_image')) {
-
-                $files = $request->file('documentation_images', []);
-
-                if (!is_array($files)) {
-                    $files = [$files];
-                }
-
-                // Mendukung input foto tunggal yang lama
-                if (empty($files) && $request->hasFile('documentation_image')) {
-                    $files = [$request->file('documentation_image')];
-                }
-
-                foreach ($files as $index => $file) {
-
-                    if (!$file) {
-                        continue;
-                    }
-
-                    // Periksa status upload
-                    if (!$file->isValid()) {
-                        return back()
-                            ->withErrors([
-                                'documentation_images' =>
-                                    'Foto ke-' . ($index + 1) .
-                                    ' gagal diunggah. Kode error: ' .
-                                    $file->getError()
-                            ])
-                            ->withInput();
-                    }
-
-                    // Simpan foto ke storage
-                    $path = $file->store('logbook-documentation', 'public');
-
-                    if (!$path) {
-                        return back()
-                            ->withErrors([
-                                'documentation_images' =>
-                                    'Foto ke-' . ($index + 1) .
-                                    ' gagal disimpan ke storage.'
-                            ])
-                            ->withInput();
-                    }
-
-                    $newUploadedImages[] = $path;
-                }
-            }
+            $newUploadedImages = $this->documentationService->storeUploadedImages($request);
 
             // Gabungkan foto lama dan foto baru
             $allImages = array_values(array_merge(
@@ -402,25 +299,7 @@ class LogbookController extends Controller
             }
 
             // Normalisasi dan validasi link dokumentasi (bisa lebih dari 1 link)
-            $normalizedLinks = [];
-            $rawLinks = $request->input('documentation_links');
-            if (! is_array($rawLinks) && $request->filled('documentation_link')) {
-                $rawLinks = [$request->input('documentation_link')];
-            }
-
-            if (is_array($rawLinks)) {
-                foreach ($rawLinks as $rawLink) {
-                    $norm = $this->normalizeDocumentationLink($rawLink);
-                    if ($norm) {
-                        if (! filter_var($norm, FILTER_VALIDATE_URL)) {
-                            return back()
-                                ->withErrors(['documentation_links' => "Format tautan '{$rawLink}' tidak valid."])
-                                ->withInput();
-                        }
-                        $normalizedLinks[] = $norm;
-                    }
-                }
-            }
+            $normalizedLinks = $this->documentationService->normalizeAndValidateLinks($request);
 
             // Siapkan data yang akan diperbarui.
             $data = [
