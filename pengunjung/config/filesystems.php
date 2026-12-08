@@ -60,6 +60,22 @@ return [
             'report' => false,
         ],
 
+        'filebase' => [
+            'driver' => 's3',
+            'key' => env('FILEBASE_ACCESS_KEY_ID'),
+            'secret' => env('FILEBASE_SECRET_ACCESS_KEY'),
+            'region' => env('FILEBASE_DEFAULT_REGION', 'us-east-1'),
+            'bucket' => env('FILEBASE_BUCKET'),
+            'url' => env('FILEBASE_PUBLIC_URL'),
+            'gateway_url' => env('FILEBASE_GATEWAY_URL', 'https://ipfs.filebase.io/ipfs'),
+            'endpoint' => env('FILEBASE_ENDPOINT', 'https://s3.filebase.io'),
+            'use_path_style_endpoint' => env('FILEBASE_USE_PATH_STYLE_ENDPOINT', true),
+            'visibility' => env('FILEBASE_VISIBILITY', 'private'),
+            'presigned_ttl' => (int) env('FILEBASE_PRESIGNED_TTL', 604800),
+            'throw' => true,
+            'report' => false,
+        ],
+
     ],
 
     /*

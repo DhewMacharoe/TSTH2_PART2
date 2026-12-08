@@ -116,7 +116,7 @@
                             <input type="file" name="home_about_bg" class="w-full text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-primary file:text-white hover:file:bg-primary-900 cursor-pointer" accept="image/*">
                             @if (isset($konten['home_about_bg']) && $konten['home_about_bg']->image_path)
                                 <div class="mt-4 flex items-center gap-3 p-2 bg-white rounded-xl border border-gray-100 shadow-sm">
-                                    <img src="{{ asset('storage/' . $konten['home_about_bg']->image_path) }}" class="h-16 w-28 object-cover rounded-lg border border-gray-200">
+                                    <img src="{{ \App\Services\FilebaseStorage::url($konten['home_about_bg']->image_path) }}" class="h-16 w-28 object-cover rounded-lg border border-gray-200">
                                     <div class="text-[11px] text-gray-500">
                                         <span class="font-bold text-gray-700 block">Gambar Aktif Saat Ini</span>
                                         Pilih file baru jika ingin mengganti.
@@ -207,7 +207,7 @@
                         <div class="p-5 border-2 border-dashed border-gray-200 rounded-2xl bg-gray-50/50 hover:bg-white transition-colors flex flex-col sm:flex-row items-center gap-6">
                             @if (isset($konten['home_director']) && $konten['home_director']->image_path)
                                 <div class="shrink-0 text-center">
-                                    <img src="{{ asset('storage/' . $konten['home_director']->image_path) }}"
+                                    <img src="{{ \App\Services\FilebaseStorage::url($konten['home_director']->image_path) }}"
                                         class="h-32 w-24 object-cover object-top rounded-2xl shadow-md border-2 border-white ring-2 ring-primary/20">
                                     <span class="text-[10px] text-gray-400 mt-1.5 block font-semibold">Foto Saat Ini</span>
                                 </div>
@@ -269,7 +269,7 @@
                         <div class="p-5 border-2 border-dashed border-gray-200 rounded-2xl bg-gray-50/50 hover:bg-white transition-colors flex flex-col sm:flex-row items-center gap-6">
                             @if (isset($konten['home_vice_director']) && $konten['home_vice_director']->image_path)
                                 <div class="shrink-0 text-center">
-                                    <img src="{{ asset('storage/' . $konten['home_vice_director']->image_path) }}"
+                                    <img src="{{ \App\Services\FilebaseStorage::url($konten['home_vice_director']->image_path) }}"
                                         class="h-32 w-24 object-cover object-top rounded-2xl shadow-md border-2 border-white ring-2 ring-primary/20">
                                     <span class="text-[10px] text-gray-400 mt-1.5 block font-semibold">Foto Saat Ini</span>
                                 </div>
@@ -412,7 +412,7 @@
                                  class="cursor-pointer rounded-2xl p-3.5 transition-all flex flex-col justify-between group relative select-none">
                                 <div>
                                     <div class="relative w-full h-32 rounded-xl overflow-hidden mb-3 bg-gray-100 border border-gray-100">
-                                        <img src="{{ $item->image_path ? asset('storage/' . $item->image_path) : asset('assets/default_hero.jpg') }}" 
+                                        <img src="{{ $item->image_path ? \App\Services\FilebaseStorage::url($item->image_path) : asset('assets/default_hero.jpg') }}" 
                                              class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
                                         <div class="absolute top-2 right-2">
                                             <span x-show="selectedPenelitian.includes({{ $item->id }})"
@@ -480,7 +480,7 @@
                                  class="cursor-pointer rounded-2xl p-3.5 transition-all flex flex-col justify-between group relative select-none">
                                 <div>
                                     <div class="relative w-full h-32 rounded-xl overflow-hidden mb-3 bg-gray-100 border border-gray-100">
-                                        <img src="{{ $item->image_path ? asset('storage/' . $item->image_path) : asset('assets/default_hero.jpg') }}" 
+                                        <img src="{{ $item->image_path ? \App\Services\FilebaseStorage::url($item->image_path) : asset('assets/default_hero.jpg') }}" 
                                              class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
                                         <div class="absolute top-2 right-2">
                                             <span x-show="selectedBerita.includes({{ $item->id }})"
@@ -541,7 +541,7 @@
                         @forelse($allGaleri ?? [] as $item)
                             @php
                                 $photos = is_array($item->photos) ? $item->photos : [];
-                                $coverPhoto = count($photos) > 0 ? asset('storage/' . $photos[0]) : asset('assets/default_hero.jpg');
+                                $coverPhoto = count($photos) > 0 ? \App\Services\FilebaseStorage::url($photos[0]) : asset('assets/default_hero.jpg');
                                 $photoCount = count($photos);
                             @endphp
                             <div @click="toggleSelect('selectedGaleri', {{ $item->id }})"
@@ -705,7 +705,7 @@
                 <div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
                     @forelse($homeBackgrounds ?? [] as $bg)
                         <div class="group relative rounded-2xl overflow-hidden border border-gray-200 shadow-sm aspect-video bg-gray-100">
-                            <img src="{{ asset('storage/' . $bg->image_path) }}"
+                            <img src="{{ \App\Services\FilebaseStorage::url($bg->image_path) }}"
                                 class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
                             <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center p-2">
                                 <form action="{{ route('web.management.home_bg.destroy', $bg->id) }}" method="POST"

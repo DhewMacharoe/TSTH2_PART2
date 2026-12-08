@@ -40,7 +40,27 @@ class GaleriAlbum extends Model
     public static function isVideoFile(?string $path): bool
     {
         if (!$path) return false;
-        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+
+        $candidate = str_starts_with($path, 'filebase:') ? substr($path, 9) : $path;
+        $query = parse_url($candidate, PHP_URL_QUERY);
+        if (is_string($query) && $query !== '') {
+            parse_str($query, $params);
+            if (!empty($params['filename']) && is_string($params['filename'])) {
+                $candidate = $params['filename'];
+            } else {
+                $parsedPath = parse_url($candidate, PHP_URL_PATH);
+                if (is_string($parsedPath) && $parsedPath !== '') {
+                    $candidate = $parsedPath;
+                }
+            }
+        } else {
+            $parsedPath = parse_url($candidate, PHP_URL_PATH);
+            if (is_string($parsedPath) && $parsedPath !== '') {
+                $candidate = $parsedPath;
+            }
+        }
+
+        $extension = strtolower(pathinfo($candidate, PATHINFO_EXTENSION));
         return in_array($extension, ['mp4', 'webm', 'ogg', 'mov', 'avi', 'mkv']);
     }
 

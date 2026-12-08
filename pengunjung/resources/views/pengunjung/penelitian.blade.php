@@ -423,7 +423,7 @@
         <!-- Hero Section -->
         @php
             $heroBg = isset($konten['penelitian_hero_bg']) && $konten['penelitian_hero_bg']->image_path
-                ? 'background: linear-gradient(135deg, rgba(13, 52, 42, 0.88) 0%, rgba(22, 78, 63, 0.88) 100%), url(' . asset('storage/' . $konten['penelitian_hero_bg']->image_path) . ') center/cover no-repeat;'
+                ? 'background: linear-gradient(135deg, rgba(13, 52, 42, 0.88) 0%, rgba(22, 78, 63, 0.88) 100%), url(' . \App\Services\FilebaseStorage::url($konten['penelitian_hero_bg']->image_path) . ') center/cover no-repeat;'
                 : 'background: linear-gradient(135deg, #0d342a 0%, #164E3F 50%, #1c5e4d 100%);';
         @endphp
         <section style="{{ $heroBg }} padding: 5.5rem 1rem 4.5rem 1rem; text-align: center; color: white; position: relative; overflow: hidden;">
@@ -513,7 +513,7 @@
 
                             {{-- Kolom kiri: thumbnail --}}
                             <div class="research-entry-thumb">
-                                <img src="{{ !empty($item->image_path) ? asset('storage/' . $item->image_path) : asset('assets/default_hero.jpg') }}"
+                                <img src="{{ !empty($item->image_path) ? \App\Services\FilebaseStorage::url($item->image_path) : asset('assets/default_hero.jpg') }}"
                                      alt="{{ $item->title }}" loading="lazy">
                                 @if(!empty($location))
                                     <div class="thumb-label">{{ \Illuminate\Support\Str::limit($location, 28) }}</div>

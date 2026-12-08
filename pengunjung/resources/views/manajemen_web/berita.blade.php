@@ -94,7 +94,7 @@
 
     <!-- 2. DAFTAR BERITA -->
     <div x-show="viewTab === 'daftar'" class="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-gray-100 hover:shadow-md transition-shadow" 
-         x-data="{ open: false, editOpen: false, detailOpen: false, activeItem: {} }">
+         x-data="{ open: false, editOpen: false, detailOpen: false, activeItem: {}, mediaUrl(path) { if (!path) return ''; return /^https?:\/\//i.test(path) ? path : `/storage/${path}`; } }">
         <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 border-b border-gray-100 pb-5 gap-4">
             <div>
                 <h2 class="text-lg font-extrabold text-gray-900">Daftar Berita</h2>
@@ -125,10 +125,14 @@
                 </thead>
                 <tbody class="divide-y divide-gray-100">
                     @forelse(($berita ?? $allBerita) as $item)
+                        @php
+                            $itemPayload = $item->toArray();
+                            $itemPayload['image_path'] = \App\Services\FilebaseStorage::url($item->image_path);
+                        @endphp
                         <tr class="hover:bg-gray-50/50 transition-colors">
                             <td class="p-4">
                                 @if ($item->image_path)
-                                    <img src="{{ asset('storage/' . $item->image_path) }}"
+                                    <img src="{{ \App\Services\FilebaseStorage::url($item->image_path) }}"
                                         class="w-16 h-12 object-cover rounded-xl shadow-sm border border-gray-100">
                                 @else
                                     <div class="w-16 h-12 rounded-xl bg-gray-100 border border-gray-200 flex items-center justify-center text-xs text-gray-400 font-bold">No Pic</div>
@@ -141,7 +145,7 @@
                             </td>
                             <td class="p-4">
                                 <div class="font-bold text-gray-900 hover:text-primary transition-colors cursor-pointer"
-                                     @click="activeItem = {{ json_encode($item) }}; detailOpen = true">
+                                     @click="activeItem = @js($itemPayload); detailOpen = true">
                                     {{ $item->title }}
                                 </div>
                                 <div class="text-xs text-gray-500 line-clamp-1 mt-0.5">
@@ -164,11 +168,11 @@
                             </td>
                             <td class="p-4 text-right">
                                 <div class="flex justify-end items-center gap-1.5">
-                                    <button @click="activeItem = {{ json_encode($item) }}; detailOpen = true" 
+                                    <button @click="activeItem = @js($itemPayload); detailOpen = true" 
                                         class="p-2 text-blue-600 hover:bg-blue-50 rounded-lg text-xs font-bold transition" title="Lihat Detail">
                                         <span class="material-symbols-rounded" style="font-size:16px;">visibility</span>
                                     </button>
-                                    <button @click="activeItem = {{ json_encode($item) }}; editOpen = true" 
+                                    <button @click="activeItem = @js($itemPayload); editOpen = true" 
                                         class="p-2 text-amber-600 hover:bg-amber-50 rounded-lg text-xs font-bold transition" title="Edit Berita">
                                         <span class="material-symbols-rounded" style="font-size:16px;">edit</span>
                                     </button>
@@ -332,7 +336,7 @@
                 </div>
                 <div class="space-y-4 overflow-y-auto custom-scrollbar flex-1 pr-1">
                     <template x-if="activeItem.image_path">
-                        <img :src="`/storage/${activeItem.image_path}`" class="w-full h-52 object-cover rounded-2xl shadow-sm border border-gray-100">
+                        <img :src="mediaUrl(activeItem.image_path)" class="w-full h-52 object-cover rounded-2xl shadow-sm border border-gray-100">
                     </template>
                     <div>
                         <h3 class="text-xl font-extrabold text-gray-900 leading-snug" x-text="activeItem.title"></h3>

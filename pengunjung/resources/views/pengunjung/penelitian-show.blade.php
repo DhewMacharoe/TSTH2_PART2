@@ -251,7 +251,7 @@
         {{-- Hero --}}
         @php
             $heroBg = isset($konten['penelitian_hero_bg']) && $konten['penelitian_hero_bg']->image_path
-                ? 'background: linear-gradient(135deg, rgba(13, 52, 42, 0.88) 0%, rgba(22, 78, 63, 0.88) 100%), url(' . asset('storage/' . $konten['penelitian_hero_bg']->image_path) . ') center/cover no-repeat;'
+                ? 'background: linear-gradient(135deg, rgba(13, 52, 42, 0.88) 0%, rgba(22, 78, 63, 0.88) 100%), url(' . \App\Services\FilebaseStorage::url($konten['penelitian_hero_bg']->image_path) . ') center/cover no-repeat;'
                 : 'background: linear-gradient(135deg, #0d342a 0%, #164E3F 50%, #1c5e4d 100%);';
         @endphp
         <div class="detail-hero" style="{{ $heroBg }}">
@@ -298,7 +298,7 @@
                     {{-- Featured Image (Persistent so it does not shift or jump during tab switches) --}}
                     @if($item->image_path)
                     <div style="margin-bottom:1.5rem;border-radius:1.5rem;overflow:hidden;box-shadow:0 8px 32px rgba(15,23,42,.08);border:1px solid #e2e8f0;">
-                        <img src="{{ asset('storage/'.$item->image_path) }}" alt="{{ $item->title }}"
+                        <img src="{{ \App\Services\FilebaseStorage::url($item->image_path) }}" alt="{{ $item->title }}"
                              style="width:100%;max-height:440px;object-fit:cover;display:block;">
                     </div>
                     @endif
@@ -475,7 +475,7 @@
                         @foreach($terkait as $r)
                         <a href="{{ route('penelitian.show', $r->id) }}" class="rc">
                             @if($r->image_path)
-                            <img src="{{ asset('storage/'.$r->image_path) }}" alt="{{ $r->title }}" class="rth">
+                            <img src="{{ \App\Services\FilebaseStorage::url($r->image_path) }}" alt="{{ $r->title }}" class="rth">
                             @else
                             <div class="rtp"><span class="material-symbols-rounded" style="font-size:22px;color:#cbd5e1;">science</span></div>
                             @endif

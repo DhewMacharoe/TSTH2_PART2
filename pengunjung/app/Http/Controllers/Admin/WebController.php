@@ -7,6 +7,7 @@ use App\Models\Konten;
 use App\Models\Penelitian;
 use App\Models\Berita;
 use App\Models\GaleriAlbum;
+use App\Services\FilebaseStorage;
 use Illuminate\Http\Request;
 
 class WebController extends Controller
@@ -87,7 +88,12 @@ class WebController extends Controller
             }
 
             if ($permintaan->hasFile($key)) {
-                $path = $permintaan->file($key)->store('konten', 'public');
+                $existing = Konten::where('key', $key)->first();
+                if ($existing?->image_path) {
+                    FilebaseStorage::delete($existing->image_path);
+                }
+                $folder = str_starts_with($key, 'penelitian_') ? 'pengunjung/penelitian' : 'pengunjung/beranda';
+                $path = FilebaseStorage::upload($permintaan->file($key), $folder);
                 Konten::updateOrCreate(
                     ['key' => $key],
                     ['image_path' => $path, 'type' => 'image', 'section' => $section]

@@ -25,7 +25,7 @@
             <div class="hero-slider">
                 @forelse($homeBackgrounds ?? [] as $index => $bg)
                     <div class="slide {{ $index === 0 ? 'active' : '' }}">
-                        <img src="{{ asset('storage/' . $bg->image_path) }}" alt="TSTH2 Science Park Facility"
+                        <img src="{{ \App\Services\FilebaseStorage::url($bg->image_path) }}" alt="TSTH2 Science Park Facility"
                             loading="{{ $index === 0 ? 'eager' : 'lazy' }}">
                         <div class="slide-overlay"></div>
                     </div>
@@ -103,7 +103,7 @@
 
                     <div class="about-image-wrapper">
                         <div class="about-image animate-on-scroll"
-                            style="background-image: url('{{ isset($konten['home_about_bg']) && $konten['home_about_bg']->image_path ? asset('storage/' . $konten['home_about_bg']->image_path) : asset('assets/default_hero.jpg') }}');">
+                            style="background-image: url('{{ isset($konten['home_about_bg']) && $konten['home_about_bg']->image_path ? \App\Services\FilebaseStorage::url($konten['home_about_bg']->image_path) : asset('assets/default_hero.jpg') }}');">
                         </div>
                     </div>
                 </div>
@@ -119,7 +119,7 @@
             <div class="container">
                 <div class="director-container animate-on-scroll">
                     <div class="director-img-wrapper">
-                        <img src="{{ isset($konten['home_director']) && $konten['home_director']->image_path ? asset('storage/' . $konten['home_director']->image_path) : asset('assets/default_hero.jpg') }}"
+                        <img src="{{ isset($konten['home_director']) && $konten['home_director']->image_path ? \App\Services\FilebaseStorage::url($konten['home_director']->image_path) : asset('assets/default_hero.jpg') }}"
                             alt="Management TSTH2">
                     </div>
                     <div class="director-content">
@@ -162,7 +162,7 @@
                                 'Distilasi',
                             ];
                             $tagIdx = ($loop->iteration - 1) % count($tagLabels);
-                            $itemImg = !empty($item->image_path) ? asset('storage/' . $item->image_path) : asset('assets/default_hero.jpg');
+                            $itemImg = !empty($item->image_path) ? \App\Services\FilebaseStorage::url($item->image_path) : asset('assets/default_hero.jpg');
                             $itemTag = !empty($item->field) ? $item->field : $tagLabels[$tagIdx];
                         @endphp
                         <div class="executive-card {{ $cardClass }} animate-on-scroll">
@@ -261,7 +261,7 @@
                     <div class="news-card animate-on-scroll" style="cursor: pointer;"
                         onclick="window.location.href='{{ route('berita') }}'">
                         <div class="news-img-wrapper">
-                            <img src="{{ $item->image_path ? asset('storage/' . $item->image_path) : asset('assets/default_hero.jpg') }}"
+                            <img src="{{ $item->image_path ? \App\Services\FilebaseStorage::url($item->image_path) : asset('assets/default_hero.jpg') }}"
                                 alt="{{ $item->title }}" class="news-img" loading="lazy">
                             <div class="news-img-overlay"></div>
                         </div>
@@ -317,7 +317,7 @@
                     @php
                         $photos = is_array($item->photos) ? $item->photos : [];
                         $coverPhoto =
-                            count($photos) > 0 ? asset('storage/' . $photos[0]) : asset('assets/default_hero.jpg');
+                            count($photos) > 0 ? \App\Services\FilebaseStorage::url($photos[0]) : asset('assets/default_hero.jpg');
                         $totalPhotos = count($photos);
                     @endphp
                     <div class="gallery-card animate-on-scroll"

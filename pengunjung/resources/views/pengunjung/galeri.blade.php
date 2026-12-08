@@ -107,7 +107,11 @@
     @include('partials.navbar')
 
     <script id="galeri-albums-data" type="application/json">
-        {!! json_encode($galeri->keyBy('id')) !!}
+        {!! json_encode($galeri->getCollection()->map(function ($album) {
+            $arr = $album->toArray();
+            $arr['photos'] = \App\Services\FilebaseStorage::urls(is_array($album->photos) ? $album->photos : []);
+            return $arr;
+        })->keyBy('id')) !!}
     </script>
 
     <main x-data="{ 
@@ -122,7 +126,18 @@
         },
         isVideo(path) {
             if (!path) return false;
-            return /\.(mp4|webm|ogg|mov|avi|mkv)$/i.test(path);
+            let target = path;
+            try {
+                if (/^https?:\/\//i.test(path)) {
+                    const u = new URL(path);
+                    target = u.searchParams.get('filename') || u.pathname;
+                }
+            } catch (e) {}
+            return /\.(mp4|webm|ogg|mov|avi|mkv)$/i.test(target);
+        },
+        mediaUrl(path) {
+            if (!path) return '';
+            return /^https?:\/\//i.test(path) ? path : `/storage/${path}`;
         }
     }">
 
@@ -194,12 +209,12 @@
                             <div class="poster-image-center" style="position: relative; background: #0b1512; border-radius: 12px; overflow: hidden;">
                                 @if($coverPhoto)
                                     @if($isCoverVideo)
-                                        <video src="{{ asset('storage/' . $coverPhoto) }}" muted playsinline style="width: 100%; height: 100%; object-fit: cover;"></video>
+                                        <video src="{{ \App\Services\FilebaseStorage::url($coverPhoto) }}" muted playsinline style="width: 100%; height: 100%; object-fit: cover;"></video>
                                         <div style="position: absolute; inset: 0; background: rgba(0,0,0,0.35); display: flex; align-items: center; justify-content: center;">
                                             <span style="width: 44px; height: 44px; border-radius: 50%; background: rgba(22,78,63,0.85); backdrop-filter: blur(4px); color: white; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; box-shadow: 0 4px 12px rgba(0,0,0,0.3);">▶</span>
                                         </div>
                                     @else
-                                        <img src="{{ asset('storage/' . $coverPhoto) }}" alt="{{ $item->title }}" loading="lazy">
+                                        <img src="{{ \App\Services\FilebaseStorage::url($coverPhoto) }}" alt="{{ $item->title }}" loading="lazy">
                                     @endif
                                 @else
                                     <img src="{{ asset('assets/default_hero.jpg') }}" alt="{{ $item->title }}" loading="lazy">
@@ -283,12 +298,12 @@
                             
                             <div style="display: inline-block; max-width: 100%; position: relative;">
                                 <template x-if="isVideo(selectedMedia)">
-                                    <video :src="`/storage/${selectedMedia}`" controls autoplay playsinline
+                                    <video :src="mediaUrl(selectedMedia)" controls autoplay playsinline
                                            style="max-width: 100%; max-height: 72vh; border-radius: 1rem; box-shadow: 0 20px 50px rgba(0,0,0,0.8); outline: none;">
                                     </video>
                                 </template>
                                 <template x-if="!isVideo(selectedMedia)">
-                                    <img :src="`/storage/${selectedMedia}`" alt="Pembesaran Gambar"
+                                    <img :src="mediaUrl(selectedMedia)" alt="Pembesaran Gambar"
                                          style="max-width: 100%; max-height: 72vh; width: auto; height: auto; border-radius: 1rem; box-shadow: 0 20px 50px rgba(0,0,0,0.8); object-fit: contain;">
                                 </template>
                             </div>
@@ -314,7 +329,7 @@
                                     <!-- Video Item -->
                                     <template x-if="isVideo(media)">
                                         <div style="position: relative; overflow: hidden; border-radius: 12px; background: #000;">
-                                            <video :src="`/storage/${media}`" muted playsinline preload="metadata"
+                                            <video :src="mediaUrl(media)" muted playsinline preload="metadata"
                                                    style="width: 100%; height: auto; display: block;"></video>
                                             <div class="gallery-video-overlay">
                                                 <span class="gallery-play-badge">
@@ -328,7 +343,7 @@
                                     <!-- Image Item -->
                                     <template x-if="!isVideo(media)">
                                         <div style="position: relative; overflow: hidden; border-radius: 12px; background: #e2e8f0;">
-                                            <img :src="`/storage/${media}`"
+                                            <img :src="mediaUrl(media)"
                                                  loading="lazy"
                                                  style="width: 100%; height: auto; display: block; transition: transform 0.35s ease;">
                                             <div class="gallery-hover-overlay">
