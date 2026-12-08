@@ -3,20 +3,28 @@
     use Illuminate\Support\Facades\DB;
     use Illuminate\Support\Facades\Schema;
     use App\Services\BirthdayNotificationService;
+    use App\Services\WorkAnniversaryNotificationService;
 
     $user = auth()->user();
     $notifications = [];
     $urlGudang = rtrim(config('app.url_gudang', env('URL_GUDANG', 'http://localhost:8002')), '/');
 
-    // Automatically check and dispatch birthday notifications for today if needed
+    // Automatically check and dispatch birthday & work anniversary notifications for today if needed
     try {
         if ($user) {
             BirthdayNotificationService::checkAndDispatchTodayBirthdays();
         }
     } catch (\Throwable $e) {}
 
-    // 1. Fetch Birthday Notifications from database for current user (only unread notifications)
+    try {
+        if ($user) {
+            WorkAnniversaryNotificationService::checkAndDispatchTodayAnniversaries();
+        }
+    } catch (\Throwable $e) {}
+
+    // 1. Fetch Birthday & Work Anniversary Notifications from database for current user (only unread notifications)
     $dbBirthdayNotifications = [];
+    $dbAnniversaryNotifications = [];
     $dbUnreadCount = 0;
     try {
         if ($user && Schema::hasTable('notifications')) {
@@ -26,7 +34,13 @@
                 ->take(10)
                 ->get();
 
-            $dbUnreadCount = $dbBirthdayNotifications->count();
+            $dbAnniversaryNotifications = $user->unreadNotifications()
+                ->where('type', \App\Notifications\WorkAnniversaryNotification::class)
+                ->latest()
+                ->take(10)
+                ->get();
+
+            $dbUnreadCount = $dbBirthdayNotifications->count() + $dbAnniversaryNotifications->count();
         }
     } catch (\Throwable $e) {}
 
@@ -224,7 +238,7 @@
                         'badge_color' => 'bg-emerald-100 text-emerald-800 border-emerald-200',
                         'icon' => 'check_circle',
                         'icon_color' => 'text-emerald-600 bg-emerald-100',
-                        'card_bg' => 'bg-emerald-50/30 border-l-4 border-l-emerald-400',
+                        'card_bg' => 'bg-white border-l-4 border-l-gray-200',
                         'title' => "Status: {$mr->status}",
                         'barang' => $namaBarang,
                         'qty' => $mr->jumlah . ' ' . $mr->satuan_diminta,
@@ -250,6 +264,7 @@
     birthdayModalOpen: false,
     unreadCount: <?php echo e($totalBadgeCount); ?>,
     birthdayNotifCount: <?php echo e(count($dbBirthdayNotifications)); ?>,
+    anniversaryNotifCount: <?php echo e(count($dbAnniversaryNotifications)); ?>,
     markAsRead(id) {
         fetch('<?php echo e(url('/notifications')); ?>/' + id + '/read', {
             method: 'POST',
@@ -264,19 +279,28 @@
             if (data.success) {
                 const item = document.getElementById('notif-item-' + id);
                 if (item) {
+                    const isAnniv = item.classList.contains('anniversary-notif-item');
                     item.style.transition = 'all 0.3s ease';
                     item.style.opacity = '0';
                     item.style.transform = 'translateX(20px)';
                     setTimeout(() => {
                         item.remove();
-                        this.birthdayNotifCount = Math.max(0, this.birthdayNotifCount - 1);
-                        if (this.birthdayNotifCount === 0) {
-                            const header = document.getElementById('birthday-header');
-                            if (header) header.remove();
-                            if (<?php echo e($warehouseNotifCount); ?> === 0) {
-                                const emptyEl = document.getElementById('notif-empty-state');
-                                if (emptyEl) emptyEl.style.display = 'block';
+                        if (isAnniv) {
+                            this.anniversaryNotifCount = Math.max(0, this.anniversaryNotifCount - 1);
+                            if (this.anniversaryNotifCount === 0) {
+                                const annivHeader = document.getElementById('anniversary-header');
+                                if (annivHeader) annivHeader.remove();
                             }
+                        } else {
+                            this.birthdayNotifCount = Math.max(0, this.birthdayNotifCount - 1);
+                            if (this.birthdayNotifCount === 0) {
+                                const header = document.getElementById('birthday-header');
+                                if (header) header.remove();
+                            }
+                        }
+                        if (this.birthdayNotifCount === 0 && this.anniversaryNotifCount === 0 && <?php echo e($warehouseNotifCount); ?> === 0) {
+                            const emptyEl = document.getElementById('notif-empty-state');
+                            if (emptyEl) emptyEl.style.display = 'block';
                         }
                     }, 300);
                 }
@@ -300,7 +324,7 @@
         .then(res => res.json())
         .then(data => {
             if (data.success) {
-                document.querySelectorAll('.birthday-notif-item').forEach(el => {
+                document.querySelectorAll('.birthday-notif-item, .anniversary-notif-item').forEach(el => {
                     el.style.transition = 'all 0.3s ease';
                     el.style.opacity = '0';
                     el.style.transform = 'translateX(20px)';
@@ -310,7 +334,12 @@
                 if (header) {
                     setTimeout(() => header.remove(), 300);
                 }
+                const annivHeader = document.getElementById('anniversary-header');
+                if (annivHeader) {
+                    setTimeout(() => annivHeader.remove(), 300);
+                }
                 this.birthdayNotifCount = 0;
+                this.anniversaryNotifCount = 0;
                 this.unreadCount = <?php echo e($warehouseNotifCount); ?>;
                 if (<?php echo e($warehouseNotifCount); ?> === 0) {
                     setTimeout(() => {
@@ -400,6 +429,11 @@
                         $empDept = $data['employee_department'] ?? '';
                         $empDiv = $data['employee_division'] ?? '';
                         $empPhoto = $data['employee_photo'] ?? null;
+                        $empPhotoUrl = $empPhoto
+                            ? (file_exists(public_path('storage/' . $empPhoto))
+                                ? asset('storage/' . $empPhoto)
+                                : route('storage.public', ['path' => $empPhoto]))
+                            : null;
                         $birthDate = $data['birth_date'] ?? '';
                         $greeting = $data['message'] ?? '';
                         $detailJson = json_encode([
@@ -407,7 +441,7 @@
                             'name' => $empName,
                             'department' => $empDept,
                             'division' => $empDiv,
-                            'photo' => $empPhoto ? asset('storage/' . $empPhoto) : null,
+                            'photo' => $empPhotoUrl,
                             'birth_date' => $birthDate,
                             'message' => $greeting,
                             'time_ago' => $notif->created_at->diffForHumans(),
@@ -415,12 +449,12 @@
                     ?>
                     <div 
                         id="notif-item-<?php echo e($notif->id); ?>" 
-                        class="p-4 hover:bg-gray-50/80 transition-colors birthday-notif-item bg-emerald-50/60 border-l-4 border-l-[#054439]"
+                        class="p-4 bg-white transition-colors birthday-notif-item"
                     >
                         <div class="flex items-start gap-3">
                             
-                            <?php if($empPhoto): ?>
-                                <img src="<?php echo e(asset('storage/' . $empPhoto)); ?>" alt="<?php echo e($empName); ?>" class="w-9 h-9 rounded-full object-cover shrink-0 mt-0.5 ring-2 ring-[#054439]/40">
+                            <?php if($empPhotoUrl): ?>
+                                <img src="<?php echo e($empPhotoUrl); ?>" alt="<?php echo e($empName); ?>" class="w-9 h-9 rounded-full object-cover shrink-0 mt-0.5 ring-2 ring-[#054439]/40">
                             <?php else: ?>
                                 <div class="w-9 h-9 rounded-xl bg-emerald-100 text-[#054439] flex items-center justify-center shrink-0 mt-0.5 shadow-sm">
                                     <span class="material-symbols-rounded" style="font-size:20px;">cake</span>
@@ -453,7 +487,7 @@
                                     </p>
                                 <?php endif; ?>
 
-                                <p class="text-[11px] text-gray-600 mt-1 leading-relaxed bg-white/80 p-2 rounded-lg border border-emerald-100 shadow-2xs">
+                                <p class="text-[11px] text-gray-600 mt-1 leading-relaxed bg-white p-2 rounded-lg border border-gray-200 shadow-2xs">
                                     <?php echo e(Str::limit($greeting, 110)); ?>
 
                                 </p>
@@ -474,6 +508,96 @@
                                         class="mark-read-btn inline-flex items-center gap-1 px-2.5 py-1 bg-white hover:bg-gray-100 text-gray-700 border border-gray-200 rounded-lg text-[10px] font-semibold shadow-2xs transition"
                                     >
                                         <span class="material-symbols-rounded text-xs text-[#054439]">done_all</span>
+                                        <span>Tandai Sudah Dibaca</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
+            <?php endif; ?>
+
+            
+            <?php if(count($dbAnniversaryNotifications) > 0): ?>
+                <div id="anniversary-header" class="bg-gray-50/70 px-4 py-1.5 text-[10px] font-bold tracking-wider text-gray-500 uppercase flex items-center gap-1.5">
+                    <span class="material-symbols-rounded text-xs text-gray-600">workspace_premium</span>
+                    <span>Peringatan Masa Kerja</span>
+                </div>
+                <?php $__currentLoopData = $dbAnniversaryNotifications; $__env->addLoop($__currentLoopData); foreach($__currentLoopData as $notif): $__env->incrementLoopIndices(); $loop = $__env->getLastLoop(); ?>
+                    <?php
+                        $data = $notif->data;
+                        $empName = $data['employee_name'] ?? 'Karyawan';
+                        $empDept = $data['employee_department'] ?? '';
+                        $empDiv = $data['employee_division'] ?? '';
+                        $empPhoto = $data['employee_photo'] ?? null;
+                        $empPhotoUrl = $empPhoto
+                            ? (file_exists(public_path('storage/' . $empPhoto))
+                                ? asset('storage/' . $empPhoto)
+                                : route('storage.public', ['path' => $empPhoto]))
+                            : null;
+                        $yearsWorked = (int) ($data['years_worked'] ?? 1);
+                        $joinDate = $data['join_date'] ?? '';
+                        $greeting = $data['message'] ?? "Selamat! Anda sudah bekerja di TSTH2 selama {$yearsWorked} tahun.";
+                        $detailJson = json_encode([
+                            'id' => $notif->id,
+                            'modal_title' => "Masa Kerja {$yearsWorked} Tahun",
+                            'name' => $empName,
+                            'department' => $empDept,
+                            'division' => $empDiv,
+                            'photo' => $empPhotoUrl,
+                            'birth_date' => $joinDate ? 'Tanggal Masuk: ' . $joinDate : '',
+                            'message' => $greeting,
+                            'time_ago' => $notif->created_at->diffForHumans(),
+                        ]);
+                    ?>
+                    <div
+                        id="notif-item-<?php echo e($notif->id); ?>"
+                        class="p-4 bg-white transition-colors anniversary-notif-item"
+                    >
+                        <div class="flex items-start gap-3">
+                            <div class="w-9 h-9 rounded-xl bg-amber-50 text-amber-700 flex items-center justify-center shrink-0 mt-0.5 shadow-2xs">
+                                <span class="material-symbols-rounded" style="font-size:20px;">workspace_premium</span>
+                            </div>
+
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center justify-between gap-2 mb-1">
+                                    <span class="text-[10px] font-extrabold px-1.5 py-0.5 rounded border bg-amber-50 text-amber-800 border-amber-200 flex items-center gap-1">
+                                        <span class="material-symbols-rounded text-[11px]">military_tech</span>
+                                        Masa Kerja <?php echo e($yearsWorked); ?> Tahun
+                                    </span>
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="text-[10px] text-gray-400 font-medium shrink-0">
+                                            <?php echo e($notif->created_at->diffForHumans()); ?>
+
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <p class="text-xs font-bold text-gray-900 leading-snug">
+                                    Anda sudah bekerja di TSTH2 selama <?php echo e($yearsWorked); ?> tahun
+                                </p>
+
+                                <p class="text-[11px] text-gray-600 mt-1 leading-relaxed bg-white p-2 rounded-lg border border-gray-200 shadow-2xs">
+                                    <?php echo e(Str::limit($greeting, 110)); ?>
+
+                                </p>
+
+                                <div class="mt-2.5 flex items-center justify-between gap-2">
+                                    <button
+                                        type="button"
+                                        @click="viewDetail(<?php echo e($detailJson); ?>)"
+                                        class="inline-flex items-center gap-1 text-[11px] font-semibold text-gray-700 transition"
+                                    >
+                                        <span class="material-symbols-rounded text-sm">visibility</span>
+                                        <span>Lihat Detail</span>
+                                    </button>
+
+                                    <button
+                                        type="button"
+                                        @click="markAsRead('<?php echo e($notif->id); ?>')"
+                                        class="mark-read-btn inline-flex items-center gap-1 px-2.5 py-1 bg-white hover:bg-gray-100 text-gray-700 border border-gray-200 rounded-lg text-[10px] font-semibold shadow-2xs transition"
+                                    >
+                                        <span class="material-symbols-rounded text-xs text-gray-700">done_all</span>
                                         <span>Tandai Sudah Dibaca</span>
                                     </button>
                                 </div>
@@ -533,7 +657,7 @@
             <?php endif; ?>
 
             
-            <div id="notif-empty-state" class="py-10 px-6 text-center text-gray-400" style="<?php echo e((count($dbBirthdayNotifications) === 0 && count($notifications) === 0) ? '' : 'display:none;'); ?>">
+            <div id="notif-empty-state" class="py-10 px-6 text-center text-gray-400" style="<?php echo e((count($dbBirthdayNotifications) === 0 && count($dbAnniversaryNotifications) === 0 && count($notifications) === 0) ? '' : 'display:none;'); ?>">
                 <div class="w-12 h-12 rounded-2xl bg-emerald-50 text-emerald-600 mx-auto flex items-center justify-center mb-2">
                     <span class="material-symbols-rounded text-2xl">check_circle</span>
                 </div>
@@ -577,7 +701,7 @@
                         <span class="text-xs font-bold tracking-widest uppercase bg-white/20 px-2 py-0.5 rounded-full text-white" style="background-color: rgba(255, 255, 255, 0.25) !important; color: #ffffff !important; display: inline-block;">
                             Notifikasi
                         </span>
-                        <h4 class="text-lg font-extrabold text-white mt-1" style="color: #ffffff !important; margin-top: 4px; font-weight: 800;">Ulang Tahun Karyawan</h4>
+                        <h4 class="text-lg font-extrabold text-white mt-1" style="color: #ffffff !important; margin-top: 4px; font-weight: 800;" x-text="selectedBirthday?.modal_title || 'Ulang Tahun Karyawan'">Ulang Tahun Karyawan</h4>
                     </div>
                 </div>
             </div>

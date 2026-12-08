@@ -498,7 +498,7 @@ unset($__errorArgs, $__bag); ?>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
                         <div class="sm:col-span-2">
                             <label for="name" class="block text-sm font-medium text-gray-700 mb-1.5">
-                                Nama Lengkap <span class="text-red-500">*</span>
+                                Nama Lengkap
                             </label>
                             <input
                                 type="text"
@@ -588,9 +588,39 @@ endif;
 unset($__errorArgs, $__bag); ?>
                         </div>
 
-                        <div class="sm:col-span-2">
+                        <div>
+                            <label for="join_date" class="block text-sm font-medium text-gray-700 mb-1.5">
+                                Tanggal Masuk
+                            </label>
+                            <input
+                                type="date"
+                                id="join_date"
+                                name="join_date"
+                                value="<?php echo e(old('join_date', $user->join_date ? \Illuminate\Support\Carbon::parse($user->join_date)->format('Y-m-d') : '')); ?>"
+                                class="tsth-field-input <?php $__errorArgs = ['join_date'];
+$__bag = $errors->getBag($__errorArgs[1] ?? 'default');
+if ($__bag->has($__errorArgs[0])) :
+if (isset($message)) { $__messageOriginal = $message; }
+$message = $__bag->first($__errorArgs[0]); ?> border-red-400 <?php unset($message);
+if (isset($__messageOriginal)) { $message = $__messageOriginal; }
+endif;
+unset($__errorArgs, $__bag); ?>"
+                            >
+                            <?php $__errorArgs = ['join_date'];
+$__bag = $errors->getBag($__errorArgs[1] ?? 'default');
+if ($__bag->has($__errorArgs[0])) :
+if (isset($message)) { $__messageOriginal = $message; }
+$message = $__bag->first($__errorArgs[0]); ?>
+                                <p class="text-xs text-red-600 mt-1"><?php echo e($message); ?></p>
+                            <?php unset($message);
+if (isset($__messageOriginal)) { $message = $__messageOriginal; }
+endif;
+unset($__errorArgs, $__bag); ?>
+                        </div>
+
+                        <div>
                             <label for="asal" class="block text-sm font-medium text-gray-700 mb-1.5">
-                                Alamat / Asal
+                                Alamat
                             </label>
                             <input
                                 type="text"

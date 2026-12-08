@@ -481,7 +481,7 @@
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-5">
                         <div class="sm:col-span-2">
                             <label for="name" class="block text-sm font-medium text-gray-700 mb-1.5">
-                                Nama Lengkap <span class="text-red-500">*</span>
+                                Nama Lengkap
                             </label>
                             <input
                                 type="text"
@@ -529,9 +529,25 @@
                             @enderror
                         </div>
 
-                        <div class="sm:col-span-2">
+                        <div>
+                            <label for="join_date" class="block text-sm font-medium text-gray-700 mb-1.5">
+                                Tanggal Masuk
+                            </label>
+                            <input
+                                type="date"
+                                id="join_date"
+                                name="join_date"
+                                value="{{ old('join_date', $user->join_date ? \Illuminate\Support\Carbon::parse($user->join_date)->format('Y-m-d') : '') }}"
+                                class="tsth-field-input @error('join_date') border-red-400 @enderror"
+                            >
+                            @error('join_date')
+                                <p class="text-xs text-red-600 mt-1">{{ $message }}</p>
+                            @enderror
+                        </div>
+
+                        <div>
                             <label for="asal" class="block text-sm font-medium text-gray-700 mb-1.5">
-                                Alamat / Asal
+                                Alamat
                             </label>
                             <input
                                 type="text"

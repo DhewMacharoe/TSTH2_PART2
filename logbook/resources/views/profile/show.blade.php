@@ -243,7 +243,7 @@
                         </div>
 
                         <div class="tsth-info-tile">
-                            <p class="text-xs font-medium text-gray-500">Alamat / Asal</p>
+                            <p class="text-xs font-medium text-gray-500">Alamat</p>
                             <p class="text-sm font-semibold {{ $user->asal ? 'text-gray-800' : 'text-gray-400' }} mt-1">
                                 {{ $user->asal ?: '-' }}
                             </p>

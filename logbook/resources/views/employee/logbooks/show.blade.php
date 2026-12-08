@@ -288,15 +288,15 @@
                         {{-- MODAL MEMPERBESAR FOTO (FULLSCREEN) --}}
                         <div
                             id="imageModal"
-                            class="fixed inset-0 hidden items-center justify-center p-4"
-                            style="z-index: 9999; background-color: rgba(0, 0, 0, 0.92);"
+                            class="fixed inset-0 hidden items-center justify-center"
+                            style="position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; padding: 0; margin: 0; z-index: 99999; background-color: #000000;"
                             onclick="closeImageModal()"
                         >
                             <button
                                 type="button"
                                 onclick="closeImageModal()"
                                 class="fixed top-4 right-4 w-10 h-10 rounded-full text-white flex items-center justify-center text-2xl transition cursor-pointer"
-                                style="z-index: 10000; background-color: rgba(255, 255, 255, 0.2);"
+                                style="z-index: 100000; background-color: rgba(0, 0, 0, 0.55); border: 1px solid rgba(255, 255, 255, 0.35);"
                                 aria-label="Tutup"
                             >
                                 &times;
@@ -307,7 +307,7 @@
                                     type="button"
                                     onclick="event.stopPropagation(); changeModalImage(-1)"
                                     class="fixed left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full text-white flex items-center justify-center text-2xl transition cursor-pointer"
-                                    style="z-index: 10000; background-color: rgba(255, 255, 255, 0.2);"
+                                    style="z-index: 100000; background-color: rgba(0, 0, 0, 0.55); border: 1px solid rgba(255, 255, 255, 0.35);"
                                     aria-label="Foto sebelumnya"
                                 >
                                     &#8249;
@@ -316,7 +316,7 @@
                                     type="button"
                                     onclick="event.stopPropagation(); changeModalImage(1)"
                                     class="fixed right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full text-white flex items-center justify-center text-2xl transition cursor-pointer"
-                                    style="z-index: 10000; background-color: rgba(255, 255, 255, 0.2);"
+                                    style="z-index: 100000; background-color: rgba(0, 0, 0, 0.55); border: 1px solid rgba(255, 255, 255, 0.35);"
                                     aria-label="Foto berikutnya"
                                 >
                                     &#8250;
@@ -324,7 +324,7 @@
                                 <div
                                     id="modalImageCounter"
                                     class="fixed bottom-4 left-1/2 -translate-x-1/2 px-3 py-1 rounded-full text-xs font-semibold text-white"
-                                    style="z-index: 10000; background-color: rgba(0, 0, 0, 0.65);"
+                                    style="z-index: 100000; background-color: rgba(0, 0, 0, 0.65);"
                                 ></div>
                             @endif
 
@@ -332,8 +332,7 @@
                                 id="modalImage"
                                 src=""
                                 alt="Dokumentasi Pekerjaan"
-                                class="rounded-lg shadow-2xl"
-                                style="max-width: 95vw; max-height: 90vh; object-fit: contain;"
+                                style="width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; object-fit: cover; display: block; border-radius: 0;"
                                 onclick="event.stopPropagation()"
                             >
                         </div>
@@ -352,6 +351,9 @@
 
                                 updateModalCounter();
                                 const modal = document.getElementById('imageModal');
+                                if (modal.parentElement !== document.body) {
+                                    document.body.appendChild(modal);
+                                }
                                 modal.classList.remove('hidden');
                                 modal.classList.add('flex');
                                 document.body.style.overflow = 'hidden';

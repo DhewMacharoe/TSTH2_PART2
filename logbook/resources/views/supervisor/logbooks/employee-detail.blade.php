@@ -452,16 +452,17 @@
     </div>
 
     {{-- MODAL PREVIEW GAMBAR (FULLSCREEN) --}}
-    <div id="imageModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/90 p-4" onclick="closeImageModal()">
+    <div id="imageModal" class="fixed inset-0 hidden items-center justify-center" style="position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh; padding: 0; margin: 0; z-index: 99999; background-color: #000000;" onclick="closeImageModal()">
         <button
             type="button"
             onclick="closeImageModal()"
-            class="fixed top-4 right-4 z-50 w-10 h-10 bg-white/20 hover:bg-white/40 text-white rounded-full flex items-center justify-center text-2xl transition"
+            class="fixed top-4 right-4 w-10 h-10 text-white rounded-full flex items-center justify-center text-2xl transition cursor-pointer"
+            style="z-index: 100000; background-color: rgba(0, 0, 0, 0.55); border: 1px solid rgba(255, 255, 255, 0.35);"
             aria-label="Tutup"
         >
             &times;
         </button>
-        <img id="modalImage" src="" alt="Dokumentasi Pekerjaan" class="max-w-full max-h-screen object-contain" onclick="event.stopPropagation()">
+        <img id="modalImage" src="" alt="Dokumentasi Pekerjaan" style="width: 100vw; height: 100vh; height: 100dvh; max-width: none; max-height: none; object-fit: cover; display: block; border-radius: 0;" onclick="event.stopPropagation()">
     </div>
 
     <script>
@@ -506,6 +507,9 @@
         function openImageModal(src) {
             document.getElementById('modalImage').src = src;
             const modal = document.getElementById('imageModal');
+            if (modal.parentElement !== document.body) {
+                document.body.appendChild(modal);
+            }
             modal.classList.remove('hidden');
             modal.classList.add('flex');
             document.body.style.overflow = 'hidden';

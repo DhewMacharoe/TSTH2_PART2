@@ -131,6 +131,7 @@ class ProfileController extends Controller
             'asal' => ['nullable', 'string', 'max:255'],
             'alamat' => ['nullable', 'string', 'max:255'],
             'birth_date' => ['nullable', 'date', 'before_or_equal:today'],
+            'join_date' => ['nullable', 'date', 'before_or_equal:today'],
             'remove_profile_photo' => ['nullable', 'boolean'],
             'profile_photo' => [
                 'nullable',
@@ -142,20 +143,42 @@ class ProfileController extends Controller
             'name.required' => 'Nama lengkap wajib diisi.',
             'phone.max' => 'Nomor telepon maksimal 20 karakter.',
             'birth_date.before_or_equal' => 'Tanggal lahir tidak boleh melebihi hari ini.',
+            'join_date.before_or_equal' => 'Tanggal masuk tidak boleh melebihi hari ini.',
             'profile_photo.uploaded' => 'Foto profil gagal diunggah (ukuran melebihi batas server ' . (ini_get('upload_max_filesize') ?: '2M') . ').',
             'profile_photo.image' => 'Foto profil harus berupa gambar yang valid.',
             'profile_photo.mimes' => 'Format foto profil harus JPG, JPEG, PNG, atau WebP.',
             'profile_photo.max' => 'Ukuran foto profil maksimal 5 MB.',
         ]);
 
+        try {
+            $authSchema = \Illuminate\Support\Facades\Schema::connection('mysql_auth');
+            if ($authSchema->hasTable('users') && !$authSchema->hasColumn('users', 'join_date')) {
+                $authSchema->table('users', function (\Illuminate\Database\Schema\Blueprint $table) use ($authSchema) {
+                    if ($authSchema->hasColumn('users', 'join_year')) {
+                        $table->date('join_date')->nullable()->after('join_year');
+                    } else {
+                        $table->date('join_date')->nullable();
+                    }
+                });
+            }
+        } catch (\Throwable $e) {
+        }
+
         $asalValue = $validated['asal'] ?? $validated['alamat'] ?? null;
 
-        $user->fill([
+        $fillData = [
             'name' => $validated['name'],
             'phone' => $validated['phone'] ?? null,
             'asal' => $asalValue,
             'birth_date' => $validated['birth_date'] ?? null,
-        ]);
+            'join_date' => $validated['join_date'] ?? null,
+        ];
+
+        if (!empty($validated['join_date'])) {
+            $fillData['join_year'] = \Illuminate\Support\Carbon::parse($validated['join_date'])->year;
+        }
+
+        $user->fill($fillData);
 
         $oldPhoto = $user->profile_photo;
         $newPhotoPath = null;
@@ -176,6 +199,16 @@ class ProfileController extends Controller
 
             if ($shouldDeleteOldPhoto && $oldPhoto && Storage::disk('public')->exists($oldPhoto)) {
                 Storage::disk('public')->delete($oldPhoto);
+            }
+
+            try {
+                \App\Services\BirthdayNotificationService::checkAndDispatchTodayBirthdays();
+            } catch (\Throwable $e) {
+            }
+
+            try {
+                \App\Services\WorkAnniversaryNotificationService::checkAndDispatchTodayAnniversaries();
+            } catch (\Throwable $e) {
             }
         } catch (\Throwable $e) {
             if ($newPhotoPath) {

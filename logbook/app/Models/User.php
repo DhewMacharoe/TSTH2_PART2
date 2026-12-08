@@ -30,6 +30,7 @@ class User extends Authenticatable
         'division_id',
         'employee_code',
         'join_year',
+        'join_date',
         'profile_photo',
         'birth_date',
         'phone',
@@ -47,6 +48,7 @@ class User extends Authenticatable
             'email_verified_at' => 'datetime',
             'password'         => 'hashed',
             'birth_date'       => 'date',
+            'join_date'        => 'date',
         ];
     }
 
