@@ -363,7 +363,7 @@
                         <td class="flex justify-between items-center gap-4 md:table-cell px-0 md:px-6 py-2 md:py-4 border-b border-gray-50 md:border-none">
                             <span class="md:hidden font-bold text-gray-400 text-xs shrink-0">Gambar</span>
                             @if($barang->gambar)
-                                <img src="{{ asset('storage/' . $barang->gambar) }}" alt="{{ $barang->nama_barang }}" class="w-12 h-12 rounded-lg object-cover shadow-sm border border-gray-100">
+                                <img src="{{ \App\Services\FilebaseStorage::url($barang->gambar) }}" alt="{{ $barang->nama_barang }}" class="w-12 h-12 rounded-lg object-cover shadow-sm border border-gray-100">
                             @else
                                 <div class="w-12 h-12 rounded-lg bg-gray-100 flex items-center justify-center text-gray-400 border border-gray-200">
                                     <span class="material-symbols-rounded" style="font-size:22px;">inventory_2</span>

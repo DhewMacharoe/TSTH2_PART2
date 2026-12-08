@@ -20,7 +20,7 @@
         <div class="p-6 md:p-8 flex flex-col md:flex-row gap-8">
             <div class="md:w-1/3">
                 @if($barang->gambar)
-                    <img src="{{ asset('storage/' . $barang->gambar) }}" alt="{{ $barang->nama_barang }}" class="w-full h-64 object-cover rounded-xl shadow-sm border border-gray-100">
+                    <img src="{{ \App\Services\FilebaseStorage::url($barang->gambar) }}" alt="{{ $barang->nama_barang }}" class="w-full h-64 object-cover rounded-xl shadow-sm border border-gray-100">
                 @else
                     <div class="w-full h-64 bg-gray-50 rounded-xl flex items-center justify-center border-2 border-dashed border-gray-200">
                         <span class="material-symbols-rounded" style="font-size:4rem;color:#cbd5e1;">inventory_2</span>

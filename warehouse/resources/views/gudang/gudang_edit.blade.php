@@ -156,7 +156,7 @@
                             
                             @if($barang->gambar)
                             <div class="flex items-center gap-4 mb-3">
-                                <img src="{{ asset('storage/' . $barang->gambar) }}" class="w-16 h-16 rounded-xl object-cover border border-gray-200 shadow-sm">
+                                <img src="{{ \App\Services\FilebaseStorage::url($barang->gambar) }}" class="w-16 h-16 rounded-xl object-cover border border-gray-200 shadow-sm">
                                 <div class="text-xs text-gray-500 font-medium">Gambar Saat Ini<br>Biarkan kosong jika tidak diubah.</div>
                             </div>
                             @endif

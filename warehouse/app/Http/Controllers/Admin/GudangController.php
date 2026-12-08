@@ -10,9 +10,9 @@ use App\Models\LokasiBarang;
 use App\Models\SatuanBarang;
 use App\Models\AktivitasGudang;
 use App\Services\AktivitasLogger;
+use App\Services\FilebaseStorage;
 use App\Services\WarehouseExportService;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 
 class GudangController extends Controller
@@ -158,22 +158,25 @@ class GudangController extends Controller
             'nama_barang.unique' => 'Barang dengan nama ini sudah terdaftar di sistem. Silakan cari barang tersebut dan gunakan fitur "Restock" untuk menambah stok.'
         ]);
 
-        if ($request->hasFile('gambar')) {
-            $validated['gambar'] = $request->file('gambar')->store('barangs', 'public');
-        }
-
         $barangData = $validated;
         unset($barangData['tanggal_kedatangan'], $barangData['tanggal_kadaluarsa'], $barangData['stok_jumlah'], $barangData['stok_satuan'], $barangData['stok_kondisi']);
 
-        $barangData['kode_barang'] = Barang::generateKodeBarang($barangData['kategori'], $barangData['lokasi_blok']);
-
-        // Kunci jenis_barang sesuai wewenang PIC
+        // Kunci jenis_barang sesuai wewenang PIC sebelum upload gambar
         $user = Auth::user();
         if ($user->role === 'pic_gudang') {
             $barangData['jenis_barang'] = 'lapangan';
         } elseif ($user->role === 'pic_lab') {
             $barangData['jenis_barang'] = 'lab';
         }
+
+        if ($request->hasFile('gambar')) {
+            $barangData['gambar'] = FilebaseStorage::upload(
+                $request->file('gambar'),
+                $this->gudangImageFolder($barangData['jenis_barang'])
+            );
+        }
+
+        $barangData['kode_barang'] = Barang::generateKodeBarang($barangData['kategori'], $barangData['lokasi_blok']);
 
         $barangData['created_by'] = Auth::id();
         $barangData['updated_by'] = Auth::id();
@@ -279,11 +282,18 @@ class GudangController extends Controller
 
         $barang = Barang::findOrFail($id);
 
+        if ($user->role === 'pic_gudang') {
+            $validated['jenis_barang'] = 'lapangan';
+        } elseif ($user->role === 'pic_lab') {
+            $validated['jenis_barang'] = 'lab';
+        }
+
         if ($request->hasFile('gambar')) {
-            if ($barang->gambar && Storage::disk('public')->exists($barang->gambar)) {
-                Storage::disk('public')->delete($barang->gambar);
-            }
-            $validated['gambar'] = $request->file('gambar')->store('barangs', 'public');
+            FilebaseStorage::delete($barang->gambar);
+            $validated['gambar'] = FilebaseStorage::upload(
+                $request->file('gambar'),
+                $this->gudangImageFolder($validated['jenis_barang'])
+            );
         }
 
         $validated['updated_by'] = Auth::id();
@@ -316,9 +326,7 @@ class GudangController extends Controller
         $kodeBarang = $barang->kode_barang;
         $jenisLabel = $barang->jenis_label;
 
-        if ($barang->gambar && Storage::disk('public')->exists($barang->gambar)) {
-            Storage::disk('public')->delete($barang->gambar);
-        }
+        FilebaseStorage::delete($barang->gambar);
 
         AktivitasLogger::catat(
             AktivitasGudang::MODUL_BARANG,
@@ -338,8 +346,8 @@ class GudangController extends Controller
     {
         $barang = Barang::findOrFail($id);
 
-        if ($barang->gambar && Storage::disk('public')->exists($barang->gambar)) {
-            Storage::disk('public')->delete($barang->gambar);
+        if ($barang->gambar) {
+            FilebaseStorage::delete($barang->gambar);
             $barang->update(['gambar' => null]);
 
             AktivitasLogger::catat(
@@ -383,5 +391,10 @@ class GudangController extends Controller
     public function export(WarehouseExportService $exportService)
     {
         return $exportService->exportCsv();
+    }
+
+    private function gudangImageFolder(string $jenisBarang): string
+    {
+        return $jenisBarang === 'lab' ? 'gudang/lab' : 'gudang/lapangan';
     }
 }

@@ -7,8 +7,8 @@ use App\Models\Konten;
 use App\Models\Penelitian;
 use App\Models\Berita;
 use App\Models\GaleriAlbum;
+use App\Services\FilebaseStorage;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
 
 class WebCrudController extends Controller
 {
@@ -57,7 +57,9 @@ class WebCrudController extends Controller
             'benchmarks'   => 'nullable',
             'metrics'      => 'nullable',
         ]);
-        if ($permintaan->hasFile('image_path')) $data['image_path'] = $permintaan->file('image_path')->store('konten', 'public');
+        if ($permintaan->hasFile('image_path')) {
+            $data['image_path'] = FilebaseStorage::upload($permintaan->file('image_path'), 'pengunjung/penelitian');
+        }
         
         foreach (['roadmap', 'params', 'benchmarks', 'metrics'] as $jsonField) {
             if (isset($data[$jsonField])) {
@@ -87,7 +89,8 @@ class WebCrudController extends Controller
             'metrics'      => 'nullable',
         ]);
         if ($permintaan->hasFile('image_path')) {
-            $data['image_path'] = $permintaan->file('image_path')->store('konten', 'public');
+            FilebaseStorage::delete($penelitian->image_path);
+            $data['image_path'] = FilebaseStorage::upload($permintaan->file('image_path'), 'pengunjung/penelitian');
         }
 
         foreach (['roadmap', 'params', 'benchmarks', 'metrics'] as $jsonField) {
@@ -100,7 +103,9 @@ class WebCrudController extends Controller
         return back()->with('success', 'Penelitian berhasil diperbarui!');
     }
     public function destroyPenelitian($id) {
-        Penelitian::findOrFail($id)->delete();
+        $penelitian = Penelitian::findOrFail($id);
+        FilebaseStorage::delete($penelitian->image_path);
+        $penelitian->delete();
         return back()->with('success', 'Penelitian berhasil dihapus!');
     }
 
@@ -114,7 +119,9 @@ class WebCrudController extends Controller
             'image_path' => 'nullable|image',
             'status'     => 'required|in:published,draft',
         ]);
-        if ($permintaan->hasFile('image_path')) $data['image_path'] = $permintaan->file('image_path')->store('konten', 'public');
+        if ($permintaan->hasFile('image_path')) {
+            $data['image_path'] = FilebaseStorage::upload($permintaan->file('image_path'), 'pengunjung/berita');
+        }
         Berita::create($data);
         return back()->with('success', 'Berita ditambahkan!');
     }
@@ -129,13 +136,16 @@ class WebCrudController extends Controller
             'status'     => 'required|in:published,draft',
         ]);
         if ($permintaan->hasFile('image_path')) {
-            $data['image_path'] = $permintaan->file('image_path')->store('konten', 'public');
+            FilebaseStorage::delete($berita->image_path);
+            $data['image_path'] = FilebaseStorage::upload($permintaan->file('image_path'), 'pengunjung/berita');
         }
         $berita->update($data);
         return back()->with('success', 'Berita diperbarui!');
     }
     public function destroyBerita($id) {
-        Berita::findOrFail($id)->delete();
+        $berita = Berita::findOrFail($id);
+        FilebaseStorage::delete($berita->image_path);
+        $berita->delete();
         return back()->with('success', 'Berita dihapus!');
     }
 
@@ -157,7 +167,7 @@ class WebCrudController extends Controller
         $photoPaths = [];
         if ($permintaan->hasFile('images')) {
             foreach ($permintaan->file('images') as $file) {
-                $photoPaths[] = $file->store('galeri', 'public');
+                $photoPaths[] = FilebaseStorage::upload($file, 'pengunjung/galeri');
             }
         }
 
@@ -195,7 +205,7 @@ class WebCrudController extends Controller
                 return back()->withErrors(['images' => 'Total media dalam album ini melebihi batas maksimal 10 file.']);
             }
             foreach ($newFiles as $file) {
-                $currentPhotos[] = $file->store('galeri', 'public');
+                $currentPhotos[] = FilebaseStorage::upload($file, 'pengunjung/galeri');
             }
         }
 
@@ -212,9 +222,7 @@ class WebCrudController extends Controller
         $album = GaleriAlbum::findOrFail($id);
         $photos = is_array($album->photos) ? $album->photos : [];
         foreach ($photos as $photoPath) {
-            if (Storage::disk('public')->exists($photoPath)) {
-                Storage::disk('public')->delete($photoPath);
-            }
+            FilebaseStorage::delete($photoPath);
         }
         $album->delete();
         return back()->with('success', 'Galeri berhasil dihapus!');
@@ -226,10 +234,8 @@ class WebCrudController extends Controller
         $photos = is_array($album->photos) ? $album->photos : [];
 
         if (isset($photos[$index])) {
-            // Hapus file fisik dari storage
-            if (Storage::disk('public')->exists($photos[$index])) {
-                Storage::disk('public')->delete($photos[$index]);
-            }
+            // Hapus file fisik dari Filebase / storage
+            FilebaseStorage::delete($photos[$index]);
 
             // Hapus dari array
             unset($photos[$index]);
@@ -247,7 +253,7 @@ class WebCrudController extends Controller
     // Latar Beranda (disimpan ke tabel Konten)
     public function storeLatarBeranda(Request $permintaan) {
         $data = $permintaan->validate(['image_path' => 'required|image']);
-        $path = $permintaan->file('image_path')->store('konten', 'public');
+        $path = FilebaseStorage::upload($permintaan->file('image_path'), 'pengunjung/beranda');
         $uniqueKey = 'home_bg_' . time() . '_' . rand(100, 999);
         Konten::create([
             'section'    => 'home_background',
@@ -261,9 +267,7 @@ class WebCrudController extends Controller
     public function destroyLatarBeranda($id) {
         $bg = Konten::where('section', 'home_background')->where('id', $id)->first();
         if ($bg) {
-            if ($bg->image_path && Storage::disk('public')->exists($bg->image_path)) {
-                Storage::disk('public')->delete($bg->image_path);
-            }
+            FilebaseStorage::delete($bg->image_path);
             $bg->delete();
         }
         return back()->with('success', 'Background dihapus!');

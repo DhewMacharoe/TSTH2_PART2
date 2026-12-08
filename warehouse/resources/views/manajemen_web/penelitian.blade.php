@@ -71,7 +71,7 @@
                         <input type="file" name="penelitian_hero_bg" class="w-full text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-primary file:text-white hover:file:bg-primary-900 cursor-pointer" accept="image/*">
                         @if (isset($konten['penelitian_hero_bg']) && $konten['penelitian_hero_bg']->image_path)
                             <div class="mt-4 flex items-center gap-3 p-2 bg-white rounded-xl border border-gray-100 shadow-sm">
-                                <img src="{{ asset('storage/' . $konten['penelitian_hero_bg']->image_path) }}" class="h-16 w-28 object-cover rounded-lg border border-gray-200">
+                                <img src="{{ \App\Services\FilebaseStorage::url($konten['penelitian_hero_bg']->image_path) }}" class="h-16 w-28 object-cover rounded-lg border border-gray-200">
                                 <div class="text-[11px] text-gray-500">
                                     <span class="font-bold text-gray-700 block">Gambar Aktif Saat Ini</span>
                                     Pilih file baru jika ingin mengganti.
@@ -92,7 +92,11 @@
 
     <!-- 2. DAFTAR FASILITAS / RISET -->
     <script id="penelitian-records" type="application/json">
-        {!! json_encode($penelitianes->getCollection()->keyBy('id')) !!}
+        {!! json_encode($penelitianes->getCollection()->map(function ($item) {
+            $arr = $item->toArray();
+            $arr['image_path'] = \App\Services\FilebaseStorage::url($item->image_path);
+            return $arr;
+        })->keyBy('id')) !!}
     </script>
 
     <div class="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-gray-100 hover:shadow-md transition-shadow"
@@ -125,6 +129,11 @@
                  this.createBenchmarks = [];
                  this.createMetrics = [];
                  this.open = true;
+             },
+
+             mediaUrl(path) {
+                 if (!path) return '';
+                 return /^https?:\/\//i.test(path) ? path : `/storage/${path}`;
              },
 
              openEdit(item) {
@@ -188,7 +197,7 @@
                         <tr class="hover:bg-gray-50/50 transition-colors">
                             <td class="p-4">
                                 @if ($item->image_path)
-                                    <img src="{{ asset('storage/' . $item->image_path) }}"
+                                    <img src="{{ \App\Services\FilebaseStorage::url($item->image_path) }}"
                                         class="w-16 h-12 object-cover rounded-xl shadow-sm border border-gray-100">
                                 @else
                                     <div class="w-16 h-12 rounded-xl bg-gray-100 border border-gray-200 flex items-center justify-center text-xs text-gray-400 font-bold">—</div>
@@ -667,7 +676,7 @@
                                         accept="image/*">
                                     <template x-if="activeItem.image_path">
                                         <div class="mt-2 flex items-center gap-2">
-                                            <img :src="`{{ asset('storage') }}/${activeItem.image_path}`" class="h-10 w-16 object-cover rounded-lg border border-gray-200 shadow-sm">
+                                            <img :src="mediaUrl(activeItem.image_path)" class="h-10 w-16 object-cover rounded-lg border border-gray-200 shadow-sm">
                                             <span class="text-[11px] text-gray-500">Foto aktif saat ini</span>
                                         </div>
                                     </template>
@@ -930,7 +939,7 @@
                     <!-- Tab 1: Narrative Preview -->
                     <div x-show="detailTab === 'narrative'" class="space-y-4">
                         <template x-if="activeItem.image_path">
-                            <img :src="`/storage/${activeItem.image_path}`" class="w-full h-52 object-cover rounded-2xl shadow-sm border border-gray-100">
+                            <img :src="mediaUrl(activeItem.image_path)" class="w-full h-52 object-cover rounded-2xl shadow-sm border border-gray-100">
                         </template>
                         <div class="grid grid-cols-2 gap-3 text-xs">
                             <div class="p-3 rounded-xl bg-gray-50">

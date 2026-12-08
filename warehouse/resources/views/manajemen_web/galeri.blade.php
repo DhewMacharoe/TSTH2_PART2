@@ -99,7 +99,18 @@
             },
             isVideo(path) {
                 if (!path) return false;
-                return /\.(mp4|webm|ogg|mov|avi|mkv)$/i.test(path);
+                let target = path;
+                try {
+                    if (/^https?:\/\//i.test(path)) {
+                        const u = new URL(path);
+                        target = u.searchParams.get('filename') || u.pathname;
+                    }
+                } catch (e) {}
+                return /\.(mp4|webm|ogg|mov|avi|mkv)$/i.test(target);
+            },
+            mediaUrl(path) {
+                if (!path) return '';
+                return /^https?:\/\//i.test(path) ? path : `/storage/${path}`;
             }
          }">
         <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 border-b border-gray-100 pb-5 gap-4">
@@ -143,17 +154,17 @@
                                     'id' => $item->id,
                                     'title' => $item->title,
                                     'description' => $item->description,
-                                    'photos' => $photos
+                                    'photos' => \App\Services\FilebaseStorage::urls($photos)
                                 ];
                             @endphp
                             <tr class="hover:bg-gray-50/50 transition-colors">
                                 <td class="p-4">
                                     <div class="relative w-20 h-14 rounded-xl overflow-hidden border border-gray-200 shadow-sm bg-gray-900 flex items-center justify-center">
                                         @if($isCoverVideo)
-                                            <video src="{{ asset('storage/' . $cover) }}" class="w-full h-full object-cover" muted></video>
+                                            <video src="{{ \App\Services\FilebaseStorage::url($cover) }}" class="w-full h-full object-cover" muted></video>
                                             <span class="absolute inset-0 bg-black/30 flex items-center justify-center text-white text-xs">▶️</span>
                                         @else
-                                            <img src="{{ asset('storage/' . $cover) }}" class="w-full h-full object-cover">
+                                            <img src="{{ \App\Services\FilebaseStorage::url($cover) }}" class="w-full h-full object-cover">
                                         @endif
                                         @if($photoCount > 1)
                                             <span class="absolute -top-1.5 -right-1.5 bg-primary text-white text-[9px] font-extrabold px-1.5 py-0.5 rounded-full shadow-sm border-2 border-white">
@@ -280,10 +291,10 @@
                                 <template x-for="(photo, index) in activeItem.photos" :key="index">
                                     <div class="group relative rounded-2xl overflow-hidden border border-gray-200 shadow-sm aspect-square bg-gray-900 flex items-center justify-center">
                                         <template x-if="isVideo(photo)">
-                                            <video :src="`/storage/${photo}`" class="w-full h-full object-cover" muted></video>
+                                            <video :src="mediaUrl(photo)" class="w-full h-full object-cover" muted></video>
                                         </template>
                                         <template x-if="!isVideo(photo)">
-                                            <img :src="`/storage/${photo}`" class="w-full h-full object-cover">
+                                            <img :src="mediaUrl(photo)" class="w-full h-full object-cover">
                                         </template>
                                         
                                         <template x-if="isVideo(photo)">
@@ -354,10 +365,10 @@
                         <template x-for="(photo, index) in activeItem.photos" :key="index">
                             <div class="relative rounded-2xl overflow-hidden border border-gray-200 shadow-sm aspect-square bg-gray-900 group flex items-center justify-center">
                                 <template x-if="isVideo(photo)">
-                                    <video :src="`/storage/${photo}`" controls class="w-full h-full object-cover"></video>
+                                    <video :src="mediaUrl(photo)" controls class="w-full h-full object-cover"></video>
                                 </template>
                                 <template x-if="!isVideo(photo)">
-                                    <img :src="`/storage/${photo}`" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
+                                    <img :src="mediaUrl(photo)" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300">
                                 </template>
                                 <template x-if="index === 0">
                                     <span class="absolute top-2 left-2 bg-primary text-white text-[9px] font-bold px-2 py-0.5 rounded-full shadow z-10 pointer-events-none">Cover Utama</span>

@@ -52,7 +52,7 @@
         </section>
 
         <!-- Konten Area -->
-        <section style="padding: 4rem 0;" x-data="{ open: false, activeItem: {} }">
+        <section style="padding: 4rem 0;" x-data="{ open: false, activeItem: {}, mediaUrl(path) { if (!path) return ''; return /^https?:\/\//i.test(path) ? path : `/storage/${path}`; } }">
             <div class="container">
                 <!-- Search Bar -->
                 <div style="max-width: 620px; margin: 0 auto 3.5rem auto;">
@@ -79,7 +79,7 @@
                                 'title'          => $item->title ?? '',
                                 'description'    => $item->description ?? '',
                                 'category'       => $badgeLabel,
-                                'image_path'     => $item->image_path ?? null,
+                                'image_path'     => !empty($item->image_path) ? \App\Services\FilebaseStorage::url($item->image_path) : null,
                                 'formatted_date' => $tanggal,
                             ];
                         @endphp
@@ -101,7 +101,7 @@
                             <div class="poster-inner-frame">
                                 <!-- Gambar Berita -->
                                 <div class="poster-image-center">
-                                    <img src="{{ !empty($item->image_path) ? asset('storage/' . $item->image_path) : asset('assets/default_hero.jpg') }}"
+                                    <img src="{{ !empty($item->image_path) ? \App\Services\FilebaseStorage::url($item->image_path) : asset('assets/default_hero.jpg') }}"
                                          alt="{{ $item->title }}" loading="lazy">
                                 </div>
 
@@ -180,7 +180,7 @@
                         <!-- Editorial Image (Embedded in scroll flow) -->
                         <template x-if="activeItem.image_path">
                             <figure style="margin: 0 0 2rem 0;">
-                                <img :src="`/storage/${activeItem.image_path}`" 
+                                <img :src="mediaUrl(activeItem.image_path)" 
                                      :alt="activeItem.title"
                                      style="width: 100%; border-radius: 1rem; box-shadow: 0 8px 24px rgba(0,0,0,0.08); object-fit: cover; max-height: 480px; display: block;">
                                 <figcaption style="margin-top: 0.5rem; font-size: 0.82rem; color: #94a3b8; text-align: center; font-style: italic;" x-text="activeItem.title"></figcaption>

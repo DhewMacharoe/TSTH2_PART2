@@ -79,7 +79,7 @@
         <section class="director section-padding">
             <div class="container director-container animate-on-scroll">
                 <div class="director-img-wrapper">
-                    <img src="{{ isset($konten['home_director']) && $konten['home_director']->image_path ? asset('storage/' . $konten['home_director']->image_path) : asset('assets/default_hero.jpg') }}" alt="Direktur TSTH2">
+                    <img src="{{ isset($konten['home_director']) && $konten['home_director']->image_path ? \App\Services\FilebaseStorage::url($konten['home_director']->image_path) : asset('assets/default_hero.jpg') }}" alt="Direktur TSTH2">
                 </div>
                 <div class="director-content">
                     <h3>{{ $konten['home_director_name']->value ?? '' }}</h3>
@@ -98,7 +98,7 @@
         <section class="director section-padding" style="padding-top: 0;">
             <div class="container director-container animate-on-scroll" style="flex-direction: row-reverse;">
                 <div class="director-img-wrapper">
-                    <img src="{{ isset($konten['home_vice_director']) && $konten['home_vice_director']->image_path ? asset('storage/' . $konten['home_vice_director']->image_path) : asset('assets/default_hero.jpg') }}" alt="Wakil Direktur TSTH2">
+                    <img src="{{ isset($konten['home_vice_director']) && $konten['home_vice_director']->image_path ? \App\Services\FilebaseStorage::url($konten['home_vice_director']->image_path) : asset('assets/default_hero.jpg') }}" alt="Wakil Direktur TSTH2">
                 </div>
                 <div class="director-content">
                     <h3>{{ $konten['home_vice_director_name']->value ?? '' }}</h3>
