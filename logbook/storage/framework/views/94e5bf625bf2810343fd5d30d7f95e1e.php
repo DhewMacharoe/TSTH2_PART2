@@ -367,12 +367,35 @@
                 <?php echo $__env->make('partials.notification-dropdown', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
 
                 
+                <?php
+                    $topbarPhoto = Auth::user()->profile_photo;
+                    $topbarPhotoUrl = null;
+                    if ($topbarPhoto) {
+                        $topbarPhotoUrl = file_exists(public_path('storage/' . $topbarPhoto))
+                            ? asset('storage/' . $topbarPhoto)
+                            : route('storage.public', ['path' => $topbarPhoto]);
+                    }
+                ?>
                 <div class="relative" x-data="{ open: false }" @click.away="open = false">
                     <button @click="open = !open" class="flex items-center gap-2 px-2 sm:px-3 py-1.5 rounded-xl hover:bg-gray-100 transition-colors group">
-                        <div class="w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-sm shadow-sm shrink-0" style="background: linear-gradient(135deg, #054439 0%, #02231d 100%);">
-                            <?php echo e(Auth::user()->display_initial); ?>
+                        <?php if($topbarPhotoUrl): ?>
+                            <img
+                                src="<?php echo e($topbarPhotoUrl); ?>"
+                                alt="<?php echo e(Auth::user()->display_name); ?>"
+                                class="w-8 h-8 rounded-full object-cover shadow-sm shrink-0 border border-gray-200"
+                                style="width: 2rem; height: 2rem; border-radius: 9999px; object-fit: cover;"
+                                onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+                            >
+                            <div class="w-8 h-8 rounded-full items-center justify-center text-white font-bold text-sm shadow-sm shrink-0" style="display: none; background: linear-gradient(135deg, #054439 0%, #02231d 100%);">
+                                <?php echo e(Auth::user()->display_initial); ?>
 
-                        </div>
+                            </div>
+                        <?php else: ?>
+                            <div class="w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-sm shadow-sm shrink-0" style="background: linear-gradient(135deg, #054439 0%, #02231d 100%);">
+                                <?php echo e(Auth::user()->display_initial); ?>
+
+                            </div>
+                        <?php endif; ?>
                         <div class="hidden sm:block text-left">
                             <div class="text-sm font-bold text-gray-800 leading-none"><?php echo e(Auth::user()->display_name); ?></div>
                             <div class="text-[10px] text-gray-500 uppercase tracking-wide font-semibold leading-none mt-0.5"><?php echo e(str_replace('_', ' ', Auth::user()->role)); ?></div>

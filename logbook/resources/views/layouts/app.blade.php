@@ -367,11 +367,33 @@
                 @include('partials.notification-dropdown')
 
                 {{-- Profile Dropdown --}}
+                @php
+                    $topbarPhoto = Auth::user()->profile_photo;
+                    $topbarPhotoUrl = null;
+                    if ($topbarPhoto) {
+                        $topbarPhotoUrl = file_exists(public_path('storage/' . $topbarPhoto))
+                            ? asset('storage/' . $topbarPhoto)
+                            : route('storage.public', ['path' => $topbarPhoto]);
+                    }
+                @endphp
                 <div class="relative" x-data="{ open: false }" @click.away="open = false">
                     <button @click="open = !open" class="flex items-center gap-2 px-2 sm:px-3 py-1.5 rounded-xl hover:bg-gray-100 transition-colors group">
-                        <div class="w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-sm shadow-sm shrink-0" style="background: linear-gradient(135deg, #054439 0%, #02231d 100%);">
-                            {{ Auth::user()->display_initial }}
-                        </div>
+                        @if($topbarPhotoUrl)
+                            <img
+                                src="{{ $topbarPhotoUrl }}"
+                                alt="{{ Auth::user()->display_name }}"
+                                class="w-8 h-8 rounded-full object-cover shadow-sm shrink-0 border border-gray-200"
+                                style="width: 2rem; height: 2rem; border-radius: 9999px; object-fit: cover;"
+                                onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+                            >
+                            <div class="w-8 h-8 rounded-full items-center justify-center text-white font-bold text-sm shadow-sm shrink-0" style="display: none; background: linear-gradient(135deg, #054439 0%, #02231d 100%);">
+                                {{ Auth::user()->display_initial }}
+                            </div>
+                        @else
+                            <div class="w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-sm shadow-sm shrink-0" style="background: linear-gradient(135deg, #054439 0%, #02231d 100%);">
+                                {{ Auth::user()->display_initial }}
+                            </div>
+                        @endif
                         <div class="hidden sm:block text-left">
                             <div class="text-sm font-bold text-gray-800 leading-none">{{ Auth::user()->display_name }}</div>
                             <div class="text-[10px] text-gray-500 uppercase tracking-wide font-semibold leading-none mt-0.5">{{ str_replace('_', ' ', Auth::user()->role) }}</div>
