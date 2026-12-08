@@ -106,8 +106,10 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/profile/create', [\App\Http\Controllers\ProfileController::class, 'create'])->name('profile.create');
     Route::post('/profile/create', [\App\Http\Controllers\ProfileController::class, 'store'])->name('profile.store');
     Route::get('/profile/show', [\App\Http\Controllers\ProfileController::class,'show'])->name('profile.show');
-    Route::get('/profile', [\App\Http\Controllers\ProfileController::class, 'edit'])->name('profile.edit');
-    Route::post('/profile', [\App\Http\Controllers\ProfileController::class, 'update'])->name('profile.update');
+    Route::get('/profile/edit', [\App\Http\Controllers\ProfileController::class, 'edit'])->name('profile.edit');
+    Route::post('/profile/update', [\App\Http\Controllers\ProfileController::class, 'update'])->name('profile.update');
+    Route::get('/profile', [\App\Http\Controllers\ProfileController::class, 'edit']);
+    Route::post('/profile', [\App\Http\Controllers\ProfileController::class, 'update']);
     Route::delete('/profile', [\App\Http\Controllers\ProfileController::class, 'destroy'])->name('profile.destroy');
 
 

@@ -94,6 +94,14 @@
             transform: translateY(-1px);
             box-shadow: 0 6px 16px -6px rgba(5, 68, 57, 0.12);
         }
+        .tsth-btn-green {
+            background-color: #047857 !important;
+            color: #ffffff !important;
+        }
+        .tsth-btn-green:hover {
+            background-color: #065f46 !important;
+            color: #ffffff !important;
+        }
     </style>
 
     <div
@@ -130,7 +138,7 @@
                     </a>
 
                     <a href="<?php echo e(route('profile.edit')); ?>"
-                       class="inline-flex items-center gap-1.5 px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold rounded-xl transition shadow-sm">
+                       class="tsth-btn-green inline-flex items-center gap-1.5 px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white text-sm font-semibold rounded-xl transition shadow-sm">
                         <span class="material-symbols-rounded" style="font-size:18px;">edit</span>
                         <span>Edit Profil</span>
                     </a>

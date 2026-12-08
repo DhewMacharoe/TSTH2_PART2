@@ -100,6 +100,18 @@
             border-color: #059669;
             box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16);
         }
+        .tsth-btn-green {
+            background-color: #047857 !important;
+            color: #ffffff !important;
+        }
+        .tsth-btn-green:hover:not(:disabled) {
+            background-color: #065f46 !important;
+            color: #ffffff !important;
+        }
+        .tsth-btn-green:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
     </style>
 
     <div
@@ -554,7 +566,7 @@ unset($__errorArgs, $__bag); ?>
                                 type="date"
                                 id="birth_date"
                                 name="birth_date"
-                                value="<?php echo e(old('birth_date', $user->birth_date?->format('Y-m-d'))); ?>"
+                                value="<?php echo e(old('birth_date', $user->birth_date ? \Illuminate\Support\Carbon::parse($user->birth_date)->format('Y-m-d') : '')); ?>"
                                 class="tsth-field-input <?php $__errorArgs = ['birth_date'];
 $__bag = $errors->getBag($__errorArgs[1] ?? 'default');
 if ($__bag->has($__errorArgs[0])) :
@@ -619,7 +631,7 @@ unset($__errorArgs, $__bag); ?>
                     <button
                         type="submit"
                         :disabled="isCompressingPhoto || isSavingProfile"
-                        class="inline-flex items-center gap-2 px-6 py-2.5 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white text-sm font-semibold rounded-xl transition shadow-sm"
+                        class="tsth-btn-green inline-flex items-center gap-2 px-6 py-2.5 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white text-sm font-semibold rounded-xl transition shadow-sm"
                     >
                         <span x-text="isCompressingPhoto ? 'Memproses Foto...' : (isSavingProfile ? 'Menyimpan...' : 'Simpan Profil')"></span>
                     </button>
@@ -714,7 +726,7 @@ unset($__errorArgs, $__bag); ?>
                         <button
                             type="submit"
                             :disabled="isSendingEmailOtp"
-                            class="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white text-sm font-semibold rounded-xl transition shadow-sm"
+                            class="tsth-btn-green inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white text-sm font-semibold rounded-xl transition shadow-sm"
                         >
                             <span x-text="isSendingEmailOtp ? 'Mengirim...' : 'Kirim Kode OTP'"></span>
                         </button>
@@ -769,7 +781,7 @@ unset($__errorArgs, $__bag); ?>
                         <button
                             type="submit"
                             :disabled="isSendingPasswordOtp || <?php echo e(blank($user->email) ? 'true' : 'false'); ?>"
-                            class="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white text-sm font-semibold rounded-xl transition shadow-sm"
+                            class="tsth-btn-green inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white text-sm font-semibold rounded-xl transition shadow-sm"
                         >
                             <span x-text="isSendingPasswordOtp ? 'Mengirim...' : 'Kirim OTP untuk Ubah Password'"></span>
                         </button>
@@ -809,7 +821,7 @@ unset($__errorArgs, $__bag); ?>
                     <button
                         type="button"
                         @click="captureFromCamera()"
-                        class="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl transition"
+                        class="tsth-btn-green inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-xl transition"
                     >
                         <span class="material-symbols-rounded" style="font-size:18px;">photo_camera</span>
                         <span>Jepret Foto</span>
