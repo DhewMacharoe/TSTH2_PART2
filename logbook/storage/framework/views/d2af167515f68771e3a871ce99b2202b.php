@@ -438,6 +438,8 @@
                         $greeting = $data['message'] ?? '';
                         $detailJson = json_encode([
                             'id' => $notif->id,
+                            'kind' => 'birthday',
+                            'modal_title' => 'Ulang Tahun Karyawan',
                             'name' => $empName,
                             'department' => $empDept,
                             'division' => $empDiv,
@@ -540,6 +542,7 @@
                         $greeting = $data['message'] ?? "Selamat! Anda sudah bekerja di TSTH2 selama {$yearsWorked} tahun.";
                         $detailJson = json_encode([
                             'id' => $notif->id,
+                            'kind' => 'anniversary',
                             'modal_title' => "Masa Kerja {$yearsWorked} Tahun",
                             'name' => $empName,
                             'department' => $empDept,
@@ -695,7 +698,12 @@
                 </button>
                 <div class="flex items-center gap-3">
                     <div class="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-sm flex items-center justify-center text-white text-2xl shadow-inner" style="background-color: rgba(255, 255, 255, 0.2) !important;">
-                        <span style="font-size: 24px; line-height: 1;">🎂</span>
+                        <template x-if="selectedBirthday?.kind === 'anniversary'">
+                            <span class="material-symbols-rounded" style="font-size: 26px; color: #ffffff !important;">workspace_premium</span>
+                        </template>
+                        <template x-if="selectedBirthday?.kind !== 'anniversary'">
+                            <span style="font-size: 24px; line-height: 1;">🎂</span>
+                        </template>
                     </div>
                     <div>
                         <span class="text-xs font-bold tracking-widest uppercase bg-white/20 px-2 py-0.5 rounded-full text-white" style="background-color: rgba(255, 255, 255, 0.25) !important; color: #ffffff !important; display: inline-block;">
@@ -714,8 +722,11 @@
                             <img :src="selectedBirthday.photo" :alt="selectedBirthday.name" class="w-14 h-14 rounded-full object-cover ring-4 ring-emerald-100">
                         </template>
                         <template x-if="!selectedBirthday.photo">
-                            <div class="w-14 h-14 rounded-full bg-emerald-100 text-[#054439] flex items-center justify-center text-2xl font-bold ring-4 ring-emerald-50">
-                                <span class="material-symbols-rounded text-3xl">cake</span>
+                            <div
+                                class="w-14 h-14 rounded-full flex items-center justify-center text-2xl font-bold ring-4"
+                                :class="selectedBirthday.kind === 'anniversary' ? 'bg-amber-50 text-amber-700 ring-amber-100' : 'bg-emerald-100 text-[#054439] ring-emerald-50'"
+                            >
+                                <span class="material-symbols-rounded text-3xl" x-text="selectedBirthday.kind === 'anniversary' ? 'workspace_premium' : 'cake'">cake</span>
                             </div>
                         </template>
                         <div>
@@ -730,8 +741,8 @@
 
                     <div class="bg-gradient-to-br from-emerald-50/60 to-teal-50/40 rounded-xl p-4 border border-emerald-100/70 mb-5">
                         <p class="text-xs font-semibold text-[#054439] mb-1 flex items-center gap-1">
-                            <span class="material-symbols-rounded text-sm text-[#054439]">celebration</span>
-                            Ucapan Selamat & Doa:
+                            <span class="material-symbols-rounded text-sm text-[#054439]" x-text="selectedBirthday.kind === 'anniversary' ? 'military_tech' : 'celebration'">celebration</span>
+                            <span x-text="selectedBirthday.kind === 'anniversary' ? 'Apresiasi Masa Kerja:' : 'Ucapan Selamat & Doa:'">Ucapan Selamat &amp; Doa:</span>
                         </p>
                         <p class="text-sm text-gray-700 leading-relaxed italic" x-text="'“' + selectedBirthday.message + '”'"></p>
                     </div>
