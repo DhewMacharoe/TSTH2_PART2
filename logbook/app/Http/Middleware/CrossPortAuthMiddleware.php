@@ -14,9 +14,11 @@ class CrossPortAuthMiddleware
 {
     public const SECRET = 'tsth2_shared_cross_port_secret_key_2024';
     public const COOKIE_NAME = 'tsth2_auth_token';
+    public const SESSION_LIFETIME_SECONDS = 3600;
+    public const SESSION_LIFETIME_MINUTES = 60;
 
     /**
-     * Membuat token SSO.
+     * Membuat token SSO dengan masa berlaku maksimal 1 jam.
      * user_id menjadi identitas utama agar akun tanpa email tetap bisa login.
      */
     public static function makeToken(
@@ -24,11 +26,13 @@ class CrossPortAuthMiddleware
         ?string $role = null,
         ?int $userId = null
     ): string {
+        $now = time();
         $payload = [
             'user_id' => $userId,
             'email'   => $email,
             'role'    => $role,
-            'exp'     => time() + (86400 * 7),
+            'iat'     => $now,
+            'exp'     => $now + self::SESSION_LIFETIME_SECONDS,
         ];
 
         $json = base64_encode(json_encode($payload));
@@ -56,10 +60,15 @@ class CrossPortAuthMiddleware
         }
 
         $data = json_decode(base64_decode($json), true);
+        $now = time();
+        $exp = (int) ($data['exp'] ?? 0);
+        $iat = (int) ($data['iat'] ?? 0);
 
         if (
             !is_array($data) ||
-            ($data['exp'] ?? 0) < time() ||
+            $exp < $now ||
+            ($exp - $now) > self::SESSION_LIFETIME_SECONDS ||
+            ($iat > 0 && ($now - $iat) > self::SESSION_LIFETIME_SECONDS) ||
             (empty($data['user_id']) && empty($data['email']))
         ) {
             return null;
@@ -101,7 +110,8 @@ class CrossPortAuthMiddleware
                 }
 
                 if ($user) {
-                    Auth::login($user, true);
+                    Auth::login($user, false);
+                    $request->session()->put('auth_last_activity_at', time());
                 }
             }
         }
@@ -123,7 +133,7 @@ class CrossPortAuthMiddleware
             Cookie::queue(
                 self::COOKIE_NAME,
                 $token,
-                60 * 24 * 7,
+                self::SESSION_LIFETIME_MINUTES,
                 '/',
                 $domain,
                 $request->isSecure(),

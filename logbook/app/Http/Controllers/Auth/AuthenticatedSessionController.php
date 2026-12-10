@@ -20,17 +20,18 @@ class AuthenticatedSessionController extends Controller
     {
         $request->authenticate();
         $request->session()->regenerate();
+        $request->session()->put('auth_last_activity_at', time());
 
         $user = $request->user();
 
-        // Queue shared cross-port auth cookie (berlaku di semua port localhost)
+        // Queue shared cross-port auth cookie dengan batas waktu 1 jam (60 menit)
         \Illuminate\Support\Facades\Cookie::queue(
             \App\Http\Middleware\CrossPortAuthMiddleware::COOKIE_NAME,
-            \App\Http\Middleware\CrossPortAuthMiddleware::makeToken($user->email, $user->role ?? null),
-            60 * 24 * 7,
+            \App\Http\Middleware\CrossPortAuthMiddleware::makeToken($user->email, $user->role ?? null, $user->id),
+            \App\Http\Middleware\CrossPortAuthMiddleware::SESSION_LIFETIME_MINUTES,
             '/',
-            null,
-            false,
+            \App\Services\TsthUrl::cookieDomain(),
+            $request->isSecure(),
             false
         );
 
@@ -106,6 +107,13 @@ class AuthenticatedSessionController extends Controller
 
         \Illuminate\Support\Facades\Cookie::queue(
             \Illuminate\Support\Facades\Cookie::forget(\App\Http\Middleware\CrossPortAuthMiddleware::COOKIE_NAME, '/', null)
+        );
+        \Illuminate\Support\Facades\Cookie::queue(
+            \Illuminate\Support\Facades\Cookie::forget(
+                \App\Http\Middleware\CrossPortAuthMiddleware::COOKIE_NAME,
+                '/',
+                \App\Services\TsthUrl::cookieDomain()
+            )
         );
 
         return redirect()->route('login');

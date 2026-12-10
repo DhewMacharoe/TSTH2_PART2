@@ -6,6 +6,9 @@
     <meta name="csrf-token" content="<?php echo e(csrf_token()); ?>">
 
     <title><?php echo e(config('app.name', 'Logbook Karyawan - TSTH2 Hub')); ?></title>
+    <link rel="icon" type="image/png" href="<?php echo e(asset('assets/logo.png')); ?>">
+    <link rel="shortcut icon" type="image/png" href="<?php echo e(asset('assets/logo.png')); ?>">
+    <link rel="apple-touch-icon" href="<?php echo e(asset('assets/logo.png')); ?>">
 
     <!-- Fonts -->
     <link rel="preconnect" href="https://fonts.bunny.net">

@@ -49,7 +49,7 @@
                     </button>
                 </form>
 
-                <a href="{{ route('profile.edit') }}"
+                <a href="{{ route('profile.edit') }}#email"
                     class="block text-center text-sm text-gray-500 mt-4 hover:text-gray-700">
                     Kembali ke Profil
                 </a>

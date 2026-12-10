@@ -224,6 +224,14 @@
                             <td class="py-3.5 px-3 text-center whitespace-nowrap">
                                 <div class="inline-flex items-center gap-1.5">
 
+                                    {{-- DETAIL --}}
+                                    <a
+                                        href="{{ route('admin.users.show', $user) }}"
+                                        class="bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold px-2.5 py-1.5 rounded-lg border border-emerald-200 transition"
+                                    >
+                                        Detail
+                                    </a>
+
                                     {{-- EDIT --}}
                                     <a
                                         href="{{ route('admin.users.edit', $user) }}"
