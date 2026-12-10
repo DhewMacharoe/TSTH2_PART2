@@ -50,7 +50,7 @@
                                 title="Tampilkan / Sembunyikan Password"
                                 style="position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%); background: transparent; border: none; color: #6b7280; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0.25rem;"
                             >
-                                <span class="material-symbols-rounded" style="font-size: 20px;" x-text="showPassword ? 'visibility_off' : 'visibility'">visibility</span>
+                                <span class="material-symbols-rounded" style="font-size: 20px;" x-text="showPassword ? 'visibility' : 'visibility_off'">visibility_off</span>
                             </button>
                         </div>
 
@@ -84,7 +84,7 @@
                                 title="Tampilkan / Sembunyikan Password"
                                 style="position: absolute; right: 0.75rem; top: 50%; transform: translateY(-50%); background: transparent; border: none; color: #6b7280; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; padding: 0.25rem;"
                             >
-                                <span class="material-symbols-rounded" style="font-size: 20px;" x-text="showConfirmation ? 'visibility_off' : 'visibility'">visibility</span>
+                                <span class="material-symbols-rounded" style="font-size: 20px;" x-text="showConfirmation ? 'visibility' : 'visibility_off'">visibility_off</span>
                             </button>
                         </div>
                     </div>

@@ -18,9 +18,9 @@
     <title>
         Sistem Logbook Karyawan
     </title>
-    <link rel="icon" type="image/png" href="{{ asset('assets/logo.png') }}">
-    <link rel="shortcut icon" type="image/png" href="{{ asset('assets/logo.png') }}">
-    <link rel="apple-touch-icon" href="{{ asset('assets/logo.png') }}">
+    <link rel="icon" type="image/png" sizes="512x512" href="{{ asset('assets/favicon.png') }}?v=2">
+    <link rel="shortcut icon" href="{{ asset('favicon.ico') }}?v=2">
+    <link rel="apple-touch-icon" href="{{ asset('assets/favicon.png') }}?v=2">
 
 
     {{-- FONT --}}
