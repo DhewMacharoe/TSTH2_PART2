@@ -445,6 +445,22 @@ class UserController extends Controller
             ->with('success', $flashMessage ?: 'User berhasil ditambahkan.');
     }
 
+    public function show(User $user)
+    {
+        $user = $user->fresh() ?? $user;
+
+        try {
+            $user->load(['department', 'divisionRelation', 'credential']);
+        } catch (\Throwable $e) {
+            try {
+                $user->load(['department', 'divisionRelation']);
+            } catch (\Throwable $e2) {
+            }
+        }
+
+        return view('admin.users.show', compact('user'));
+    }
+
     public function edit(User $user)
     {
         $departments = Department::orderBy('name')->get();

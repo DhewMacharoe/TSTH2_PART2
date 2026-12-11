@@ -20,18 +20,24 @@ class AuthenticatedSessionController extends Controller
     {
         $request->authenticate();
         $request->session()->regenerate();
+        $request->session()->put('auth_last_activity_at', time());
 
         $user = $request->user();
 
-        // Queue shared cross-port / subdomain auth cookie
-        $cookieDomain = \App\Services\TsthUrl::cookieDomain();
+        // Queue shared cross-port auth cookie dengan batas waktu 1 jam (60 menit)
         \Illuminate\Support\Facades\Cookie::queue(
             \App\Http\Middleware\CrossPortAuthMiddleware::COOKIE_NAME,
-            \App\Http\Middleware\CrossPortAuthMiddleware::makeToken($user->email, $user->role ?? null, $user->id),
-            60 * 24 * 7,
+            \App\Http\Middleware\CrossPortAuthMiddleware::makeToken(
+                $user->email,
+                $user->role ?? null,
+                $user->id,
+                $user->display_name ?? $user->name,
+                $user->profile_photo ?? null
+            ),
+            \App\Http\Middleware\CrossPortAuthMiddleware::SESSION_LIFETIME_MINUTES,
             '/',
-            $cookieDomain,
-            false,
+            \App\Services\TsthUrl::cookieDomain(),
+            $request->isSecure(),
             false
         );
 
@@ -105,9 +111,15 @@ class AuthenticatedSessionController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        $cookieDomain = \App\Services\TsthUrl::cookieDomain();
         \Illuminate\Support\Facades\Cookie::queue(
-            \Illuminate\Support\Facades\Cookie::forget(\App\Http\Middleware\CrossPortAuthMiddleware::COOKIE_NAME, '/', $cookieDomain)
+            \Illuminate\Support\Facades\Cookie::forget(
+                \App\Http\Middleware\CrossPortAuthMiddleware::COOKIE_NAME,
+                '/',
+                \App\Services\TsthUrl::cookieDomain()
+            )
+        );
+        \Illuminate\Support\Facades\Cookie::queue(
+            \Illuminate\Support\Facades\Cookie::forget(\App\Http\Middleware\CrossPortAuthMiddleware::COOKIE_NAME, '/', null)
         );
 
         return redirect()->route('login');

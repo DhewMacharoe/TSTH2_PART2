@@ -12,16 +12,20 @@ class CrossPortAuthMiddleware
 {
     public const SECRET = 'tsth2_shared_cross_port_secret_key_2024';
     public const COOKIE_NAME = 'tsth2_auth_token';
+    public const SESSION_LIFETIME_SECONDS = 3600;
+    public const SESSION_LIFETIME_MINUTES = 60;
 
     public static function makeToken(?string $email, ?string $role = null, ?int $userId = null, ?string $name = null, ?string $photo = null): string
     {
+        $now = time();
         $payload = [
             'user_id' => $userId,
             'email'   => $email,
             'role'    => $role,
             'name'    => $name,
             'photo'   => $photo,
-            'exp'     => time() + (86400 * 7),
+            'iat'     => $now,
+            'exp'     => $now + self::SESSION_LIFETIME_SECONDS,
         ];
         $json = base64_encode(json_encode($payload));
         $sig  = hash_hmac('sha256', $json, self::SECRET);
@@ -85,7 +89,7 @@ class CrossPortAuthMiddleware
             $uid    = $request->session()->get('admin_user_id') ?: ($user?->id ?? 1);
             $newTok = self::makeToken($email, $role, (int) $uid, $name, $photo);
             $domain = \App\Services\TsthUrl::cookieDomain();
-            Cookie::queue(self::COOKIE_NAME, $newTok, 60 * 24 * 7, '/', $domain, false, false);
+            Cookie::queue(self::COOKIE_NAME, $newTok, self::SESSION_LIFETIME_MINUTES, '/', $domain, $request->isSecure(), false);
         }
 
         return $response;

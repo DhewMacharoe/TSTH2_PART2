@@ -6,7 +6,9 @@
             : route('storage.public', ['path' => $user->profile_photo]);
     }
 
-    $initialTab = ($errors->has('email') || $errors->has('otp')) ? 'email' : 'biodata';
+    $initialTab = ($errors->has('email') || $errors->has('otp') || session('active_tab') === 'email')
+        ? 'email'
+        : (session('active_tab') === 'password' ? 'password' : 'biodata');
 ?>
 
 <?php if (isset($component)) { $__componentOriginal9ac128a9029c0e4701924bd2d73d7f54 = $component; } ?>
@@ -314,12 +316,20 @@
             </div>
 
             
-            <?php if(in_array(session('status'), ['profile-created', 'profile-updated'])): ?>
+            <?php
+                $statusMsg = match (session('status')) {
+                    'profile-created', 'profile-updated' => 'Profil berhasil disimpan.',
+                    'Email berhasil diverifikasi dan diperbarui.' => 'Email berhasil diverifikasi dan diperbarui.',
+                    'Password berhasil diperbarui.' => 'Password berhasil diperbarui.',
+                    default => null,
+                };
+            ?>
+            <?php if($statusMsg): ?>
                 <div x-data="{ show: true }" x-show="show" x-transition
                      class="rounded-xl border border-emerald-200 bg-emerald-50 px-5 py-3.5 flex items-center justify-between gap-3">
                     <div class="flex items-center gap-2 text-emerald-800 text-sm font-medium">
                         <span class="material-symbols-rounded text-emerald-600" style="font-size:20px;">check_circle</span>
-                        <span>Profil berhasil disimpan.</span>
+                        <span><?php echo e($statusMsg); ?></span>
                     </div>
                     <button type="button" @click="show = false" class="text-emerald-600 hover:text-emerald-800">
                         <span class="material-symbols-rounded" style="font-size:18px;">close</span>

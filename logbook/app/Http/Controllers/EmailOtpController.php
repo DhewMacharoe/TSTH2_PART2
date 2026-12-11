@@ -109,7 +109,8 @@ class EmailOtpController extends Controller
         session()->forget('pending_new_email');
 
         return redirect()
-            ->route('profile.edit')
+            ->to(route('profile.edit') . '#email')
+            ->with('active_tab', 'email')
             ->with('status', 'Email berhasil diverifikasi dan diperbarui.');
     }
 
@@ -219,7 +220,8 @@ class EmailOtpController extends Controller
         }
 
         return redirect()
-            ->route('profile.edit')
+            ->to(route('profile.edit') . '#password')
+            ->with('active_tab', 'password')
             ->with('status', 'Password berhasil diperbarui.');
     }
 

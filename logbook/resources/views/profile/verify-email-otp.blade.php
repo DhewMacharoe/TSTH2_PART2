@@ -1,4 +1,15 @@
- <x-app-layout>
+<x-app-layout>
+    <style>
+        .tsth-btn-green {
+            background-color: #047857 !important;
+            color: #ffffff !important;
+        }
+        .tsth-btn-green:hover {
+            background-color: #065f46 !important;
+            color: #ffffff !important;
+        }
+    </style>
+
     <div class="min-h-screen bg-gray-50 py-10">
         <div class="max-w-md mx-auto px-4">
             <div class="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
@@ -44,12 +55,12 @@
                     @enderror
 
                     <button type="submit"
-                        class="w-full mt-5 bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 rounded-lg font-medium">
+                        class="tsth-btn-green w-full mt-5 py-2.5 px-5 rounded-xl text-sm font-semibold transition shadow-sm cursor-pointer">
                         Verifikasi Email
                     </button>
                 </form>
 
-                <a href="{{ route('profile.edit') }}"
+                <a href="{{ route('profile.edit') }}#email"
                     class="block text-center text-sm text-gray-500 mt-4 hover:text-gray-700">
                     Kembali ke Profil
                 </a>

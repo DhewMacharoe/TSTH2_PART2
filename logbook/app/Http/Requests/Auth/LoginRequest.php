@@ -67,7 +67,7 @@ class LoginRequest extends FormRequest
         ];
 
         // 1. Coba autentikasi standar (email atau username langsung di users)
-        $authenticated = Auth::attempt($credentials, $this->boolean('remember'));
+        $authenticated = Auth::attempt($credentials, false);
 
         // 2. Jika belum berhasil, periksa apakah username/email terdaftar di tabel terpisah user_credentials
         if (!$authenticated) {
@@ -75,7 +75,7 @@ class LoginRequest extends FormRequest
             if ($userCredential && $userCredential->user_id) {
                 $targetUser = \App\Models\User::find($userCredential->user_id);
                 if ($targetUser && \Illuminate\Support\Facades\Hash::check($password, $targetUser->password)) {
-                    Auth::login($targetUser, $this->boolean('remember'));
+                    Auth::login($targetUser, false);
                     $authenticated = true;
                 }
             }

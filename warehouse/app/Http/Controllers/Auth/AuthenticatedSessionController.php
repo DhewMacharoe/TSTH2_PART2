@@ -28,11 +28,11 @@ class AuthenticatedSessionController extends Controller
         $cookieDomain = TsthUrl::cookieDomain();
         $authCookie   = cookie(
             CrossPortAuthMiddleware::COOKIE_NAME,
-            CrossPortAuthMiddleware::makeToken($user->email, $user->role ?? null, $user->id),
-            60 * 24 * 7,
+            CrossPortAuthMiddleware::makeToken($user->email, $user->role ?? null, $user->id, $user->display_name ?? $user->name, $user->profile_photo ?? null),
+            CrossPortAuthMiddleware::SESSION_LIFETIME_MINUTES,
             '/',
             $cookieDomain,
-            false,
+            $request->isSecure(),
             false
         );
 

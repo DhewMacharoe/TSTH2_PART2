@@ -11,7 +11,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->redirectGuestsTo(fn () => \App\Services\TsthUrl::pengunjung('/login'));
+        $middleware->redirectGuestsTo(fn () => route('login'));
 
         $middleware->encryptCookies(except: [
             \App\Http\Middleware\CrossPortAuthMiddleware::COOKIE_NAME,
