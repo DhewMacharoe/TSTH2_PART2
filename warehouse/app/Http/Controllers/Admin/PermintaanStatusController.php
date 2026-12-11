@@ -71,7 +71,9 @@ class PermintaanStatusController extends Controller
                     ->lockForUpdate()
                     ->firstOrFail();
 
-                abort_if($locked->status !== PermintaanBarang::STATUS_MENUNGGU_APPROVAL, 422, 'Status permintaan tidak valid untuk approval.');
+                if ($locked->status !== PermintaanBarang::STATUS_MENUNGGU_APPROVAL) {
+                    return redirect()->route('permintaan.index')->with('error', "Permintaan #{$locked->id} sudah diproses sebelumnya (status saat ini: {$locked->status}).");
+                }
 
                 $barang          = $locked->barang;
                 $requestedSatuan = strtolower(trim((string) $locked->satuan_diminta));
@@ -135,7 +137,9 @@ class PermintaanStatusController extends Controller
         }
 
         if ($action === 'reject') {
-            abort_if($permintaan->status !== PermintaanBarang::STATUS_MENUNGGU_APPROVAL, 422, 'Status permintaan tidak valid.');
+            if ($permintaan->status !== PermintaanBarang::STATUS_MENUNGGU_APPROVAL) {
+                return redirect()->route('permintaan.index')->with('error', "Permintaan #{$permintaan->id} sudah diproses sebelumnya (status saat ini: {$permintaan->status}).");
+            }
 
             $permintaan->update([
                 'status'            => PermintaanBarang::STATUS_DITOLAK,
@@ -163,7 +167,9 @@ class PermintaanStatusController extends Controller
         }
 
         if ($action === 'reschedule') {
-            abort_if($permintaan->status !== PermintaanBarang::STATUS_PENDING, 422, 'Hanya permintaan pending yang bisa dijadwalkan ulang.');
+            if ($permintaan->status !== PermintaanBarang::STATUS_PENDING) {
+                return redirect()->route('permintaan.index')->with('error', "Hanya permintaan Pending yang bisa dijadwalkan ulang (status saat ini: {$permintaan->status}).");
+            }
             $request->validate([
                 'jadwal_pengambilan' => 'required|date|after_or_equal:today',
                 'catatan_pic'        => 'nullable|string|max:1000',
@@ -233,11 +239,9 @@ class PermintaanStatusController extends Controller
                     ->lockForUpdate()
                     ->firstOrFail();
 
-                abort_if(
-                    $locked->status !== PermintaanBarang::STATUS_VERIFIKASI_PENGEMBALIAN,
-                    422,
-                    'Status tidak valid untuk menolak bukti pengembalian.'
-                );
+                if ($locked->status !== PermintaanBarang::STATUS_VERIFIKASI_PENGEMBALIAN) {
+                    return redirect()->route('permintaan.index')->with('error', "Bukti pengembalian permintaan #{$locked->id} tidak dapat ditolak karena status saat ini adalah '{$locked->status}'.");
+                }
 
                 $alasan = trim((string) $request->alasan_penolakan_pengembalian);
 
@@ -275,7 +279,9 @@ class PermintaanStatusController extends Controller
         }
 
         if ($action === 'close') {
-            abort_if($permintaan->status !== PermintaanBarang::STATUS_BARANG_DIKEMBALIKAN, 422, 'Hanya permintaan yang barangnya sudah dikembalikan yang bisa diselesaikan.');
+            if ($permintaan->status !== PermintaanBarang::STATUS_BARANG_DIKEMBALIKAN) {
+                return redirect()->route('permintaan.index')->with('error', "Permintaan #{$permintaan->id} hanya dapat diselesaikan setelah barang dikembalikan (status saat ini: {$permintaan->status}).");
+            }
             $permintaan->closeRequest();
 
             AktivitasLogger::catat(
@@ -320,7 +326,9 @@ class PermintaanStatusController extends Controller
         }
 
         if ($action === 'pickup') {
-            abort_if($permintaan->status !== PermintaanBarang::STATUS_MENUNGGU_PENGAMBILAN, 422, 'Status tidak valid.');
+            if ($permintaan->status !== PermintaanBarang::STATUS_MENUNGGU_PENGAMBILAN) {
+                return redirect()->route('permintaan.index')->with('error', "Pengambilan untuk permintaan #{$permintaan->id} sudah diproses sebelumnya (status saat ini: {$permintaan->status}).");
+            }
 
             if ($permintaan->jadwal_pengambilan && \Carbon\Carbon::parse($permintaan->jadwal_pengambilan)->endOfDay()->isPast()) {
                 $permintaan->update([
@@ -340,7 +348,9 @@ class PermintaanStatusController extends Controller
         }
 
         if ($action === 'return') {
-            abort_if($permintaan->status !== PermintaanBarang::STATUS_BARANG_DIAMBIL, 422, 'Status tidak valid.');
+            if ($permintaan->status !== PermintaanBarang::STATUS_BARANG_DIAMBIL) {
+                return redirect()->route('permintaan.index')->with('error', "Laporan pengembalian permintaan #{$permintaan->id} tidak valid untuk status '{$permintaan->status}'.");
+            }
 
             $isHabis = $request->boolean('is_habis_pakai_saat_lapor');
             $rules   = ['foto_pengembalian' => 'required|image|mimes:jpeg,png,jpg|max:5120'];

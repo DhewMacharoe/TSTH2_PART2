@@ -656,6 +656,7 @@
 
                 <form id="formApprove" method="POST">
                     @csrf @method('PUT')
+                    <input type="hidden" name="action" id="approve_action_input" value="approve">
 
                     <div class="mb-4">
                         <label class="block text-sm font-bold text-gray-700 mb-2" for="jadwal_pengambilan">
@@ -671,20 +672,22 @@
                             Catatan PIC <span class="text-red-500">*</span>
                         </label>
                         <textarea name="catatan_pic" id="catatan_pic_modal" rows="3"
-                            placeholder="Tulis catatan untuk permintaaner (wajib saat approve)..."
+                            placeholder="Tulis catatan untuk pemohon (wajib saat approve)..."
                             class="w-full bg-white border border-gray-200 text-gray-900 rounded-xl focus:ring-2 focus:ring-primary/30 focus:border-primary p-3 font-medium shadow-sm resize-none"></textarea>
                         <p class="text-xs text-gray-400 mt-1">Catatan wajib diisi saat menyetujui. Opsional saat menolak.
                         </p>
                     </div>
 
                     <div class="flex justify-between gap-3">
-                        <button type="submit" name="action" value="reject"
+                        <button type="submit" id="btnRejectApproveModal"
+                            onclick="document.getElementById('approve_action_input').value='reject'"
                             class="px-5 py-2.5 text-white bg-red-500 hover:bg-red-600 rounded-xl font-bold transition-colors shadow-md shadow-red-500/20 text-sm inline-flex items-center gap-1.5">
                             <span class="material-symbols-rounded text-base">cancel</span> Tolak
                         </button>
-                        <button type="submit" name="action" value="approve"
+                        <button type="submit" id="btnSubmitApproveModal"
+                            onclick="document.getElementById('approve_action_input').value='approve'"
                             class="px-6 py-2.5 text-white bg-primary hover:bg-primary-light rounded-xl font-bold transition-colors shadow-md shadow-primary/20 text-sm inline-flex items-center gap-1.5">
-                            <span class="material-symbols-rounded text-base">check_circle</span> Setujui & Jadwalkan
+                            <span class="material-symbols-rounded text-base">check_circle</span> Setujui &amp; Jadwalkan
                         </button>
                     </div>
                 </form>
@@ -1451,8 +1454,14 @@
         }
 
         // ── Modal Helpers ─────────────────────────────────────────────────────────────
+        let isApproveSubmitting = false;
         function openModalApprove(id, pemohon, barang, jumlah, satuan) {
-            document.getElementById('formApprove').action = `/permintaan/${id}/status`;
+            isApproveSubmitting = false;
+            const form = document.getElementById('formApprove');
+            form.action = `/permintaan/${id}/status`;
+            document.getElementById('approve_action_input').value = 'approve';
+            document.getElementById('btnRejectApproveModal').disabled = false;
+            document.getElementById('btnSubmitApproveModal').disabled = false;
             document.getElementById('approve_pemohon').textContent = pemohon;
             document.getElementById('approve_barang').textContent = `${barang} — ${jumlah} ${satuan.toUpperCase()}`;
             // Set min datetime to now
@@ -1464,6 +1473,18 @@
             modal.classList.remove('hidden');
             modal.classList.add('flex');
         }
+
+        document.getElementById('formApprove')?.addEventListener('submit', function(e) {
+            if (isApproveSubmitting) {
+                e.preventDefault();
+                return false;
+            }
+            isApproveSubmitting = true;
+            setTimeout(() => {
+                document.getElementById('btnRejectApproveModal')?.setAttribute('disabled', 'disabled');
+                document.getElementById('btnSubmitApproveModal')?.setAttribute('disabled', 'disabled');
+            }, 0);
+        });
 
         // ── Direct Camera Handlers (No Gallery Selection) ──────────────────────────
         const cameraStates = {

@@ -156,11 +156,9 @@ class PermintaanFifoService
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            abort_if(
-                $lockedPermintaan->status !== PermintaanBarang::STATUS_VERIFIKASI_PENGEMBALIAN,
-                422,
-                'Status tidak valid untuk verifikasi pengembalian.'
-            );
+            if ($lockedPermintaan->status !== PermintaanBarang::STATUS_VERIFIKASI_PENGEMBALIAN) {
+                return redirect()->route('permintaan.index')->with('error', "Pengembalian permintaan #{$lockedPermintaan->id} sudah diproses sebelumnya (status saat ini: {$lockedPermintaan->status}).");
+            }
 
             $barang     = $lockedPermintaan->barang;
             $returnQty  = (float) ($lockedPermintaan->jumlah_dikembalikan ?? 0);
