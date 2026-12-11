@@ -54,6 +54,7 @@ class PermintaanChatController extends Controller
 
         return response()->json([
             'chats'             => $chats,
+            'csrf_token'        => csrf_token(),
             'is_forum_active'   => $permintaan->isForumActive(),
             'forum_ends_at'     => $permintaan->forum_ends_at?->toISOString(),
             'days_left'         => $permintaan->forumDaysLeft(),

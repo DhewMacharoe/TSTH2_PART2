@@ -210,6 +210,7 @@ Route::middleware(['auth'])->group(function () {
     Route::put('/permintaan/{id}/status', [PermintaanStatusController::class, 'updateStatus'])->name('permintaan.status.update');
     Route::get('/permintaan/{id}/chat',   [PermintaanChatController::class, 'getChat'])->name('permintaan.chat.get');
     Route::post('/permintaan/{id}/chat',  [PermintaanChatController::class, 'storeChat'])->name('permintaan.chat.store');
+    Route::get('/csrf-token',             fn () => response()->json(['token' => csrf_token()]))->name('csrf.token');
 });
 
 // Pintasan & Integrasi Layanan Terpisah

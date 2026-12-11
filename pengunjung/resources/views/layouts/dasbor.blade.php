@@ -521,6 +521,38 @@
             if (closeBtn) closeBtn.addEventListener('click', closeSidebar);
             if (backdrop) backdrop.addEventListener('click', closeSidebar);
         });
+
+        window.syncCsrfToken = function(newToken) {
+            if (!newToken) return;
+            const meta = document.querySelector('meta[name="csrf-token"]');
+            if (meta) meta.setAttribute('content', newToken);
+            document.querySelectorAll('input[name="_token"]').forEach(el => {
+                el.value = newToken;
+            });
+        };
+
+        window.refreshCsrfFromServer = async function() {
+            try {
+                const res = await fetch('/csrf-token', {
+                    credentials: 'same-origin',
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                });
+                if (!res.ok) return null;
+                const data = await res.json();
+                if (data && data.token) {
+                    window.syncCsrfToken(data.token);
+                    return data.token;
+                }
+            } catch (e) {}
+            return null;
+        };
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+                window.refreshCsrfFromServer();
+            }
+        });
+        setInterval(() => window.refreshCsrfFromServer(), 600000);
     </script>
     @stack('scripts')
 </body>

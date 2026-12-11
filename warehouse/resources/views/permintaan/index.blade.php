@@ -1278,6 +1278,10 @@
                     return;
                 }
 
+                if (data.csrf_token && typeof window.syncCsrfToken === 'function') {
+                    window.syncCsrfToken(data.csrf_token);
+                }
+
                 // Update header
                 document.getElementById('chatPanelTitle').textContent =
                     `Forum — ${data.barang_name ?? 'Barang'}`;
@@ -1392,19 +1396,30 @@
             btn.classList.add('opacity-50');
 
             try {
-                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '{{ csrf_token() }}';
-                const response = await fetch(`/permintaan/${currentRequestId}/chat`, {
+                const postMessage = async (token) => fetch(`/permintaan/${currentRequestId}/chat`, {
                     method: 'POST',
+                    credentials: 'same-origin',
                     headers: {
                         'Content-Type': 'application/json',
-                        'X-CSRF-TOKEN': csrfToken,
+                        'X-CSRF-TOKEN': token,
                         'X-Requested-With': 'XMLHttpRequest',
                         'Accept': 'application/json',
                     },
-                    body: JSON.stringify({
-                        message
-                    })
+                    body: JSON.stringify({ message })
                 });
+
+                let csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '{{ csrf_token() }}';
+                let response = await postMessage(csrfToken);
+
+                // Jika sesi CSRF baru/berubah, refresh token lalu ulangi kirim sekali
+                if (response.status === 419) {
+                    const refreshed = typeof window.refreshCsrfFromServer === 'function'
+                        ? await window.refreshCsrfFromServer()
+                        : null;
+                    if (refreshed) {
+                        response = await postMessage(refreshed);
+                    }
+                }
 
                 if (response.ok) {
                     input.value = '';
