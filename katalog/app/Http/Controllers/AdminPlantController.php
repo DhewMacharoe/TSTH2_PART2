@@ -36,35 +36,42 @@ class AdminPlantController extends Controller
             'password' => ['required', 'string'],
         ]);
 
+        $loginInput = trim((string) ($credentials['username'] ?? ''));
         $user = null;
-        if ($credentials['username'] !== null && $credentials['username'] !== '') {
-            $user = \App\Models\User::where('name', $credentials['username'])->first();
+        if ($loginInput !== '') {
+            $user = \App\Models\User::where('email', $loginInput)
+                ->orWhere('name', $loginInput)
+                ->when(\Illuminate\Support\Facades\Schema::hasColumn('users', 'username'), fn ($q) => $q->orWhere('username', $loginInput))
+                ->first();
         }
 
         $authenticated = $user !== null
             ? Hash::check($credentials['password'], $user->password)
-            : ($credentials['username'] === null || $credentials['username'] === '')
+            : ($loginInput === '')
                 && hash_equals((string) config('admin.password'), $credentials['password']);
 
         if (! $authenticated) {
-            return back()->withErrors(['password' => 'Password admin tidak sesuai.'])->onlyInput('password');
+            return back()->withErrors(['username' => 'Username/email atau kata sandi admin tidak sesuai.'])->onlyInput('username');
         }
 
         $request->session()->regenerate();
         $request->session()->put('admin_authenticated', true);
         $request->session()->put('admin_user_id', $user?->id ?? config('admin.user_id'));
+        $request->session()->put('admin_user_email', $user?->email ?? ($loginInput ?: 'admin@tsth2.id'));
+        $request->session()->put('admin_user_name', $user?->name ?? 'Admin Katalog');
 
         return redirect()->intended(route('admin.plants.index'));
     }
 
     public function logout(Request $request): RedirectResponse
     {
-        $request->session()->forget('admin_authenticated');
+        $request->session()->forget(['admin_authenticated', 'admin_user_id', 'admin_user_email', 'admin_user_name', 'admin_user_role', 'admin_user_photo']);
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
+        $cookieDomain = \App\Services\TsthUrl::cookieDomain();
         \Illuminate\Support\Facades\Cookie::queue(
-            \Illuminate\Support\Facades\Cookie::forget(\App\Http\Middleware\CrossPortAuthMiddleware::COOKIE_NAME, '/', null)
+            \Illuminate\Support\Facades\Cookie::forget(\App\Http\Middleware\CrossPortAuthMiddleware::COOKIE_NAME, '/', $cookieDomain)
         );
 
         return redirect()->route('admin.login');

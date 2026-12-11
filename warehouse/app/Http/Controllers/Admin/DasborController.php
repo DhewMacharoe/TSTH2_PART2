@@ -50,12 +50,17 @@ class DasborController extends Controller
                 ->whereHas('barang', fn($q) => $q->where('jenis_barang', $jenisScope))
                 ->get();
 
-            $stats['urgent_items'] = $scopedBatches->filter(function ($batch) {
-                if ((float) ($batch->stok ?? 0) <= 0) {
-                    return true;
-                }
-                return $batch->tanggal_kadaluarsa && $batch->tanggal_kadaluarsa->lt(now()->startOfDay());
+            // Hanya hitung barang yang benar-benar habis total atau memiliki batch kadaluarsa aktif (tidak spam batch nol)
+            $expiredBatchesCount = $scopedBatches->filter(function ($batch) {
+                return (float) ($batch->stok ?? 0) > 1e-7
+                    && $batch->tanggal_kadaluarsa
+                    && $batch->tanggal_kadaluarsa->lt(now()->startOfDay());
             })->count();
+            $outOfStockBarangsCount = $scopedBatches
+                ->groupBy('barang_id')
+                ->filter(fn($grp) => $grp->sum(fn($b) => (float) ($b->stok ?? 0)) <= 1e-7)
+                ->count();
+            $stats['urgent_items'] = $expiredBatchesCount + $outOfStockBarangsCount;
 
             $stockByUnit = [];
             $activeBatches = 0;

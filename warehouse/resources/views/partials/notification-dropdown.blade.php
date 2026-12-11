@@ -157,65 +157,45 @@
                 }
             }
 
-            // UNTUK PIC GUDANG / LAB / WEB ADMIN: Notifikasi Stok Habis & Kadaluarsa
+            // UNTUK PIC GUDANG / LAB / WEB ADMIN: Ringkasan singkat stok habis / kadaluarsa (maks 1 item ringkas agar tidak spam notifikasi)
             if (in_array($user->role, ['pic_gudang', 'pic_lab', 'web_admin']) && Schema::hasTable('barangs') && Schema::hasTable('barang_batches')) {
                 $jenisFilter = $user->role === 'pic_gudang' ? 'lapangan' : ($user->role === 'pic_lab' ? 'lab' : null);
 
-                // A. Barang dengan total stok HABIS (<= 0)
-                $stokHabisQuery = DB::table('barangs')
+                $habisCount = DB::table('barangs')
                     ->leftJoin('barang_batches', 'barangs.id', '=', 'barang_batches.barang_id')
-                    ->select('barangs.id', 'barangs.nama_barang', 'barangs.kode_barang', 'barangs.jenis_barang', 'barangs.lokasi_blok', DB::raw('COALESCE(SUM(barang_batches.stok), 0) as total_stok'))
-                    ->groupBy('barangs.id', 'barangs.nama_barang', 'barangs.kode_barang', 'barangs.jenis_barang', 'barangs.lokasi_blok')
-                    ->havingRaw('COALESCE(SUM(barang_batches.stok), 0) <= 0');
+                    ->when($jenisFilter, fn($q) => $q->where('barangs.jenis_barang', $jenisFilter))
+                    ->select('barangs.id')
+                    ->groupBy('barangs.id')
+                    ->havingRaw('COALESCE(SUM(barang_batches.stok), 0) <= 0')
+                    ->get()
+                    ->count();
 
-                if ($jenisFilter) {
-                    $stokHabisQuery->where('barangs.jenis_barang', $jenisFilter);
-                }
-
-                foreach ($stokHabisQuery->limit(10)->get() as $item) {
-                    $notifications[] = [
-                        'key' => "stok-habis-{$item->id}",
-                        'badge' => 'Stok Habis',
-                        'badge_color' => 'bg-red-100 text-red-800 border-red-200',
-                        'icon' => 'inventory_2',
-                        'icon_color' => 'text-red-600 bg-red-100',
-                        'barang' => $item->nama_barang,
-                        'qty' => '0 (Habis)',
-                        'meta' => "Lokasi: {$item->lokasi_blok} · " . ($item->jenis_barang === 'lab' ? 'Lab RdI' : 'Gudang GA'),
-                        'message' => "Stok barang ini sudah habis. Segera lakukan restock jika masih dibutuhkan.",
-                        'time_ago' => 'Perlu Restock',
-                        'url' => "{$urlGudang}/gudang/{$item->id}",
-                        'cta' => 'Lihat Barang',
-                    ];
-                }
-
-                // B. Batch yang sudah KADALUARSA (stok > 0 & tanggal_kadaluarsa < hari ini)
-                $expiredQuery = DB::table('barang_batches')
+                $expiredCount = DB::table('barang_batches')
                     ->join('barangs', 'barang_batches.barang_id', '=', 'barangs.id')
+                    ->when($jenisFilter, fn($q) => $q->where('barangs.jenis_barang', $jenisFilter))
                     ->where('barang_batches.stok', '>', 0)
                     ->whereNotNull('barang_batches.tanggal_kadaluarsa')
                     ->whereDate('barang_batches.tanggal_kadaluarsa', '<', now()->toDateString())
-                    ->select('barang_batches.id as batch_id', 'barang_batches.batch_no', 'barang_batches.stok', 'barang_batches.tanggal_kadaluarsa', 'barangs.id as barang_id', 'barangs.nama_barang', 'barangs.jenis_barang', 'barangs.lokasi_blok');
+                    ->count();
 
-                if ($jenisFilter) {
-                    $expiredQuery->where('barangs.jenis_barang', $jenisFilter);
-                }
+                if ($habisCount > 0 || $expiredCount > 0) {
+                    $parts = [];
+                    if ($habisCount > 0) $parts[] = "{$habisCount} barang habis";
+                    if ($expiredCount > 0) $parts[] = "{$expiredCount} batch kadaluarsa";
 
-                foreach ($expiredQuery->limit(10)->get() as $exp) {
-                    $tgl = Carbon::parse($exp->tanggal_kadaluarsa)->format('d M Y');
                     $notifications[] = [
-                        'key' => "expired-{$exp->batch_id}",
-                        'badge' => 'Kadaluarsa',
-                        'badge_color' => 'bg-red-100 text-red-800 border-red-200',
-                        'icon' => 'event_busy',
-                        'icon_color' => 'text-red-600 bg-red-100',
-                        'barang' => $exp->nama_barang,
-                        'qty' => "Batch " . (int) ltrim((string) $exp->batch_no, 'B'),
-                        'meta' => "Lokasi: {$exp->lokasi_blok} · Exp: {$tgl}",
-                        'message' => "Batch ini sudah melewati tanggal kadaluarsa ({$tgl}) dengan sisa stok {$exp->stok}.",
-                        'time_ago' => Carbon::parse($exp->tanggal_kadaluarsa)->diffForHumans(),
-                        'url' => "{$urlGudang}/gudang/{$exp->barang_id}",
-                        'cta' => 'Cek Batch',
+                        'key' => "ringkasan-stok-{$habisCount}-{$expiredCount}",
+                        'badge' => 'Info Stok',
+                        'badge_color' => 'bg-gray-100 text-gray-700 border-gray-200',
+                        'icon' => 'inventory_2',
+                        'icon_color' => 'text-gray-600 bg-gray-100',
+                        'barang' => 'Ringkasan Kondisi Stok',
+                        'qty' => implode(', ', $parts),
+                        'meta' => $jenisFilter === 'lab' ? 'Lab RdI' : ($jenisFilter === 'lapangan' ? 'Gudang GA' : 'Semua Gudang'),
+                        'message' => 'Tersedia catatan stok habis / kadaluarsa untuk diperiksa secara berkala.',
+                        'time_ago' => 'Ringkasan',
+                        'url' => "{$urlGudang}/gudang",
+                        'cta' => 'Cek Gudang',
                     ];
                 }
             }

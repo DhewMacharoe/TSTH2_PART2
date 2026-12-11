@@ -33,7 +33,20 @@ Route::get('/hub-auth', function (\Illuminate\Http\Request $request) {
         return redirect()->route('login');
     }
 
-    $user = \App\Models\User::where('email', $email)->first() ?: \App\Models\User::first();
+    $user = \App\Models\User::where('email', $email)->first();
+    if (!$user) {
+        try {
+            $cred = \App\Models\UserCredential::where('email', $email)->orWhere('username', $email)->first();
+            if ($cred && $cred->user_id) {
+                $user = \App\Models\User::find($cred->user_id);
+            }
+        } catch (\Throwable $e) {
+        }
+    }
+    if (!$user) {
+        return redirect()->route('login')->with('error', 'Akun tidak ditemukan di portal.');
+    }
+
     \Illuminate\Support\Facades\Auth::login($user, true);
     $request->session()->regenerate();
 
@@ -70,6 +83,16 @@ Route::get('/sso-jump', function (\Illuminate\Http\Request $request) {
 
 // Pengaturan Bahasa
 Route::get('/lang/{locale}', [PublicController::class, 'switchLanguage'])->name('lang.switch');
+
+// Resolver avatar lintas portal (jika disimpan di Filebase atau storage logbook)
+Route::get('/user-avatar/{userId}', function ($userId) {
+    $user = \App\Models\User::findOrFail($userId);
+    $url = $user->profile_photo_url;
+    if (!$url) {
+        abort(404);
+    }
+    return redirect()->away($url);
+})->name('user.avatar');
 
 // Halaman Publik
 Route::get('/', [PublicController::class, 'home'])->name('home');

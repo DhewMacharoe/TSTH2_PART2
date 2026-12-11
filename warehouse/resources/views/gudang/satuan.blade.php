@@ -553,8 +553,8 @@
                             <label class="block text-xs font-bold text-gray-700 mb-1" for="multiplier">
                                 3. Isinya Berapa? <span class="text-red-500">*</span>
                             </label>
-                            <input type="number" step="0.01" min="0.01" name="multiplier" id="multiplier"
-                                   placeholder="Contoh: 25"
+                            <input type="number" step="any" min="0.00000001" name="multiplier" id="multiplier"
+                                   placeholder="Contoh: 10 atau 0.001"
                                    class="w-full bg-gray-50/70 border border-gray-200 rounded-xl p-2.5 text-sm font-bold text-center focus:ring-primary focus:border-primary"
                                    required>
                         </div>
@@ -628,12 +628,12 @@
                                             <span class="bg-white px-2 py-0.5 rounded border border-gray-200 font-mono">1 {{ strtoupper($konversi->dari_satuan) }}</span>
                                             <span class="text-gray-400 font-bold">=</span>
                                             <span class="bg-white px-2 py-0.5 rounded border border-emerald-200 text-emerald-700 font-mono font-bold">
-                                                {{ (float)$konversi->multiplier }} {{ strtoupper($konversi->ke_satuan) }}
+                                                {{ \App\Services\StockFormatter::formatDecimal($konversi->multiplier, 10) }} {{ strtoupper($konversi->ke_satuan) }}
                                             </span>
                                         </div>
                                     </div>
                                     <form action="{{ route('satuan.konversi.destroy', $konversi->id) }}" method="POST"
-                                          onsubmit="return confirm('Hapus aturan konversi 1 {{ $konversi->dari_satuan }} = {{ (float)$konversi->multiplier }} {{ $konversi->ke_satuan }}?');">
+                                          onsubmit="return confirm('Hapus aturan konversi 1 {{ $konversi->dari_satuan }} = {{ \App\Services\StockFormatter::formatDecimal($konversi->multiplier, 10) }} {{ $konversi->ke_satuan }}?');">
                                         @csrf @method('DELETE')
                                         <button type="submit" title="Hapus rumus ini"
                                                 class="w-7 h-7 flex items-center justify-center text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all">

@@ -16,7 +16,8 @@ Route::get('/sso-jump', function (\Illuminate\Http\Request $request) {
     $target = $request->query('target', '/');
     $secret = 'tsth2_shared_secret_hub_auth_2024';
     $ts = time();
-    $email = 'admin@tsth2.id';
+    $user = auth()->user();
+    $email = $request->session()->get('admin_user_email') ?: ($user?->email ?? 'admin@tsth2.id');
     $sig = hash_hmac('sha256', "{$email}|{$ts}|{$target}", $secret);
     $query = http_build_query([
         'email'  => $email,
@@ -54,6 +55,7 @@ Route::get('/hub-auth', function (\Illuminate\Http\Request $request) {
     $request->session()->regenerate();
     $request->session()->put('admin_authenticated', true);
     $request->session()->put('admin_user_id', $user?->id ?? 1);
+    $request->session()->put('admin_user_email', $email ?: ($user?->email ?? 'admin@tsth2.id'));
 
     return redirect($target);
 })->name('hub.auth');

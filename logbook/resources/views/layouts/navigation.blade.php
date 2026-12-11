@@ -302,9 +302,9 @@
                             "
                         >
                             {{-- Profile Photo --}}
-                            @if (Auth::user()->profile_photo)
+                            @if (Auth::user()->profile_photo_url)
                                 <img
-                                    src="{{ Storage::url(Auth::user()->profile_photo) }}"
+                                    src="{{ Auth::user()->profile_photo_url }}"
                                     alt="Foto Profil"
                                     class="w-7 h-7 rounded-full object-cover border border-gray-200"
                                 >
@@ -339,9 +339,9 @@
                         <div class="px-4 py-3 border-b border-gray-100 flex items-center gap-3">
 
                             {{-- Mini Profile Photo --}}
-                            @if (Auth::user()->profile_photo)
+                            @if (Auth::user()->profile_photo_url)
                                 <img
-                                    src="{{ Storage::url(Auth::user()->profile_photo) }}"
+                                    src="{{ Auth::user()->profile_photo_url }}"
                                     alt="Foto Profil"
                                     class="w-9 h-9 rounded-full object-cover border border-gray-200 shrink-0"
                                 >
@@ -705,9 +705,9 @@
 
             <div class="px-4 flex items-center gap-3">
 
-                @if (Auth::user()->profile_photo)
+                @if (Auth::user()->profile_photo_url)
                     <img
-                        src="{{ Storage::url(Auth::user()->profile_photo) }}"
+                        src="{{ Auth::user()->profile_photo_url }}"
                         alt="Foto Profil"
                         class="w-10 h-10 rounded-full object-cover border border-gray-200 shrink-0"
                     >
@@ -741,24 +741,26 @@
 
                 <div class="border-t border-gray-100 my-1"></div>
                 <div class="px-4 py-1 text-[10px] font-bold text-gray-400 uppercase tracking-wider">
-                    Lompat Web TSTH2
+                    Ekosistem Web TSTH2 Hub
                 </div>
                 <a
-                    href="{{ config('app.url_pengunjung', env('URL_PENGUNJUNG', 'http://localhost:8000')) }}"
-                    target="_blank"
+                    href="{{ route('sso.jump', ['portal' => 'pengunjung', 'target' => '/']) }}"
                     class="block px-4 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-50 transition"
                 >
-                    🌐 Portal Pengunjung 
+                    Portal Pengunjung
                 </a>
-                @if(!in_array(Auth::user()->role, ['admin', 'web_admin'], true))
                 <a
-                    href="{{ config('app.url_gudang', env('URL_GUDANG', 'http://localhost:8002')) }}"
-                    target="_blank"
+                    href="{{ route('sso.jump', ['portal' => 'warehouse', 'target' => in_array(Auth::user()->role, ['pic_gudang', 'pic_lab']) ? '/dasbor' : '/permintaan']) }}"
                     class="block px-4 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-50 transition"
                 >
-                    📦 Sistem Gudang (:8002)
+                    Warehouse &amp; Lab
                 </a>
-                @endif
+                <a
+                    href="{{ route('sso.jump', ['portal' => 'katalog', 'target' => '/collection']) }}"
+                    class="block px-4 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-50 transition"
+                >
+                    Katalog Flora
+                </a>
                 <div class="border-t border-gray-100 my-1"></div>
 
                 <form

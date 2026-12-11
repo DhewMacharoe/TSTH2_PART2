@@ -15,6 +15,9 @@ class PermintaanBarang extends Model
     protected $guarded = [];
 
     protected $casts = [
+        'jumlah'                    => 'float',
+        'jumlah_dikembalikan'       => 'float',
+        'batch_alokasi'             => 'array',
         'closed_at'                 => 'datetime',
         'forum_ends_at'             => 'datetime',
         'tanggal_pengambilan'       => 'datetime',

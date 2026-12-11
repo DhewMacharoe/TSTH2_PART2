@@ -3,19 +3,17 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-
 use App\Http\Requests\ProfileUpdateRequest;
+use App\Services\FilebaseStorage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Redirect;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class ProfilController extends Controller
 {
-    /**
-     * Display the user's profil form.
-     */
     public function edit(Request $permintaan): View
     {
         return view('profil.edit', [
@@ -23,25 +21,48 @@ class ProfilController extends Controller
         ]);
     }
 
-    /**
-     * Update the user's profil information.
-     */
     public function update(ProfileUpdateRequest $permintaan): RedirectResponse
     {
-        $permintaan->user()->fill($permintaan->validated());
+        $user      = $permintaan->user();
+        $validated = $permintaan->validated();
 
-        if ($permintaan->user()->isDirty('email')) {
-            $permintaan->user()->email_verified_at = null;
+        $user->fill([
+            'name'  => $validated['name'],
+            'email' => $validated['email'],
+        ]);
+
+        if ($user->isDirty('email')) {
+            $user->email_verified_at = null;
         }
 
-        $permintaan->user()->save();
+        $oldPhoto = $user->profile_photo;
+
+        if ($permintaan->hasFile('profile_photo')) {
+            if (FilebaseStorage::isConfigured()) {
+                if ($oldPhoto && FilebaseStorage::isFilebaseReference($oldPhoto)) {
+                    FilebaseStorage::delete($oldPhoto);
+                }
+                $user->profile_photo = FilebaseStorage::upload($permintaan->file('profile_photo'), 'logbook/profile-photos');
+            } else {
+                $user->profile_photo = $permintaan->file('profile_photo')->store('profile-photos', 'public');
+                if ($oldPhoto && !FilebaseStorage::isFilebaseReference($oldPhoto) && Storage::disk('public')->exists($oldPhoto)) {
+                    Storage::disk('public')->delete($oldPhoto);
+                }
+            }
+        } elseif ($permintaan->boolean('remove_profile_photo') && !empty($oldPhoto)) {
+            if (FilebaseStorage::isFilebaseReference($oldPhoto)) {
+                FilebaseStorage::delete($oldPhoto);
+            } elseif (Storage::disk('public')->exists($oldPhoto)) {
+                Storage::disk('public')->delete($oldPhoto);
+            }
+            $user->profile_photo = null;
+        }
+
+        $user->save();
 
         return Redirect::route('profil.edit')->with('status', 'profil-updated');
     }
 
-    /**
-     * Delete the user's account.
-     */
     public function destroy(Request $permintaan): RedirectResponse
     {
         $permintaan->validateWithBag('userDeletion', [

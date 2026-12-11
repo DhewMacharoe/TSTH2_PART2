@@ -179,7 +179,7 @@
                                             <span class="text-gray-400 text-xs italic">Habis</span>
                                         @endif
                                     </td>
-                                    <td class="px-6 py-4 font-bold {{ $batch->stok > 0 ? 'text-gray-900' : 'text-gray-400' }}">{{ $batch->stok }}</td>
+                                    <td class="px-6 py-4 font-bold {{ $batch->stok > 0 ? 'text-gray-900' : 'text-gray-400' }}">{{ \App\Services\StockFormatter::formatDecimal($batch->stok) }}</td>
                                     <td class="px-6 py-4 uppercase text-xs font-bold">{{ $batch->satuan ?? '-' }}</td>
                                     <td class="px-6 py-4">
                                         @php
@@ -234,7 +234,7 @@
                                                 <span class="text-gray-400 text-xs italic">Habis</span>
                                             @endif
                                         </td>
-                                        <td class="px-6 py-4 font-bold {{ $subStok > 0 ? 'text-gray-900' : 'text-gray-400' }}">{{ $subStok }}</td>
+                                        <td class="px-6 py-4 font-bold {{ $subStok > 0 ? 'text-gray-900' : 'text-gray-400' }}">{{ \App\Services\StockFormatter::formatDecimal($subStok) }}</td>
                                         <td class="px-6 py-4 uppercase text-xs font-bold text-gray-800">{{ $item['satuan'] ?? '-' }}</td>
                                         <td class="px-6 py-4">
                                             @php
@@ -293,16 +293,16 @@
         <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
             <div class="divide-y divide-gray-50">
                 @foreach($riwayatAktivitas as $log)
-                <div class="px-6 py-4 flex items-start gap-4">
+                <div class="px-6 py-4 flex items-start gap-4 {{ $log->tipe_mutasi === 'masuk' ? 'border-l-4 border-l-emerald-500 bg-emerald-50/15' : ($log->tipe_mutasi === 'keluar' ? 'border-l-4 border-l-rose-500 bg-rose-50/15' : '') }}">
                     <div class="mt-0.5 w-8 h-8 rounded-full flex items-center justify-center shrink-0
-                        @if(in_array($log->aksi, ['tambah','restock'])) bg-emerald-50 text-emerald-600
-                        @elseif(in_array($log->aksi, ['hapus'])) bg-red-50 text-red-600
-                        @elseif(in_array($log->aksi, ['approve','verify_return'])) bg-blue-50 text-blue-600
+                        @if($log->tipe_mutasi === 'masuk') bg-emerald-100 text-emerald-700
+                        @elseif($log->tipe_mutasi === 'keluar') bg-rose-100 text-rose-700
+                        @elseif(in_array($log->aksi, ['approve'])) bg-blue-50 text-blue-600
                         @elseif($log->aksi === 'eskalasi') bg-orange-50 text-orange-600
                         @else bg-gray-100 text-gray-500 @endif">
                         <span class="material-symbols-rounded text-sm">
-                            @if(in_array($log->aksi, ['tambah','restock'])) add_circle
-                            @elseif($log->aksi === 'hapus') delete
+                            @if($log->tipe_mutasi === 'masuk') arrow_downward
+                            @elseif($log->tipe_mutasi === 'keluar') arrow_upward
                             @elseif($log->aksi === 'edit') edit
                             @elseif($log->aksi === 'approve') check_circle
                             @elseif($log->aksi === 'eskalasi') swap_horiz
@@ -310,7 +310,7 @@
                         </span>
                     </div>
                     <div class="flex-1 min-w-0">
-                        <p class="text-sm text-gray-700">{{ $log->keterangan }}</p>
+                        <p class="text-sm text-gray-800 font-medium">{{ $log->keterangan }}</p>
                         <div class="flex items-center gap-3 mt-1 text-xs text-gray-400">
                             <span class="font-semibold text-gray-600">{{ $log->user_name ?? 'Sistem' }}</span>
                             @if($log->user_role)
@@ -319,9 +319,9 @@
                             <span>{{ $log->created_at->format('d M Y, H:i') }}</span>
                         </div>
                     </div>
-                    @if($log->stok_berubah && $log->stok_berubah != 0)
-                    <div class="shrink-0 text-sm font-bold {{ $log->stok_berubah > 0 ? 'text-emerald-600' : 'text-red-600' }}">
-                        {{ $log->stok_berubah > 0 ? '+' : '' }}{{ $log->stok_berubah }}
+                    @if((float)$log->jumlah > 0 && in_array($log->tipe_mutasi, ['masuk', 'keluar']))
+                    <div class="shrink-0 text-xs font-black font-mono px-2.5 py-1 rounded-lg border {{ $log->tipe_mutasi === 'masuk' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200' }}">
+                        {{ $log->tipe_mutasi === 'masuk' ? '+' : '-' }}{{ \App\Services\StockFormatter::formatDecimal($log->jumlah) }} {{ strtoupper($log->satuan ?? 'unit') }}
                     </div>
                     @endif
                 </div>
@@ -349,7 +349,7 @@
                 
                 <div>
                     <label class="block text-xs font-bold text-gray-700 mb-1">Stok Tambahan</label>
-                    <input type="number" name="stok" class="w-full bg-gray-50 border border-gray-200 rounded-lg p-2.5 text-sm font-medium focus:ring-primary focus:border-primary" required min="1">
+                    <input type="number" name="stok" step="any" min="0.000001" class="w-full bg-gray-50 border border-gray-200 rounded-lg p-2.5 text-sm font-medium focus:ring-primary focus:border-primary" required placeholder="Contoh: 10 atau 0.005">
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-gray-700 mb-1">Satuan</label>
@@ -419,7 +419,7 @@
                     <div class="flex gap-3 mb-3 items-start batch-item-row">
                         <div class="flex-1">
                             <label class="block text-xs font-bold text-gray-700 mb-1">Stok</label>
-                            <input type="number" name="stok_jumlah[]" class="w-full bg-gray-50 border border-gray-200 rounded-lg p-2.5 text-sm font-medium focus:ring-primary focus:border-primary" required min="1" placeholder="Jumlah">
+                            <input type="number" name="stok_jumlah[]" step="any" min="0.000001" class="w-full bg-gray-50 border border-gray-200 rounded-lg p-2.5 text-sm font-medium focus:ring-primary focus:border-primary" required placeholder="Jumlah">
                         </div>
                         <div class="flex-[1.5]">
                             <label class="block text-xs font-bold text-gray-700 mb-1">Satuan</label>
@@ -493,7 +493,7 @@
         row.innerHTML = `
             <div class="flex-1">
                 <label class="block text-xs font-bold text-gray-700 mb-1">Stok</label>
-                <input type="number" name="stok_jumlah[]" class="w-full bg-gray-50 border border-gray-200 rounded-lg p-2.5 text-sm font-medium focus:ring-primary focus:border-primary" required min="1" placeholder="Jumlah">
+                <input type="number" name="stok_jumlah[]" step="any" min="0.000001" class="w-full bg-gray-50 border border-gray-200 rounded-lg p-2.5 text-sm font-medium focus:ring-primary focus:border-primary" required placeholder="Jumlah">
             </div>
             <div class="flex-[1.5]">
                 <label class="block text-xs font-bold text-gray-700 mb-1">Satuan</label>

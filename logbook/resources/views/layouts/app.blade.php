@@ -363,18 +363,15 @@
             </div>
 
             <div class="flex items-center gap-2 sm:gap-3">
+                {{-- Portal Switcher TSTH2 Hub (Kesetaraan Lintas Modul) --}}
+                @include('partials.hub-portal-switcher', ['activePortal' => 'logbook'])
+
                 {{-- Notification Dropdown Popover (Tidak Redirect Langsung) --}}
                 @include('partials.notification-dropdown')
 
                 {{-- Profile Dropdown --}}
                 @php
-                    $topbarPhoto = Auth::user()->profile_photo;
-                    $topbarPhotoUrl = null;
-                    if ($topbarPhoto) {
-                        $topbarPhotoUrl = file_exists(public_path('storage/' . $topbarPhoto))
-                            ? asset('storage/' . $topbarPhoto)
-                            : route('storage.public', ['path' => $topbarPhoto]);
-                    }
+                    $topbarPhotoUrl = Auth::user()->profile_photo_url;
                 @endphp
                 <div class="relative" x-data="{ open: false }" @click.away="open = false">
                     <button @click="open = !open" class="flex items-center gap-2 px-2 sm:px-3 py-1.5 rounded-xl hover:bg-gray-100 transition-colors group">

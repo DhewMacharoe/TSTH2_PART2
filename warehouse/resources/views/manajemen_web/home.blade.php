@@ -37,6 +37,14 @@
         </div>
     @endif
 
+    @if ($errors->any())
+        <div class="bg-red-50 text-red-700 p-4 rounded-2xl mb-8 font-semibold border border-red-200/80 space-y-1">
+            @foreach ($errors->all() as $error)
+                <p class="text-sm flex items-center gap-1.5"><span class="material-symbols-rounded text-base">warning</span> {{ $error }}</p>
+            @endforeach
+        </div>
+    @endif
+
     <form action="{{ route('web.management.update') }}" method="POST" enctype="multipart/form-data">
         @csrf
         @method('PUT')

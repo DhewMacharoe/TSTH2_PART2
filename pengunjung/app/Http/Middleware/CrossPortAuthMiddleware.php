@@ -2,9 +2,13 @@
 
 namespace App\Http\Middleware;
 
+use App\Models\User;
+use App\Models\UserCredential;
+use App\Services\TsthUrl;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cookie;
 use Symfony\Component\HttpFoundation\Response;
 
 class CrossPortAuthMiddleware
@@ -12,12 +16,15 @@ class CrossPortAuthMiddleware
     public const SECRET = 'tsth2_shared_cross_port_secret_key_2024';
     public const COOKIE_NAME = 'tsth2_auth_token';
 
-    public static function makeToken(string $email, ?string $role = null): string
+    public static function makeToken(?string $email, ?string $role = null, ?int $userId = null, ?string $name = null, ?string $photo = null): string
     {
         $payload = [
-            'email' => $email,
-            'role'  => $role,
-            'exp'   => time() + (86400 * 7),
+            'user_id' => $userId,
+            'email'   => $email,
+            'role'    => $role,
+            'name'    => $name,
+            'photo'   => $photo,
+            'exp'     => time() + (86400 * 7),
         ];
         $json = base64_encode(json_encode($payload));
         $sig  = hash_hmac('sha256', $json, self::SECRET);
@@ -34,7 +41,7 @@ class CrossPortAuthMiddleware
             return null;
         }
         $data = json_decode(base64_decode($json), true);
-        if (!is_array($data) || empty($data['email']) || ($data['exp'] ?? 0) < time()) {
+        if (!is_array($data) || ($data['exp'] ?? 0) < time() || (empty($data['user_id']) && empty($data['email']))) {
             return null;
         }
         return $data;
@@ -42,28 +49,32 @@ class CrossPortAuthMiddleware
 
     public function handle(Request $request, Closure $next): Response
     {
-        // 1. Cek jika belum login, autentikasi otomatis lewat cookie lintas port
+        // 1. Cek jika belum login, autentikasi otomatis lewat cookie lintas port/subdomain
         if (!Auth::check()) {
-            $token = $request->cookie(self::COOKIE_NAME);
+            $token   = $request->cookie(self::COOKIE_NAME);
             $payload = self::verifyToken($token);
 
             if ($payload) {
-                $email = $payload['email'];
-                $user = \App\Models\User::where('email', $email)->first();
+                $user = null;
 
-                if (!$user) {
-                    if (str_contains($email, 'kadiv')) {
-                        $user = \App\Models\User::where('role', 'kepala_divisi')->first();
-                    } elseif (str_contains($email, 'kadep')) {
-                        $user = \App\Models\User::where('role', 'kepala_departemen')->first();
-                    } elseif (str_contains($email, 'admin')) {
-                        $user = \App\Models\User::where('role', 'admin')->first()
-                            ?: \App\Models\User::where('role', 'web_admin')->first();
-                    } elseif (str_contains($email, 'pimpinan')) {
-                        $user = \App\Models\User::where('role', 'pimpinan')->first();
-                    } elseif (str_contains($email, 'pic') || str_contains($email, 'gudang')) {
-                        $user = \App\Models\User::where('email', 'gudang@tsth2.id')->first()
-                            ?: \App\Models\User::where('email', 'pic@tsth2.id')->first();
+                if (!empty($payload['user_id'])) {
+                    $user = User::find($payload['user_id']);
+                }
+
+                if (!$user && !empty($payload['email'])) {
+                    $email = $payload['email'];
+                    $user  = User::where('email', $email)->first();
+
+                    if (!$user) {
+                        try {
+                            $userCred = UserCredential::where('email', $email)
+                                ->orWhere('username', $email)
+                                ->first();
+                            if ($userCred && $userCred->user_id) {
+                                $user = User::find($userCred->user_id);
+                            }
+                        } catch (\Throwable $e) {
+                        }
                     }
                 }
 
@@ -75,12 +86,12 @@ class CrossPortAuthMiddleware
 
         $response = $next($request);
 
-        // 2. Jika user sedang terotentikasi, pastikan cookie lintas port aktif
+        // 2. Pastikan cookie lintas portal selalu sinkron saat user terautentikasi
         if (Auth::check()) {
-            $user = Auth::user();
-            $token = self::makeToken($user->email, $user->role ?? null);
-            $domain = \App\Services\TsthUrl::cookieDomain();
-            \Illuminate\Support\Facades\Cookie::queue(self::COOKIE_NAME, $token, 60 * 24 * 7, '/', $domain, false, false);
+            $user   = Auth::user();
+            $token  = self::makeToken($user->email, $user->role ?? null, $user->id, $user->display_name ?? $user->name, $user->profile_photo ?? null);
+            $domain = TsthUrl::cookieDomain();
+            Cookie::queue(self::COOKIE_NAME, $token, 60 * 24 * 7, '/', $domain, false, false);
         }
 
         return $response;

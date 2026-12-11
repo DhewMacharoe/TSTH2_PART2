@@ -184,7 +184,7 @@ class SatuanController extends Controller
             'jenis_barang' => 'nullable|in:lapangan,lab',
             'dari_satuan'  => 'required|string',
             'ke_satuan'    => 'required|string|different:dari_satuan',
-            'multiplier'   => 'required|numeric|min:0.01'
+            'multiplier'   => 'required|numeric|gt:0'
         ]);
 
         // Tentukan jenis_barang dari input atau dari satuan_barangs kategori tersebut

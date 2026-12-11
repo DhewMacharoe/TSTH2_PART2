@@ -1,10 +1,5 @@
 @php
-    $photoUrl = null;
-    if ($user->profile_photo) {
-        $photoUrl = file_exists(public_path('storage/' . $user->profile_photo))
-            ? asset('storage/' . $user->profile_photo)
-            : route('storage.public', ['path' => $user->profile_photo]);
-    }
+    $photoUrl = $user->profile_photo_url;
 
     $roleLabel = match ($user->role) {
         'employee', 'karyawan' => 'Karyawan',

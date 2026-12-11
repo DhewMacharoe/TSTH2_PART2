@@ -46,6 +46,8 @@ class AktivitasGudangController extends Controller
 
         $stats = [
             'total'      => AktivitasGudang::count(),
+            'masuk'      => AktivitasGudang::where('tipe_mutasi', AktivitasGudang::MUTASI_MASUK)->count(),
+            'keluar'     => AktivitasGudang::where('tipe_mutasi', AktivitasGudang::MUTASI_KELUAR)->count(),
             'barang'     => AktivitasGudang::where('modul', AktivitasGudang::MODUL_BARANG)->count(),
             'permintaan' => AktivitasGudang::where('modul', AktivitasGudang::MODUL_PERMINTAAN)->count(),
             'eskalasi'   => AktivitasGudang::where('aksi', 'eskalasi')->count(),

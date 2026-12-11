@@ -3,10 +3,13 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\CrossPortAuthMiddleware;
 use App\Http\Requests\Auth\LoginRequest;
+use App\Services\TsthUrl;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cookie;
 use Illuminate\View\View;
 
 class AuthenticatedSessionController extends Controller
@@ -21,29 +24,35 @@ class AuthenticatedSessionController extends Controller
         $request->authenticate();
         $request->session()->regenerate();
 
-        $user = $request->user();
-
-        // Queue shared cross-port auth cookie (berlaku di semua port localhost)
-        \Illuminate\Support\Facades\Cookie::queue(
-            \App\Http\Middleware\CrossPortAuthMiddleware::COOKIE_NAME,
-            \App\Http\Middleware\CrossPortAuthMiddleware::makeToken($user->email, $user->role ?? null),
+        $user         = $request->user();
+        $cookieDomain = TsthUrl::cookieDomain();
+        $authCookie   = cookie(
+            CrossPortAuthMiddleware::COOKIE_NAME,
+            CrossPortAuthMiddleware::makeToken($user->email, $user->role ?? null, $user->id),
             60 * 24 * 7,
             '/',
-            null,
+            $cookieDomain,
             false,
             false
         );
 
-        // Di portal Warehouse: seluruh pengguna yang login diarahkan ke modul gudang/dasbor
+        if ($user->isWebAdmin()) {
+            return redirect()->route('sso.jump', ['portal' => 'pengunjung', 'target' => '/web-management/home'])->withCookie($authCookie);
+        }
+
+        if ($user->role === 'admin_katalog') {
+            return redirect()->route('sso.jump', ['portal' => 'katalog', 'target' => '/admin/plants'])->withCookie($authCookie);
+        }
+
         if ($user->isPicGudang() || $user->isPicLab()) {
-            return redirect()->intended(route('dasbor'));
+            return redirect()->intended(route('dasbor'))->withCookie($authCookie);
         }
 
         if ($user->role === 'pimpinan') {
-            return redirect()->intended(route('permintaan.index'));
+            return redirect()->intended(route('permintaan.index'))->withCookie($authCookie);
         }
 
-        return redirect()->intended(route('gudang'));
+        return redirect()->intended(route('gudang'))->withCookie($authCookie);
     }
 
     public function destroy(Request $request): RedirectResponse
@@ -52,9 +61,8 @@ class AuthenticatedSessionController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        \Illuminate\Support\Facades\Cookie::queue(
-            \Illuminate\Support\Facades\Cookie::forget(\App\Http\Middleware\CrossPortAuthMiddleware::COOKIE_NAME, '/', null)
-        );
+        $cookieDomain = TsthUrl::cookieDomain();
+        Cookie::queue(Cookie::forget(CrossPortAuthMiddleware::COOKIE_NAME, '/', $cookieDomain));
 
         return redirect()->route('login');
     }

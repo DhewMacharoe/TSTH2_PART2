@@ -168,12 +168,13 @@ class StockFormatter
         $uB = strtolower(trim($satuanB));
         if ($uA === $uB) return 0;
 
-        // 1. Cek aturan di tabel SatuanKonversi
+        // 1. Cek aturan di graf konversi dinamis SatuanKonversi (termasuk rantai transitif A->B->...->Z)
         try {
             $multiplier = SatuanKonversi::getMultiplier($kategori, $uA, $uB);
             if ($multiplier !== null && $multiplier > 0) {
-                if ($multiplier > 1.0) return 1;  // 1 A = >1 B -> A lebih besar
-                if ($multiplier < 1.0) return -1; // 1 A = <1 B -> B lebih besar
+                if ($multiplier > 1.0 + 1e-9) return 1;  // 1 A = >1 B -> A lebih besar
+                if ($multiplier < 1.0 - 1e-9) return -1; // 1 A = <1 B -> B lebih besar
+                return 0;
             }
         } catch (\Throwable $e) {}
 
@@ -187,9 +188,22 @@ class StockFormatter
         return strcmp($uA, $uB);
     }
 
+    public static function formatDecimal(float|int|string|null $num, int $precision = 6): string
+    {
+        $val = round((float) ($num ?? 0), $precision);
+        if (abs($val) < pow(10, -$precision)) {
+            return '0';
+        }
+        $formatted = number_format($val, $precision, '.', '');
+        if (str_contains($formatted, '.')) {
+            $formatted = rtrim(rtrim($formatted, '0'), '.');
+        }
+        return $formatted === '-0' ? '0' : $formatted;
+    }
+
     /**
      * Format informasi stok berdasarkan kumpulan unit:
-     * Jika hanya 1 satuan: e.g. "500 Bibit"
+     * Jika hanya 1 satuan: e.g. "500 Bibit", "98.5 Karung", atau "0.005 ml"
      * Jika > 1 satuan: e.g. "2 Kilo+" dengan rincian "2 Kilo, 7 Gram"
      */
     public static function formatStockInfo(array $unitStocks, ?string $kategori = null, ?string $fallbackSatuan = 'Unit'): array
@@ -197,16 +211,12 @@ class StockFormatter
         $positive = [];
         foreach ($unitStocks as $satuan => $qty) {
             $satuanClean = trim((string)$satuan);
-            if ((float)$qty > 0 && $satuanClean !== '') {
-                $positive[$satuanClean] = (float)$qty;
+            if ((float)$qty > 1e-9 && $satuanClean !== '') {
+                $positive[$satuanClean] = round((float)$qty, 6);
             }
         }
 
-        $formatNumber = function($num) {
-            return (float)$num == (int)$num
-                ? (string)(int)$num
-                : rtrim(rtrim(number_format((float)$num, 2, '.', ''), '0'), '.');
-        };
+        $formatNumber = fn ($num) => self::formatDecimal($num, 6);
 
         // Kasus stok kosong / 0
         if (empty($positive)) {
@@ -274,7 +284,7 @@ class StockFormatter
                 foreach ($details as $item) {
                     $stok   = (float) ($item['stok'] ?? 0);
                     $satuan = trim($item['satuan'] ?? '');
-                    if ($stok > 0 && $satuan !== '') {
+                    if ($stok > 1e-9 && $satuan !== '') {
                         $key = strtolower($satuan);
                         $grouped[$key] = ($grouped[$key] ?? 0) + $stok;
                     }
@@ -285,7 +295,7 @@ class StockFormatter
             } else {
                 $stok   = (float) ($batch->stok ?? 0);
                 $satuan = trim($batch->satuan ?? '');
-                if ($stok > 0 && $satuan !== '') {
+                if ($stok > 1e-9 && $satuan !== '') {
                     $key = strtolower($satuan);
                     $grouped[$key] = ($grouped[$key] ?? 0) + $stok;
                 }
@@ -311,7 +321,7 @@ class StockFormatter
             foreach ($details as $item) {
                 $stok   = (float) ($item['stok'] ?? 0);
                 $satuan = trim($item['satuan'] ?? '');
-                if ($stok > 0 && $satuan !== '') {
+                if ($stok > 1e-9 && $satuan !== '') {
                     $key = strtolower($satuan);
                     $grouped[$key] = ($grouped[$key] ?? 0) + $stok;
                 }
@@ -321,7 +331,7 @@ class StockFormatter
             }
         } else {
             $stok = (float) ($batch->stok ?? 0);
-            if ($stok > 0 && $batch->satuan) {
+            if ($stok > 1e-9 && $batch->satuan) {
                 $key = strtolower(trim($batch->satuan));
                 $grouped[$key] = $stok;
             }

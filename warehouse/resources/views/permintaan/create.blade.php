@@ -151,10 +151,12 @@
                     <label class="block text-sm font-bold text-gray-700 mb-2" for="jumlah">
                         Jumlah <span class="text-red-500">*</span>
                     </label>
-                    <input type="number" name="jumlah" id="jumlah" min="1"
+                    <input type="number" name="jumlah" id="jumlah" step="any" min="0.000001"
                         value="{{ old('jumlah', 1) }}"
+                        placeholder="Contoh: 2 atau 0.005"
                         class="w-full bg-white border border-gray-200 text-gray-900 rounded-xl focus:ring-2 focus:ring-primary/30 focus:border-primary p-3 font-medium shadow-sm transition-all"
                         required>
+                    <p id="jumlahMaxHint" class="text-xs text-gray-500 mt-1 hidden"></p>
                 </div>
                 <div>
                     <label class="block text-sm font-bold text-gray-700 mb-2" for="satuan_diminta">
@@ -209,9 +211,35 @@
 
 @push('scripts')
 <script>
-// Data satuan & kondisi per kategori (dari server)
+// Data satuan, kondisi, & graf konversi transitif per kategori (dari server)
 const satuanByKategori = @json($satuanByKategori);
 const kondisiByKategori = @json($kondisiByKategori);
+const konversiGraphs = @json($konversiGraphs ?? []);
+
+function findMultiplierBFS(kategori, fromUnit, toUnit) {
+    const f = String(fromUnit || '').trim().toLowerCase();
+    const t = String(toUnit || '').trim().toLowerCase();
+    if (!f || !t) return null;
+    if (f === t) return 1.0;
+
+    const graph = konversiGraphs[kategori] || {};
+    if (graph[f]) {
+        const queue = [[f, 1.0]];
+        const visited = { [f]: true };
+        while (queue.length > 0) {
+            const [curr, acc] = queue.shift();
+            const neighbors = graph[curr] || {};
+            for (const [next, weight] of Object.entries(neighbors)) {
+                if (visited[next]) continue;
+                const nextMult = acc * parseFloat(weight);
+                if (next === t) return nextMult;
+                visited[next] = true;
+                queue.push([next, nextMult]);
+            }
+        }
+    }
+    return null;
+}
 
 // Data barang (id → {kategori, batches stok info})
 @php
@@ -273,7 +301,7 @@ function onWarehouseChanged(target) {
         const j = opt.getAttribute('data-jenis') || 'lapangan';
         if (target === 'all' || j === target) {
             opt.hidden = false;
-            opt.disabled = parseInt(opt.getAttribute('data-stok') || 0) <= 0;
+            opt.disabled = parseFloat(opt.getAttribute('data-stok') || 0) <= 0;
             if (opt.value === barangSelect.value) selectedStillValid = true;
         } else {
             opt.hidden = true;
@@ -361,29 +389,40 @@ barangSelect.addEventListener('change', function() {
 satuanSelect.addEventListener('change', function() {
     const id = barangSelect.value;
     const barang = barangData[id];
+    const hint = document.getElementById('jumlahMaxHint');
     if (!barang) return;
 
     const selectedSatuan = this.value;
     let totalStok = 0;
-    
+
     barang.batches.forEach(b => {
-        if (b.satuan.toLowerCase() === selectedSatuan.toLowerCase()) {
-            totalStok += b.stok;
+        const mult = findMultiplierBFS(barang.kategori, b.satuan, selectedSatuan);
+        if (mult !== null && mult > 0) {
+            totalStok += parseFloat(b.stok || 0) * mult;
+        } else if (b.satuan.toLowerCase() === selectedSatuan.toLowerCase()) {
+            totalStok += parseFloat(b.stok || 0);
         }
     });
 
+    totalStok = Math.round(totalStok * 1000000) / 1000000;
     const jumlahInput = document.getElementById('jumlah');
     if (totalStok > 0) {
         jumlahInput.max = totalStok;
+        if (hint) {
+            hint.textContent = `Maksimal dapat diminta: ${totalStok} ${selectedSatuan.toUpperCase()}`;
+            hint.classList.remove('hidden');
+        }
     } else {
         jumlahInput.removeAttribute('max');
+        if (hint) hint.classList.add('hidden');
     }
 });
 
-// Mencegah input jumlah melebihi max
+// Mencegah input jumlah melebihi max (mendukung angka pecahan / desimal kimia)
 document.getElementById('jumlah').addEventListener('input', function() {
-    let max = parseInt(this.max);
-    if (max && parseInt(this.value) > max) {
+    let max = parseFloat(this.max);
+    let val = parseFloat(this.value);
+    if (!isNaN(max) && max > 0 && !isNaN(val) && val > max + 1e-9) {
         this.value = max;
     }
 });

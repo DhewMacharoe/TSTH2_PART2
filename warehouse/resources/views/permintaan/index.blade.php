@@ -257,10 +257,14 @@
                                 <span class="md:hidden font-bold text-gray-400 text-xs">Barang</span>
                                 <div>
                                     <strong class="text-gray-900 block text-sm">{{ $req->barang->nama_barang }}</strong>
-                                    <span class="text-xs font-bold text-primary">{{ $req->jumlah }}
+                                    <span class="text-xs font-bold text-primary">{{ \App\Services\StockFormatter::formatDecimal($req->jumlah) }}
                                         {{ strtoupper($req->satuan_diminta ?? 'unit') }}</span>
                                     @if ($req->is_habis_pakai_saat_lapor)
                                         <span class="block text-xs text-orange-500 font-semibold inline-flex items-center gap-1"><span class="material-symbols-rounded text-xs">local_fire_department</span> Habis pakai</span>
+                                    @elseif((float)$req->jumlah_dikembalikan > 0)
+                                        <span class="block text-xs text-teal-700 font-semibold mt-0.5">
+                                            Kembali: {{ \App\Services\StockFormatter::formatDecimal($req->jumlah_dikembalikan) }} {{ strtoupper($req->satuan_dikembalikan ?: $req->satuan_diminta) }}
+                                        </span>
                                     @endif
                                     {{-- Badge Jenis Barang --}}
                                     @if($req->jenis_barang === 'lab')
@@ -281,6 +285,12 @@
                             </td>
                             <td
                                 class="flex flex-col md:table-cell px-0 md:px-5 py-2 md:py-4 border-b border-gray-50 md:border-none whitespace-normal min-w-[180px]">
+                                @if ($req->alasan_penolakan_pengembalian)
+                                    <div class="mb-2 p-2 bg-rose-50 border border-rose-200 rounded-lg">
+                                        <span class="text-xs font-bold text-rose-700 flex items-center gap-1"><span class="material-symbols-rounded text-xs">report</span> Bukti Pengembalian Ditolak:</span>
+                                        <span class="text-xs text-rose-800">{{ Str::limit($req->alasan_penolakan_pengembalian, 120) }}</span>
+                                    </div>
+                                @endif
                                 @if ($req->catatan_pic)
                                     <div class="mb-2 p-2 bg-blue-50 border border-blue-100 rounded-lg">
                                         <span class="text-xs font-bold text-blue-700 flex items-center gap-1"><span class="material-symbols-rounded text-xs">assignment</span> Catatan PIC:</span>
@@ -379,7 +389,7 @@
                                                 <span class="material-symbols-rounded text-xs">calendar_today</span> Jadwalkan Ulang
                                             </button>
                                         @endif
-                                        {{-- PIC: Verifikasi Pengembalian --}}
+                                        {{-- PIC: Verifikasi atau Tolak Bukti Pengembalian --}}
                                         @if ($req->status === 'Menunggu Verifikasi Pengembalian')
                                             <form action="{{ route('permintaan.status.update', $req->id) }}" method="POST"
                                                 onsubmit="return confirm('Verifikasi pengembalian barang?');">
@@ -390,6 +400,11 @@
                                                     <span class="material-symbols-rounded text-xs">check_circle</span> Verifikasi Kembali
                                                 </button>
                                             </form>
+                                            <button type="button"
+                                                onclick="openModalRejectReturn({{ $req->id }}, '{{ addslashes($req->user->name) }}', '{{ addslashes($req->barang->nama_barang) }}')"
+                                                class="w-full px-3 py-1.5 bg-rose-500 text-white rounded-lg hover:bg-rose-600 text-xs font-semibold shadow-sm transition-colors inline-flex items-center justify-center gap-1">
+                                                <span class="material-symbols-rounded text-xs">cancel</span> Tolak Bukti
+                                            </button>
                                         @endif
                                         {{-- PIC: Selesaikan (hanya setelah barang dikembalikan) --}}
                                         @if ($req->status === 'Barang Dikembalikan')
@@ -457,7 +472,7 @@
                                         {{-- Requester: Lapor Penggunaan Barang --}}
                                         @if ($req->status === 'Barang Diambil')
                                             <button type="button"
-                                                onclick="openModalReturn({{ $req->id }}, '{{ addslashes($req->barang->nama_barang) }}', {{ $req->jumlah }}, '{{ addslashes($req->barang->kategori ?? '') }}')"
+                                                onclick="openModalReturn({{ $req->id }}, '{{ addslashes($req->barang->nama_barang) }}', {{ (float)$req->jumlah }}, '{{ addslashes($req->barang->kategori ?? '') }}', '{{ addslashes(strtolower($req->satuan_diminta ?? 'unit')) }}')"
                                                 class="w-full px-3 py-1.5 bg-teal-500 text-white rounded-lg hover:bg-teal-600 text-xs font-bold shadow-sm transition-colors inline-flex items-center justify-center gap-1">
                                                 <span class="material-symbols-rounded text-xs">sync</span> Lapor Selesai / Kembali
                                             </button>
@@ -880,9 +895,17 @@
                                 <label class="block text-sm font-bold text-gray-700 mb-2" for="jumlah_dikembalikan">
                                     Jumlah Dikembalikan / Sisa <span class="text-red-500">*</span>
                                 </label>
-                                <input type="number" name="jumlah_dikembalikan" id="jumlah_dikembalikan"
-                                    class="w-full bg-white border border-gray-200 text-gray-900 rounded-xl focus:ring-2 focus:ring-primary/30 focus:border-primary p-3 font-medium shadow-sm"
-                                    min="1" required>
+                                <div class="grid grid-cols-5 gap-2">
+                                    <input type="number" name="jumlah_dikembalikan" id="jumlah_dikembalikan"
+                                        step="any" min="0.000001"
+                                        placeholder="Contoh: 5 atau 0.5"
+                                        class="col-span-3 w-full bg-white border border-gray-200 text-gray-900 rounded-xl focus:ring-2 focus:ring-primary/30 focus:border-primary p-3 font-medium shadow-sm"
+                                        required>
+                                    <select name="satuan_dikembalikan" id="satuan_dikembalikan"
+                                        class="col-span-2 w-full bg-white border border-gray-200 text-gray-900 rounded-xl focus:ring-2 focus:ring-primary/30 focus:border-primary p-3 font-bold text-sm shadow-sm">
+                                    </select>
+                                </div>
+                                <p id="returnConversionHint" class="text-xs text-teal-700 font-semibold mt-1.5"></p>
                             </div>
 
                             <div>
@@ -1041,6 +1064,57 @@
                     </div>
                 </div>
             </form>
+        </div>
+    </div>
+
+    {{-- ══════════════════════════════════════════════════════════ --}}
+    {{-- MODAL: PIC Tolak Bukti Pengembalian                       --}}
+    {{-- ══════════════════════════════════════════════════════════ --}}
+    <div id="modalRejectReturn"
+        class="fixed inset-0 bg-gray-900/50 backdrop-blur-sm z-[60] hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden transform transition-all duration-300">
+            <div class="p-6 border-b border-gray-100 flex items-center justify-between bg-gradient-to-r from-rose-50 to-red-50">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 bg-rose-100 rounded-xl flex items-center justify-center shadow-inner">
+                        <span class="material-symbols-rounded text-2xl text-rose-600">cancel</span>
+                    </div>
+                    <h2 class="text-xl font-bold text-gray-900">Tolak Bukti Pengembalian</h2>
+                </div>
+                <button type="button"
+                    class="w-8 h-8 flex items-center justify-center text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+                    onclick="closeModal('modalRejectReturn')">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <div class="p-6">
+                <div class="mb-4 p-4 bg-rose-50/60 border border-rose-100 rounded-xl text-sm space-y-1">
+                    <div><span class="text-xs font-bold text-gray-500 uppercase">Pemohon:</span> <strong id="reject_return_pemohon" class="text-gray-900"></strong></div>
+                    <div><span class="text-xs font-bold text-gray-500 uppercase">Barang:</span> <strong id="reject_return_barang" class="text-rose-700"></strong></div>
+                </div>
+                <form id="formRejectReturn" method="POST">
+                    @csrf @method('PUT')
+                    <input type="hidden" name="action" value="reject_return">
+                    <div class="mb-4">
+                        <label class="block text-sm font-bold text-gray-700 mb-2" for="alasan_penolakan_pengembalian">
+                            Alasan Penolakan Bukti Pengembalian <span class="text-red-500">*</span>
+                        </label>
+                        <textarea name="alasan_penolakan_pengembalian" id="alasan_penolakan_pengembalian" rows="3"
+                            placeholder="Jelaskan ketidaksesuaian foto, jumlah, atau kondisi pengembalian agar pemohon mengunggah ulang..."
+                            class="w-full bg-white border border-gray-200 text-gray-900 rounded-xl focus:ring-2 focus:ring-rose-500/30 focus:border-rose-500 p-3 font-medium shadow-sm resize-none"
+                            required></textarea>
+                    </div>
+                    <div class="flex justify-end gap-3">
+                        <button type="button" onclick="closeModal('modalRejectReturn')"
+                            class="px-4 py-2.5 text-gray-600 bg-gray-100 hover:bg-gray-200 rounded-xl font-bold transition-colors text-sm">Batal</button>
+                        <button type="submit"
+                            class="px-5 py-2.5 text-white bg-rose-600 hover:bg-rose-700 rounded-xl font-bold transition-colors shadow-md shadow-rose-500/20 text-sm inline-flex items-center gap-1.5">
+                            <span class="material-symbols-rounded text-base">cancel</span> Tolak &amp; Minta Kirim Ulang
+                        </button>
+                    </div>
+                </form>
+            </div>
         </div>
     </div>
 
@@ -1742,8 +1816,68 @@
             modal.classList.add('flex');
         }
 
-        // Kondisi per kategori dari server (untuk modal pengembalian dinamis)
+        // Kondisi, satuan, & graf konversi per kategori dari server (untuk modal pengembalian dinamis)
         const kondisiByKategori = @json($kondisiByKategori);
+        const satuanByKategoriReturn = @json($satuanByKategori ?? []);
+        const konversiGraphsReturn = @json($konversiGraphs ?? []);
+        let currentReturnState = { kategori: '', baseMax: 0, baseUnit: 'unit' };
+
+        function findReturnMultiplierBFS(kategori, fromUnit, toUnit) {
+            const f = String(fromUnit || '').trim().toLowerCase();
+            const t = String(toUnit || '').trim().toLowerCase();
+            if (!f || !t) return null;
+            if (f === t) return 1.0;
+            const graph = konversiGraphsReturn[kategori] || {};
+            if (!graph[f]) return null;
+            const queue = [[f, 1.0]];
+            const visited = { [f]: true };
+            while (queue.length > 0) {
+                const [curr, acc] = queue.shift();
+                for (const [next, weight] of Object.entries(graph[curr] || {})) {
+                    if (visited[next]) continue;
+                    const mult = acc * parseFloat(weight);
+                    if (next === t) return mult;
+                    visited[next] = true;
+                    queue.push([next, mult]);
+                }
+            }
+            return null;
+        }
+
+        function updateReturnConversionHint() {
+            const jumlahInput = document.getElementById('jumlah_dikembalikan');
+            const satuanSelect = document.getElementById('satuan_dikembalikan');
+            const hintEl = document.getElementById('returnConversionHint');
+            if (!jumlahInput || !satuanSelect || !hintEl) return;
+
+            const chosenUnit = (satuanSelect.value || currentReturnState.baseUnit).toLowerCase();
+            const multToBase = findReturnMultiplierBFS(currentReturnState.kategori, chosenUnit, currentReturnState.baseUnit) ?? (chosenUnit === currentReturnState.baseUnit ? 1.0 : null);
+
+            if (multToBase && multToBase > 0) {
+                const maxInChosen = Math.round((currentReturnState.baseMax / multToBase) * 1000000) / 1000000;
+                jumlahInput.max = maxInChosen;
+                const val = parseFloat(jumlahInput.value || 0);
+                const eqBase = Math.round((val * multToBase) * 1000000) / 1000000;
+                if (chosenUnit !== currentReturnState.baseUnit && val > 0) {
+                    hintEl.textContent = `Setara ${eqBase} ${currentReturnState.baseUnit.toUpperCase()} (maksimal kembali: ${maxInChosen} ${chosenUnit.toUpperCase()})`;
+                } else {
+                    hintEl.textContent = `Maksimal dapat dikembalikan: ${maxInChosen} ${chosenUnit.toUpperCase()}`;
+                }
+            } else {
+                jumlahInput.max = currentReturnState.baseMax;
+                hintEl.textContent = `Maksimal dapat dikembalikan: ${currentReturnState.baseMax} ${currentReturnState.baseUnit.toUpperCase()}`;
+            }
+        }
+
+        function openModalRejectReturn(id, pemohon, barang) {
+            document.getElementById('formRejectReturn').action = `/permintaan/${id}/status`;
+            document.getElementById('reject_return_pemohon').textContent = pemohon;
+            document.getElementById('reject_return_barang').textContent = barang;
+            document.getElementById('alasan_penolakan_pengembalian').value = '';
+            const modal = document.getElementById('modalRejectReturn');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
 
         function goToReturnStep1() {
             const step1 = document.getElementById('returnStep1');
@@ -1769,10 +1903,12 @@
             if (isHabis) {
                 summaryStatusText = 'Status: Barang Habis Total (0 sisa)';
             } else {
-                const jumlah = parseInt(jumlahInput.value);
-                const max = parseInt(jumlahInput.max);
-                if (isNaN(jumlah) || jumlah < 1 || (max && jumlah > max)) {
-                    alert(`Masukkan jumlah pengembalian yang valid (antara 1 sampai ${max || 'maksimal'}).`);
+                const jumlah = parseFloat(jumlahInput.value);
+                const max = parseFloat(jumlahInput.max);
+                const satuanSel = document.getElementById('satuan_dikembalikan');
+                const unitText = satuanSel && satuanSel.value ? satuanSel.value.toUpperCase() : 'UNIT';
+                if (isNaN(jumlah) || jumlah <= 0 || (max && jumlah > max + 1e-6)) {
+                    alert(`Masukkan jumlah pengembalian yang valid (lebih dari 0 sampai ${max || 'maksimal'} ${unitText}).`);
                     jumlahInput.focus();
                     return;
                 }
@@ -1785,7 +1921,7 @@
 
                 const selectedOption = kondisiInput.options[kondisiInput.selectedIndex];
                 const label = selectedOption ? selectedOption.textContent : kondisiInput.value;
-                summaryStatusText = `Dikembalikan: ${jumlah} unit — ${label}`;
+                summaryStatusText = `Dikembalikan: ${jumlah} ${unitText} — ${label}`;
             }
 
             document.getElementById('returnSummaryBarang').textContent = barangName;
@@ -1804,12 +1940,48 @@
             if (title) title.innerHTML = '<span class="material-symbols-rounded text-lg align-middle mr-1.5 text-emerald-600">photo_camera</span><span>Ambil Foto Bukti Pengembalian</span>';
         }
 
-        function openModalReturn(id, barang, maxJumlah, kategori) {
+        function openModalReturn(id, barang, maxJumlah, kategori, baseSatuan = 'unit') {
             document.getElementById('formReturn').action = `/permintaan/${id}/status`;
             document.getElementById('return_barang_name').textContent = barang;
 
-            document.getElementById('jumlah_dikembalikan').max = maxJumlah;
-            document.getElementById('jumlah_dikembalikan').value = maxJumlah;
+            const normalizedBase = String(baseSatuan || 'unit').toLowerCase();
+            currentReturnState = { kategori: kategori || '', baseMax: parseFloat(maxJumlah || 0), baseUnit: normalizedBase };
+
+            const satuanSel = document.getElementById('satuan_dikembalikan');
+            if (satuanSel) {
+                satuanSel.innerHTML = '';
+                const candidates = new Set([normalizedBase]);
+                const graph = konversiGraphsReturn[kategori] || {};
+                if (graph[normalizedBase]) {
+                    // Kumpulkan seluruh satuan yang terhubung transitif
+                    const q = [normalizedBase];
+                    const seen = new Set([normalizedBase]);
+                    while (q.length > 0) {
+                        const c = q.shift();
+                        Object.keys(graph[c] || {}).forEach(n => {
+                            if (!seen.has(n)) {
+                                seen.add(n);
+                                candidates.add(n);
+                                q.push(n);
+                            }
+                        });
+                    }
+                }
+                candidates.forEach(u => {
+                    const o = document.createElement('option');
+                    o.value = u;
+                    o.textContent = u.toUpperCase();
+                    if (u === normalizedBase) o.selected = true;
+                    satuanSel.appendChild(o);
+                });
+                satuanSel.onchange = updateReturnConversionHint;
+            }
+
+            const jumlahInput = document.getElementById('jumlah_dikembalikan');
+            jumlahInput.max = currentReturnState.baseMax;
+            jumlahInput.value = currentReturnState.baseMax;
+            jumlahInput.oninput = updateReturnConversionHint;
+            updateReturnConversionHint();
 
             // Populate condition options dynamically based on item category
             const sel = document.getElementById('kondisi_pengembalian');
@@ -1874,7 +2046,7 @@
         }
 
         // Close modal on backdrop click
-        ['modalApprove', 'modalPickup', 'modalReturn', 'modalReschedule'].forEach(id => {
+        ['modalApprove', 'modalPickup', 'modalReturn', 'modalReschedule', 'modalRejectReturn'].forEach(id => {
             const el = document.getElementById(id);
             if (el) {
                 el.addEventListener('click', function(e) {
@@ -1886,7 +2058,7 @@
         // Close on Escape key and cleanup camera
         document.addEventListener('keydown', function(e) {
             if (e.key === 'Escape') {
-                ['modalApprove', 'modalPickup', 'modalReturn', 'modalReschedule'].forEach(closeModal);
+                ['modalApprove', 'modalPickup', 'modalReturn', 'modalReschedule', 'modalRejectReturn'].forEach(closeModal);
             }
         });
 

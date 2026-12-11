@@ -36,8 +36,12 @@
         <!-- Login Card -->
         <div class="bg-white rounded-2xl shadow-2xl border border-white/20 p-6 sm:p-8">
             <div class="mb-6">
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-800 mb-2.5">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-600"></span>
+                    SSO Terpadu · TSTH2 Hub
+                </span>
                 <h1 class="text-xl sm:text-2xl font-extrabold text-gray-900 tracking-tight">Masuk ke Akun Anda</h1>
-                <p class="text-gray-500 mt-1 text-sm">Masukkan email dan kata sandi yang terdaftar.</p>
+                <p class="text-gray-500 mt-1 text-sm">Gunakan <strong>email atau username</strong> untuk mengakses Portal Web, Logbook, Warehouse, dan Katalog.</p>
             </div>
 
             @if (session('status'))
@@ -52,7 +56,7 @@
                     <span class="material-symbols-rounded text-red-600 text-lg shrink-0 mt-0.5">error</span>
                     <div>
                         <p class="font-bold">Gagal Masuk</p>
-                        <p class="text-xs text-red-700 mt-0.5">Email atau kata sandi tidak sesuai. Silakan periksa kembali.</p>
+                        <p class="text-xs text-red-700 mt-0.5">{{ $errors->first('login') ?: ($errors->first('email') ?: 'Email/username atau kata sandi tidak sesuai. Silakan periksa kembali.') }}</p>
                     </div>
                 </div>
             @endif
@@ -60,19 +64,19 @@
             <form id="loginForm" method="POST" action="{{ route('login') }}" class="space-y-4">
                 @csrf
 
-                <!-- Email -->
+                <!-- Email atau Username -->
                 <div>
-                    <label for="email" class="block text-sm font-bold text-gray-700 mb-1.5">Alamat Email</label>
+                    <label for="login" class="block text-sm font-bold text-gray-700 mb-1.5">Email atau Username</label>
                     <div class="relative">
-                        <span class="material-symbols-rounded absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" style="font-size: 20px;">mail</span>
-                        <input id="email" type="email" name="email" value="{{ old('email') }}" required autofocus autocomplete="email"
-                            class="w-full py-3 rounded-xl border border-gray-300 text-gray-900 font-medium bg-gray-50 focus:bg-white focus:outline-none focus:border-emerald-800 focus:ring-4 focus:ring-emerald-700/15 transition-all @error('email') border-red-500 bg-red-50/40 @enderror"
+                        <span class="material-symbols-rounded absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" style="font-size: 20px;">person</span>
+                        <input id="login" type="text" name="login" value="{{ old('login', old('email')) }}" required autofocus autocomplete="username"
+                            class="w-full py-3 rounded-xl border border-gray-300 text-gray-900 font-medium bg-gray-50 focus:bg-white focus:outline-none focus:border-emerald-800 focus:ring-4 focus:ring-emerald-700/15 transition-all @if($errors->has('login') || $errors->has('email')) border-red-500 bg-red-50/40 @endif"
                             style="padding-left: 2.75rem; padding-right: 1rem;"
-                            placeholder="nama@tsth2.id">
+                            placeholder="Masukkan email atau username Anda">
                     </div>
-                    @error('email')
-                        <p class="mt-1.5 text-xs text-red-600 font-semibold">{{ $message }}</p>
-                    @enderror
+                    @if($errors->has('login') || $errors->has('email'))
+                        <p class="mt-1.5 text-xs text-red-600 font-semibold">{{ $errors->first('login') ?: $errors->first('email') }}</p>
+                    @endif
                 </div>
 
                 <!-- Password -->

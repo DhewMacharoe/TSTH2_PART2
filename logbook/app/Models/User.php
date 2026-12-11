@@ -197,6 +197,24 @@ class User extends Authenticatable
         return $this->name ?? 'User';
     }
 
+    public function getProfilePhotoUrlAttribute(): ?string
+    {
+        $photo = trim((string) ($this->profile_photo ?? ''));
+        if ($photo === '') {
+            return null;
+        }
+        if (str_starts_with($photo, 'http://') || str_starts_with($photo, 'https://')) {
+            return $photo;
+        }
+        if (str_starts_with($photo, 'filebase:')) {
+            return \App\Services\TsthUrl::pengunjung('/user-avatar/' . $this->id);
+        }
+        $clean = ltrim($photo, '/');
+        return file_exists(public_path('storage/' . $clean))
+            ? asset('storage/' . $clean)
+            : route('storage.public', ['path' => $clean]);
+    }
+
     public function getDisplayInitialAttribute(): string
     {
         if (in_array($this->role, ['web_admin', 'admin'])) {

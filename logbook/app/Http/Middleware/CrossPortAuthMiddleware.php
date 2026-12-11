@@ -22,12 +22,16 @@ class CrossPortAuthMiddleware
     public static function makeToken(
         ?string $email,
         ?string $role = null,
-        ?int $userId = null
+        ?int $userId = null,
+        ?string $name = null,
+        ?string $photo = null
     ): string {
         $payload = [
             'user_id' => $userId,
             'email'   => $email,
             'role'    => $role,
+            'name'    => $name,
+            'photo'   => $photo,
             'exp'     => time() + (86400 * 7),
         ];
 
@@ -115,7 +119,9 @@ class CrossPortAuthMiddleware
             $token = self::makeToken(
                 $user->email,
                 $user->role ?? null,
-                $user->id
+                $user->id,
+                $user->display_name ?? $user->name,
+                $user->profile_photo ?? null
             );
 
             $domain = \App\Services\TsthUrl::cookieDomain();

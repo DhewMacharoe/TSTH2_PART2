@@ -110,21 +110,58 @@
                 </div>
             </div>
 
-            <!-- Profile & Actions Right -->
-            <div style="display: flex; align-items: center; gap: 1rem;">
-                {{-- Bell Notification --}}
-                <div style="width: 2.25rem; height: 2.25rem; border-radius: 0.75rem; background: #f3f4f6; display: flex; align-items: center; justify-content: center; color: #4b5563; cursor: pointer;">
-                    <span class="material-symbols-rounded">notifications</span>
+            <!-- Profile & Portal Hub Actions Right -->
+            @php
+                $katalogName  = session('admin_user_name', auth()->user()->name ?? 'Admin Katalog');
+                $katalogRole  = strtoupper(str_replace('_', ' ', session('admin_user_role', 'ADMIN KATALOG')));
+                $katalogRawPhoto = session('admin_user_photo', auth()->user()->profile_photo ?? null);
+                $katalogPhotoUrl = null;
+                if ($katalogRawPhoto) {
+                    $cleanPhoto = ltrim((string) $katalogRawPhoto, '/');
+                    if (str_starts_with($cleanPhoto, 'http://') || str_starts_with($cleanPhoto, 'https://')) {
+                        $katalogPhotoUrl = $cleanPhoto;
+                    } elseif (str_starts_with($cleanPhoto, 'filebase:')) {
+                        $katalogPhotoUrl = route('filebase.show', ['path' => substr($cleanPhoto, strlen('filebase:'))]);
+                    } else {
+                        $katalogPhotoUrl = \App\Services\TsthUrl::logbook('/files/' . $cleanPhoto);
+                    }
+                }
+                $katalogInitial = strtoupper(substr($katalogName, 0, 1)) ?: 'K';
+            @endphp
+            <div style="display: flex; align-items: center; gap: 0.75rem;">
+                {{-- Portal Switcher Lintas Modul TSTH2 Hub --}}
+                <div style="position: relative;">
+                    <button type="button" onclick="const m=document.getElementById('katalogHubMenu'); m.style.display=(m.style.display==='block'?'none':'block');"
+                        style="display: inline-flex; align-items: center; gap: 6px; padding: 0.45rem 0.75rem; border-radius: 0.75rem; background: #f3f4f6; border: 1px solid #e5e7eb; font-size: 0.75rem; font-weight: 700; color: #1f2937; cursor: pointer;">
+                        <span class="material-symbols-rounded" style="font-size: 18px; color: #054439;">apps</span>
+                        <span>TSTH2 Hub</span>
+                    </button>
+                    <div id="katalogHubMenu" style="display: none; position: absolute; right: 0; top: calc(100% + 0.5rem); width: 15.5rem; background: #ffffff; border: 1px solid #e5e7eb; border-radius: 0.9rem; box-shadow: 0 16px 32px rgba(0,0,0,0.12); padding: 0.5rem; z-index: 80;">
+                        <div style="padding: 0.4rem 0.6rem; border-bottom: 1px solid #f1f5f9; font-size: 11px; font-weight: 800; color: #054439;">Ekosistem TSTH2 Hub</div>
+                        <a href="{{ route('sso.jump', ['portal' => 'pengunjung', 'target' => '/']) }}" style="display: flex; align-items: center; gap: 8px; padding: 0.5rem 0.6rem; border-radius: 0.5rem; font-size: 0.78rem; font-weight: 600; color: #374151; text-decoration: none;">Portal Web Utama</a>
+                        <a href="{{ route('sso.jump', ['portal' => 'logbook', 'target' => '/dashboard']) }}" style="display: flex; align-items: center; gap: 8px; padding: 0.5rem 0.6rem; border-radius: 0.5rem; font-size: 0.78rem; font-weight: 600; color: #374151; text-decoration: none;">Logbook &amp; Kinerja</a>
+                        <a href="{{ route('sso.jump', ['portal' => 'warehouse', 'target' => '/gudang']) }}" style="display: flex; align-items: center; gap: 8px; padding: 0.5rem 0.6rem; border-radius: 0.5rem; font-size: 0.78rem; font-weight: 600; color: #374151; text-decoration: none;">Warehouse &amp; Lab</a>
+                        <a href="{{ route('sso.jump', ['portal' => 'logbook', 'target' => '/profile/show']) }}" style="display: flex; align-items: center; gap: 8px; padding: 0.5rem 0.6rem; border-radius: 0.5rem; font-size: 0.78rem; font-weight: 700; color: #054439; text-decoration: none; border-top: 1px solid #f1f5f9; margin-top: 0.25rem; padding-top: 0.55rem;">Profil &amp; Foto Saya</a>
+                    </div>
                 </div>
 
                 {{-- User Profile --}}
                 <div style="display: flex; align-items: center; gap: 0.75rem; padding: 0.35rem 0.75rem; border-radius: 0.75rem; background: #f9fafb; border: 1px solid #e5e7eb;">
-                    <div style="width: 2.25rem; height: 2.25rem; border-radius: 50%; background: linear-gradient(135deg, #164E3F 0%, #0d382d 100%); display: flex; align-items: center; justify-content: center; color: #ffffff; font-weight: 800; font-size: 0.85rem; box-shadow: 0 1px 2px rgba(0,0,0,0.1);">
-                        K
-                    </div>
+                    @if($katalogPhotoUrl)
+                        <img src="{{ $katalogPhotoUrl }}" alt="{{ $katalogName }}"
+                             style="width: 2.25rem; height: 2.25rem; border-radius: 50%; object-fit: cover; border: 1px solid #d1d5db;"
+                             onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                        <div style="width: 2.25rem; height: 2.25rem; border-radius: 50%; background: linear-gradient(135deg, #164E3F 0%, #0d382d 100%); display: none; align-items: center; justify-content: center; color: #ffffff; font-weight: 800; font-size: 0.85rem; box-shadow: 0 1px 2px rgba(0,0,0,0.1);">
+                            {{ $katalogInitial }}
+                        </div>
+                    @else
+                        <div style="width: 2.25rem; height: 2.25rem; border-radius: 50%; background: linear-gradient(135deg, #164E3F 0%, #0d382d 100%); display: flex; align-items: center; justify-content: center; color: #ffffff; font-weight: 800; font-size: 0.85rem; box-shadow: 0 1px 2px rgba(0,0,0,0.1);">
+                            {{ $katalogInitial }}
+                        </div>
+                    @endif
                     <div style="text-align: left;">
-                        <div style="font-size: 0.875rem; font-weight: 700; color: #1f2937; line-height: 1;">Admin Katalog</div>
-                        <div style="font-size: 10px; color: #6b7280; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 3px;">ADMIN KATALOG</div>
+                        <div style="font-size: 0.875rem; font-weight: 700; color: #1f2937; line-height: 1;">{{ $katalogName }}</div>
+                        <div style="font-size: 10px; color: #6b7280; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; margin-top: 3px;">{{ $katalogRole }}</div>
                     </div>
                 </div>
 

@@ -15,6 +15,7 @@ class BarangBatch extends Model
     protected $guarded = [];
 
     protected $casts = [
+        'stok'               => 'float',
         'tanggal_kedatangan' => 'date',
         'tanggal_kadaluarsa' => 'date',
         'stok_detail'        => 'array',

@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cookie;
 use Symfony\Component\HttpFoundation\Response;
 
 class CrossPortAuthMiddleware
@@ -12,12 +13,15 @@ class CrossPortAuthMiddleware
     public const SECRET = 'tsth2_shared_cross_port_secret_key_2024';
     public const COOKIE_NAME = 'tsth2_auth_token';
 
-    public static function makeToken(string $email, ?string $role = null): string
+    public static function makeToken(?string $email, ?string $role = null, ?int $userId = null, ?string $name = null, ?string $photo = null): string
     {
         $payload = [
-            'email' => $email,
-            'role'  => $role,
-            'exp'   => time() + (86400 * 7),
+            'user_id' => $userId,
+            'email'   => $email,
+            'role'    => $role,
+            'name'    => $name,
+            'photo'   => $photo,
+            'exp'     => time() + (86400 * 7),
         ];
         $json = base64_encode(json_encode($payload));
         $sig  = hash_hmac('sha256', $json, self::SECRET);
@@ -34,7 +38,7 @@ class CrossPortAuthMiddleware
             return null;
         }
         $data = json_decode(base64_decode($json), true);
-        if (!is_array($data) || empty($data['email']) || ($data['exp'] ?? 0) < time()) {
+        if (!is_array($data) || ($data['exp'] ?? 0) < time() || (empty($data['user_id']) && empty($data['email']))) {
             return null;
         }
         return $data;
@@ -42,33 +46,46 @@ class CrossPortAuthMiddleware
 
     public function handle(Request $request, Closure $next): Response
     {
-        // 1. Cek jika belum login, autentikasi otomatis lewat cookie lintas port
-        $token = $request->cookie(self::COOKIE_NAME);
+        $token   = $request->cookie(self::COOKIE_NAME);
         $payload = self::verifyToken($token);
 
         if ($payload) {
-            $email = $payload['email'];
-            $user = \App\Models\User::where('email', $email)->first() ?: \App\Models\User::first();
+            $email = $payload['email'] ?? null;
+            $user  = $email ? (\App\Models\User::where('email', $email)->first() ?: \App\Models\User::first()) : \App\Models\User::first();
 
             if ($user && !Auth::check()) {
                 Auth::login($user, true);
             }
-            if ($user && !$request->session()->has('admin_authenticated')) {
+            if (!$request->session()->has('admin_authenticated')) {
                 $request->session()->put('admin_authenticated', true);
-                $request->session()->put('admin_user_id', $user->id);
+                $request->session()->put('admin_user_id', $payload['user_id'] ?? $user?->id ?? 1);
+            }
+            if ($email) {
+                $request->session()->put('admin_user_email', $email);
+            }
+            if (!empty($payload['name'])) {
+                $request->session()->put('admin_user_name', $payload['name']);
+            }
+            if (!empty($payload['role'])) {
+                $request->session()->put('admin_user_role', $payload['role']);
+            }
+            if (array_key_exists('photo', $payload)) {
+                $request->session()->put('admin_user_photo', $payload['photo']);
             }
         }
 
         $response = $next($request);
 
-        // 2. Jika user sedang terotentikasi, pastikan cookie lintas port aktif
         if (Auth::check() || $request->session()->get('admin_authenticated')) {
-            $user = Auth::user() ?: \App\Models\User::first();
-            if ($user) {
-                $token = self::makeToken($user->email, $user->role ?? 'admin');
-                $domain = \App\Services\TsthUrl::cookieDomain();
-                \Illuminate\Support\Facades\Cookie::queue(self::COOKIE_NAME, $token, 60 * 24 * 7, '/', $domain, false, false);
-            }
+            $user   = Auth::user() ?: \App\Models\User::first();
+            $email  = $request->session()->get('admin_user_email') ?: ($user?->email ?? 'admin@tsth2.id');
+            $role   = $request->session()->get('admin_user_role') ?: ($user?->role ?? 'admin_katalog');
+            $name   = $request->session()->get('admin_user_name') ?: ($user?->name ?? 'Admin Katalog');
+            $photo  = $request->session()->get('admin_user_photo') ?: ($user?->profile_photo ?? null);
+            $uid    = $request->session()->get('admin_user_id') ?: ($user?->id ?? 1);
+            $newTok = self::makeToken($email, $role, (int) $uid, $name, $photo);
+            $domain = \App\Services\TsthUrl::cookieDomain();
+            Cookie::queue(self::COOKIE_NAME, $newTok, 60 * 24 * 7, '/', $domain, false, false);
         }
 
         return $response;

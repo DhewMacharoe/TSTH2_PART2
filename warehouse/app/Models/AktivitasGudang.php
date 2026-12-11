@@ -10,6 +10,10 @@ class AktivitasGudang extends Model
 
     protected $guarded = [];
 
+    protected $casts = [
+        'jumlah' => 'float',
+    ];
+
     const MUTASI_MASUK   = 'masuk';
     const MUTASI_KELUAR  = 'keluar';
     const MUTASI_NETRAL  = 'netral';
@@ -47,6 +51,7 @@ class AktivitasGudang extends Model
             'batalkan'          => 'Dibatalkan',
             'lapor_kembali'     => 'Lapor Pengembalian',
             'verifikasi_kembali'=> 'Verifikasi Pengembalian',
+            'tolak_kembali'     => 'Bukti Pengembalian Ditolak',
             'selesai'           => 'Permintaan Selesai',
             default             => ucfirst(str_replace('_', ' ', $this->aksi ?? '-')),
         };

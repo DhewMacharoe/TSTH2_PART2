@@ -5,11 +5,16 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\PermintaanBarang;
 use App\Models\Barang;
+use App\Models\BarangBatch;
 use App\Models\SatuanBarang;
+use App\Models\SatuanKonversi;
+use App\Models\KategoriBarang;
 use App\Services\AktivitasLogger;
+use App\Services\StockFormatter;
 use App\Models\AktivitasGudang;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class PermintaanController extends Controller
 {
@@ -112,13 +117,24 @@ class PermintaanController extends Controller
             'total_lab'             => (clone $statsBase)->where('jenis_barang', 'lab')->count(),
         ];
 
-        $kategoriList      = ['Pupuk', 'Bahan Kimia', 'Alat Budidaya', 'Bibit Tanaman', 'Lainnya'];
+        $kategoriList = collect(['Pupuk', 'Bahan Kimia', 'Alat Budidaya', 'Bibit Tanaman', 'Lainnya'])
+            ->merge(KategoriBarang::pluck('nama_kategori'))
+            ->merge(SatuanBarang::distinct()->pluck('kategori'))
+            ->filter()
+            ->unique()
+            ->values()
+            ->toArray();
+
         $kondisiByKategori = [];
+        $satuanByKategori  = [];
+        $konversiGraphs    = [];
         foreach ($kategoriList as $kat) {
             $kondisiByKategori[$kat] = SatuanBarang::kondisiByKategori($kat);
+            $satuanByKategori[$kat]  = SatuanBarang::forKategori($kat)->orderBy('nama_satuan')->pluck('nama_satuan')->map(fn($s) => strtolower(trim($s)))->unique()->values()->toArray();
+            $konversiGraphs[$kat]    = SatuanKonversi::getGraph($kat);
         }
 
-        return view('permintaan.index', compact('permintaans', 'satuans', 'kondisiByKategori', 'statCounts', 'selectedJenis'));
+        return view('permintaan.index', compact('permintaans', 'satuans', 'kondisiByKategori', 'satuanByKategori', 'konversiGraphs', 'statCounts', 'selectedJenis'));
     }
 
     // ─── CREATE FORM ─────────────────────────────────────────────────────────
@@ -161,17 +177,26 @@ class PermintaanController extends Controller
             $selectedBarangId = (int) $request->barang_id;
         }
 
-        $kategoriList      = ['Pupuk', 'Bahan Kimia', 'Alat Budidaya', 'Bibit Tanaman', 'Lainnya'];
+        $kategoriList = collect(['Pupuk', 'Bahan Kimia', 'Alat Budidaya', 'Bibit Tanaman', 'Lainnya'])
+            ->merge(KategoriBarang::pluck('nama_kategori'))
+            ->merge(SatuanBarang::distinct()->pluck('kategori'))
+            ->filter()
+            ->unique()
+            ->values()
+            ->toArray();
+
         $satuanByKategori  = [];
         $kondisiByKategori = [];
+        $konversiGraphs    = [];
         foreach ($kategoriList as $kat) {
             $satuanByKategori[$kat]  = SatuanBarang::forKategori($kat)->orderBy('nama_satuan')->pluck('nama_satuan')->toArray();
             $kondisiByKategori[$kat] = SatuanBarang::kondisiByKategori($kat);
+            $konversiGraphs[$kat]    = SatuanKonversi::getGraph($kat);
         }
 
         return view('permintaan.create', compact(
             'barangs', 'satuans', 'allKondisi',
-            'satuanByKategori', 'kondisiByKategori',
+            'satuanByKategori', 'kondisiByKategori', 'konversiGraphs',
             'selectedBarangId', 'targetBatchNumber', 'requestedKode', 'selectedJenis'
         ));
     }
@@ -185,49 +210,86 @@ class PermintaanController extends Controller
 
         $request->validate([
             'barang_id'      => 'required|exists:barangs,id',
-            'jumlah'         => 'required|integer|min:1',
+            'jumlah'         => 'required|numeric|gt:0',
             'satuan_diminta' => 'required|string|max:50',
             'catatan'        => 'nullable|string|max:1000',
         ]);
 
-        $barang = Barang::with('batches')->findOrFail($request->barang_id);
-        $totalStok = 0;
-        foreach ($barang->batches as $batch) {
-            $totalStok += $batch->getAvailableStokBySatuan($request->satuan_diminta);
-        }
-        if ($request->jumlah > $totalStok) {
-            return back()->withInput()->withErrors([
-                'jumlah' => "Jumlah permintaan melebihi stok layak pakai ($totalStok " . strtoupper($request->satuan_diminta) . ").",
+        $requestedQty    = round((float) $request->jumlah, 6);
+        $requestedSatuan = strtolower(trim((string) $request->satuan_diminta));
+
+        $result = DB::transaction(function () use ($request, $requestedQty, $requestedSatuan) {
+            $barang = Barang::where('id', $request->barang_id)->lockForUpdate()->firstOrFail();
+            $batches = BarangBatch::with('barang')
+                ->where('barang_id', $barang->id)
+                ->lockForUpdate()
+                ->get();
+
+            $totalStok = 0.0;
+            foreach ($batches as $batch) {
+                $totalStok += $batch->getAvailableStokBySatuan($requestedSatuan);
+            }
+
+            // Kurangi stok yang sudah disetujui & siap diambil permintaan lain agar tidak over-book
+            $committed = 0.0;
+            $pendingPickups = PermintaanBarang::where('barang_id', $barang->id)
+                ->where('status', PermintaanBarang::STATUS_MENUNGGU_PENGAMBILAN)
+                ->lockForUpdate()
+                ->get();
+            foreach ($pendingPickups as $pending) {
+                $mult = SatuanKonversi::getMultiplier($barang->kategori, $pending->satuan_diminta, $requestedSatuan);
+                if ($mult !== null && $mult > 0) {
+                    $committed += (float) $pending->jumlah * $mult;
+                }
+            }
+
+            $netAvailable = round(max(0.0, $totalStok - $committed), 6);
+
+            if ($requestedQty > $netAvailable + 1e-7) {
+                return [
+                    'error' => true,
+                    'message' => 'Jumlah permintaan (' . StockFormatter::formatDecimal($requestedQty) . ' ' . strtoupper($requestedSatuan) . ') melebihi stok layak pakai yang tersedia (' . StockFormatter::formatDecimal($netAvailable) . ' ' . strtoupper($requestedSatuan) . ').',
+                ];
+            }
+
+            $targetApproval = ($barang->jenis_barang === 'lab') ? 'pic_lab' : 'pic_gudang';
+            $targetLabel    = ($barang->jenis_barang === 'lab') ? 'PIC Laboratorium (Riset & Inovasi)' : 'PIC Gudang (General Affair)';
+
+            $permintaan = PermintaanBarang::create([
+                'user_id'         => Auth::id(),
+                'barang_id'       => $request->barang_id,
+                'jenis_barang'    => $barang->jenis_barang ?? 'lapangan',
+                'jumlah'          => $requestedQty,
+                'satuan_diminta'  => $requestedSatuan,
+                'catatan'         => $request->catatan,
+                'status'          => PermintaanBarang::STATUS_MENUNGGU_APPROVAL,
+                'target_approval' => $targetApproval,
             ]);
+
+            $qtyLabel = StockFormatter::formatDecimal($requestedQty);
+            AktivitasLogger::catat(
+                AktivitasGudang::MODUL_PERMINTAAN,
+                'ajukan',
+                "Permintaan #{$permintaan->id}: {$qtyLabel} " . strtoupper($requestedSatuan) . " {$barang->nama_barang} diajukan oleh " . Auth::user()->name . ". Menunggu persetujuan {$targetLabel}.",
+                AktivitasGudang::MUTASI_NETRAL,
+                $barang->id,
+                $barang->nama_barang,
+                $requestedQty,
+                $requestedSatuan
+            );
+
+            return [
+                'error'       => false,
+                'targetLabel' => $targetLabel,
+            ];
+        });
+
+        if ($result['error']) {
+            return back()->withInput()->withErrors(['jumlah' => $result['message']]);
         }
-
-        $targetApproval = ($barang->jenis_barang === 'lab') ? 'pic_lab' : 'pic_gudang';
-        $targetLabel    = ($barang->jenis_barang === 'lab') ? 'PIC Laboratorium (Riset & Inovasi)' : 'PIC Gudang (General Affair)';
-
-        $permintaan = PermintaanBarang::create([
-            'user_id'         => Auth::id(),
-            'barang_id'       => $request->barang_id,
-            'jenis_barang'    => $barang->jenis_barang ?? 'lapangan',
-            'jumlah'          => $request->jumlah,
-            'satuan_diminta'  => $request->satuan_diminta,
-            'catatan'         => $request->catatan,
-            'status'          => PermintaanBarang::STATUS_MENUNGGU_APPROVAL,
-            'target_approval' => $targetApproval,
-        ]);
-
-        AktivitasLogger::catat(
-            AktivitasGudang::MODUL_PERMINTAAN,
-            'ajukan',
-            "Permintaan #{$permintaan->id}: {$request->jumlah} {$request->satuan_diminta} {$barang->nama_barang} diajukan oleh " . Auth::user()->name . ". Menunggu persetujuan {$targetLabel}.",
-            AktivitasGudang::MUTASI_NETRAL,
-            $barang->id,
-            $barang->nama_barang,
-            $request->jumlah,
-            $request->satuan_diminta
-        );
 
         return redirect()->route('permintaan.index')
-            ->with('success', "Permintaan berhasil diajukan. Menunggu persetujuan langsung dari {$targetLabel}.");
+            ->with('success', "Permintaan berhasil diajukan. Menunggu persetujuan langsung dari {$result['targetLabel']}.");
     }
 
     // ─── Forwarding ke controller khusus ─────────────────────────────────────

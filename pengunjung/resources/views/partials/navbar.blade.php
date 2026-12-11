@@ -660,16 +660,62 @@
                 <a href="{{ config('app.url_katalog', env('URL_KATALOG', 'http://localhost:8003')) }}/collection" class="nav-link">{{ __('site.nav_catalog') }}</a>
             </nav>
 
-            <!-- Action Button di Kanan (Pill Button seperti tombol Register di gambar ITB) -->
+            <!-- Action Button di Kanan -->
             <div class="nav-actions-desktop">
                 @auth
-                    <a href="{{ route('dasbor') }}" class="btn-register-pill">
-                        <span>{{ __('site.nav_admin_portal') }}</span>
-                    </a>
-                    <form method="POST" action="{{ route('logout') }}" style="margin: 0;">
-                        @csrf
-                        <button type="submit" class="btn-logout-pill">{{ __('site.nav_logout') }}</button>
-                    </form>
+                    @php
+                        $pubUser = auth()->user();
+                        $pubPhoto = $pubUser->profile_photo_url;
+                        $pubPortalTarget = $pubUser->isWebAdmin()
+                            ? route('web.management.home')
+                            : (in_array($pubUser->role, ['pic_gudang', 'pic_lab'])
+                                ? route('sso.jump', ['portal' => 'warehouse', 'target' => '/dasbor'])
+                                : ($pubUser->role === 'admin_katalog'
+                                    ? route('sso.jump', ['portal' => 'katalog', 'target' => '/admin/plants'])
+                                    : route('sso.jump', ['portal' => 'logbook', 'target' => match($pubUser->role) {
+                                        'pimpinan' => '/pimpinan/dashboard',
+                                        'kepala_departemen' => '/kepala-departemen/dashboard',
+                                        'kepala_divisi' => '/kepala-divisi/dashboard',
+                                        'admin' => '/admin/dashboard',
+                                        default => '/dashboard',
+                                    }])));
+                    @endphp
+                    <div class="relative" x-data="{ openUserMenu: false }" @click.away="openUserMenu = false" style="position: relative;">
+                        <button type="button" @click="openUserMenu = !openUserMenu"
+                            style="display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.75rem 0.35rem 0.4rem; border-radius: 9999px; background: #f0fdf4; border: 1px solid #bbf7d0; cursor: pointer; font-weight: 700; font-size: 0.82rem; color: #054439;">
+                            @if($pubPhoto)
+                                <img src="{{ $pubPhoto }}" alt="{{ $pubUser->display_name }}"
+                                    style="width: 1.85rem; height: 1.85rem; border-radius: 9999px; object-fit: cover; border: 1px solid #d1d5db;"
+                                    onerror="this.style.display='none'; this.nextElementSibling.style.display='inline-flex';">
+                                <span style="display: none; width: 1.85rem; height: 1.85rem; border-radius: 9999px; background: #054439; color: white; align-items: center; justify-content: center; font-size: 0.78rem; font-weight: 800;">{{ $pubUser->display_initial }}</span>
+                            @else
+                                <span style="display: inline-flex; width: 1.85rem; height: 1.85rem; border-radius: 9999px; background: #054439; color: white; align-items: center; justify-content: center; font-size: 0.78rem; font-weight: 800;">{{ $pubUser->display_initial }}</span>
+                            @endif
+                            <span>{{ $pubUser->display_name }}</span>
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+                        </button>
+                        <div x-show="openUserMenu" x-transition style="display:none; position: absolute; right: 0; top: calc(100% + 0.5rem); width: 15rem; background: #ffffff; border-radius: 1rem; box-shadow: 0 18px 36px rgba(0,0,0,0.14); border: 1px solid #e5e7eb; padding: 0.4rem; z-index: 80;">
+                            <div style="padding: 0.55rem 0.75rem; border-bottom: 1px solid #f1f5f9;">
+                                <div style="font-size: 0.82rem; font-weight: 800; color: #111827;">{{ $pubUser->display_name }}</div>
+                                <div style="font-size: 0.7rem; font-weight: 600; color: #64748b; text-transform: uppercase;">{{ $pubUser->role_label }}</div>
+                            </div>
+                            <a href="{{ $pubPortalTarget }}" style="display: flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0.75rem; border-radius: 0.65rem; font-size: 0.8rem; font-weight: 700; color: #054439; text-decoration: none;" onmouseover="this.style.background='#f0fdf4'" onmouseout="this.style.background='transparent'">
+                                <span>Portal Kerja Saya</span>
+                            </a>
+                            <a href="{{ route('sso.jump', ['portal' => 'warehouse', 'target' => in_array($pubUser->role, ['pic_gudang', 'pic_lab']) ? '/dasbor' : '/permintaan']) }}" style="display: flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0.75rem; border-radius: 0.65rem; font-size: 0.8rem; font-weight: 600; color: #374151; text-decoration: none;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
+                                <span>Warehouse &amp; Lab</span>
+                            </a>
+                            <a href="{{ route('sso.jump', ['portal' => 'logbook', 'target' => '/profile/show']) }}" style="display: flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0.75rem; border-radius: 0.65rem; font-size: 0.8rem; font-weight: 600; color: #374151; text-decoration: none;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
+                                <span>Profil &amp; Foto Saya</span>
+                            </a>
+                            <div style="border-top: 1px solid #f1f5f9; margin-top: 0.35rem; padding-top: 0.35rem;">
+                                <form method="POST" action="{{ route('logout') }}" style="margin: 0;">
+                                    @csrf
+                                    <button type="submit" style="width: 100%; text-align: left; padding: 0.55rem 0.75rem; border-radius: 0.65rem; font-size: 0.8rem; font-weight: 700; color: #dc2626; background: transparent; border: none; cursor: pointer;" onmouseover="this.style.background='#fef2f2'" onmouseout="this.style.background='transparent'">{{ __('site.nav_logout') }}</button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
                 @else
                     <a href="{{ route('login') }}" class="btn-register-pill">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>
@@ -723,7 +769,19 @@
         
         <div class="mobile-nav-actions" style="margin-top: auto; padding-top: 1rem; border-top: 1px solid #f1f5f9;">
             @auth
-                <a href="{{ route('dasbor') }}" class="btn-register-pill" style="width: 100%; justify-content: center; margin-bottom: 8px;">{{ __('site.nav_admin_portal') }}</a>
+                <div style="display: flex; align-items: center; gap: 0.65rem; padding: 0.5rem 0.75rem; background: #f8fafc; border-radius: 0.75rem; margin-bottom: 0.75rem;">
+                    @if(auth()->user()->profile_photo_url)
+                        <img src="{{ auth()->user()->profile_photo_url }}" alt="{{ auth()->user()->display_name }}"
+                            style="width: 2.25rem; height: 2.25rem; border-radius: 9999px; object-fit: cover;">
+                    @else
+                        <span style="display: inline-flex; width: 2.25rem; height: 2.25rem; border-radius: 9999px; background: #054439; color: white; align-items: center; justify-content: center; font-weight: 800;">{{ auth()->user()->display_initial }}</span>
+                    @endif
+                    <div>
+                        <div style="font-size: 0.85rem; font-weight: 800; color: #111827;">{{ auth()->user()->display_name }}</div>
+                        <div style="font-size: 0.7rem; color: #64748b; text-transform: uppercase;">{{ auth()->user()->role_label }}</div>
+                    </div>
+                </div>
+                <a href="{{ route('sso.jump', ['portal' => 'logbook', 'target' => '/profile/show']) }}" class="btn-register-pill" style="width: 100%; justify-content: center; margin-bottom: 8px;">Profil &amp; Portal Hub</a>
                 <form method="POST" action="{{ route('logout') }}" style="margin: 0; width: 100%;">
                     @csrf
                     <button type="submit" class="btn-logout-pill" style="width: 100%;">{{ __('site.nav_logout') }}</button>

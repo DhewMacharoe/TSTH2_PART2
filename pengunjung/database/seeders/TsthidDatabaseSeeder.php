@@ -29,11 +29,7 @@ class TsthidDatabaseSeeder extends Seeder
         // 1. Seed Admins -> Users Table
         $this->seedAdmins($sql);
 
-        // 2. Seed News -> Berita Table
-        $this->seedNews($sql);
-
-        // 3. Seed Researches -> Penelitian Table
-        $this->seedResearches($sql);
+        // Berita & Penelitian dikelola 100% oleh BeritaSeeder & PenelitianSeeder
 
         // 4. Seed Gallery -> Galeri Table
         $this->seedGallery($sql);

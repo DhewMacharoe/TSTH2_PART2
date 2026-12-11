@@ -344,29 +344,63 @@
             </div>
 
             <div class="flex items-center gap-2 sm:gap-3">
+                {{-- Portal Switcher TSTH2 Hub (Kesetaraan Lintas Modul) --}}
+                @include('partials.hub-portal-switcher', ['activePortal' => 'pengunjung'])
+
                 {{-- Notification Dropdown Popover (Tidak Redirect Langsung) --}}
                 @include('partials.notification-dropdown')
 
                 {{-- Profile Dropdown --}}
+                @php
+                    $topbarUser = auth()->user();
+                    $topbarPhotoUrl = $topbarUser->profile_photo_url;
+                @endphp
                 <div class="relative" x-data="{ open: false }" @click.away="open = false">
                     <button @click="open = !open" class="flex items-center gap-2 px-2 sm:px-3 py-1.5 rounded-xl hover:bg-gray-100 transition-colors group">
-                        <div class="w-8 h-8 bg-gradient-to-br from-primary-800 to-primary-950 rounded-full flex items-center justify-center text-white font-bold text-sm shadow-sm flex-shrink-0">
-                            {{ auth()->user()->display_initial }}
-                        </div>
+                        @if($topbarPhotoUrl)
+                            <img src="{{ $topbarPhotoUrl }}" alt="{{ $topbarUser->display_name }}"
+                                class="w-8 h-8 rounded-full object-cover shadow-sm flex-shrink-0 border border-gray-200"
+                                onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                            <div class="w-8 h-8 bg-gradient-to-br from-primary-800 to-primary-950 rounded-full items-center justify-center text-white font-bold text-sm shadow-sm flex-shrink-0" style="display:none;">
+                                {{ $topbarUser->display_initial }}
+                            </div>
+                        @else
+                            <div class="w-8 h-8 bg-gradient-to-br from-primary-800 to-primary-950 rounded-full flex items-center justify-center text-white font-bold text-sm shadow-sm flex-shrink-0">
+                                {{ $topbarUser->display_initial }}
+                            </div>
+                        @endif
                         <div class="hidden sm:block text-left">
-                            <div class="text-sm font-bold text-gray-800 leading-none">{{ auth()->user()->display_name }}</div>
-                            <div class="text-[10px] text-gray-500 uppercase tracking-wide font-semibold leading-none mt-0.5">{{ auth()->user()->role_label }}</div>
+                            <div class="text-sm font-bold text-gray-800 leading-none">{{ $topbarUser->display_name }}</div>
+                            <div class="text-[10px] text-gray-500 uppercase tracking-wide font-semibold leading-none mt-0.5">{{ $topbarUser->role_label }}</div>
                         </div>
                         <span class="material-symbols-rounded text-gray-400 hidden sm:inline" style="font-size:16px;">expand_more</span>
                     </button>
-                    <div x-show="open" x-transition:enter="transition ease-out duration-100" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100" x-transition:leave="transition ease-in duration-75" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95" class="absolute right-0 mt-2 w-52 bg-white rounded-xl shadow-lg border border-gray-100 py-1 z-50" style="display:none;">
-                        <div class="px-4 py-2.5 border-b border-gray-100">
-                            <div class="font-bold text-sm text-gray-900 truncate">{{ auth()->user()->display_name }}</div>
-                            <div class="text-[11px] text-gray-500 uppercase tracking-wide mt-0.5">{{ auth()->user()->role_label }}</div>
+                    <div x-show="open" x-transition:enter="transition ease-out duration-100" x-transition:enter-start="opacity-0 scale-95" x-transition:enter-end="opacity-100 scale-100" x-transition:leave="transition ease-in duration-75" x-transition:leave-start="opacity-100 scale-100" x-transition:leave-end="opacity-0 scale-95" class="absolute right-0 mt-2 w-60 bg-white rounded-xl shadow-lg border border-gray-100 py-1 z-50" style="display:none;">
+                        <div class="px-4 py-2.5 border-b border-gray-100 flex items-center gap-3">
+                            @if($topbarPhotoUrl)
+                                <img src="{{ $topbarPhotoUrl }}" alt="{{ $topbarUser->display_name }}"
+                                    class="w-9 h-9 rounded-full object-cover border border-gray-200 shrink-0"
+                                    onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';">
+                                <div class="w-9 h-9 bg-gradient-to-br from-primary-800 to-primary-950 rounded-full items-center justify-center text-white font-bold text-xs shrink-0" style="display:none;">
+                                    {{ $topbarUser->display_initial }}
+                                </div>
+                            @else
+                                <div class="w-9 h-9 bg-gradient-to-br from-primary-800 to-primary-950 rounded-full flex items-center justify-center text-white font-bold text-xs shrink-0">
+                                    {{ $topbarUser->display_initial }}
+                                </div>
+                            @endif
+                            <div class="min-w-0">
+                                <div class="font-bold text-sm text-gray-900 truncate">{{ $topbarUser->display_name }}</div>
+                                <div class="text-[11px] text-gray-500 uppercase tracking-wide mt-0.5 truncate">{{ $topbarUser->role_label }}</div>
+                            </div>
                         </div>
                         <a href="{{ route('profil.edit') }}" class="flex items-center gap-2 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors">
                             <span class="material-symbols-rounded" style="font-size:17px;">manage_accounts</span>
-                            <span>Edit Profil</span>
+                            <span>Pengaturan Profil &amp; Foto</span>
+                        </a>
+                        <a href="{{ route('sso.jump', ['portal' => 'logbook', 'target' => '/profile/show']) }}" class="flex items-center gap-2 px-4 py-2.5 text-sm text-emerald-800 hover:bg-emerald-50 transition-colors">
+                            <span class="material-symbols-rounded" style="font-size:17px;">badge</span>
+                            <span>Profil Lengkap (Logbook Hub)</span>
                         </a>
                         <div class="border-t border-gray-100 mt-1 pt-1">
                             <form method="POST" action="{{ route('logout') }}" class="m-0">

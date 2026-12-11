@@ -149,7 +149,7 @@ class GudangController extends Controller
             'tanggal_kedatangan' => 'nullable|date',
             'tanggal_kadaluarsa' => 'nullable|date|after_or_equal:tanggal_kedatangan',
             'stok_jumlah'        => 'required|array',
-            'stok_jumlah.*'      => 'required|integer|min:1',
+            'stok_jumlah.*'      => 'required|numeric|gt:0',
             'stok_satuan'        => 'required|array',
             'stok_satuan.*'      => 'required|string',
             'stok_kondisi'       => 'required|array',
@@ -183,7 +183,7 @@ class GudangController extends Controller
 
         $barang = Barang::create($barangData);
 
-        $totalStok = 0;
+        $totalStok = 0.0;
         if ($request->tanggal_kedatangan && !empty($request->stok_jumlah)) {
             $stokDetail  = [];
             $stokJumlah  = $request->input('stok_jumlah', []);
@@ -191,13 +191,15 @@ class GudangController extends Controller
             $stokKondisi = $request->input('stok_kondisi', []);
 
             for ($i = 0; $i < count($stokJumlah); $i++) {
+                $qtyVal = round((float) $stokJumlah[$i], 6);
                 $stokDetail[] = [
                     'kondisi' => $stokKondisi[$i] ?? '-',
                     'satuan'  => $stokSatuan[$i] ?? '-',
-                    'stok'    => (int) $stokJumlah[$i]
+                    'stok'    => $qtyVal
                 ];
-                $totalStok += (int) $stokJumlah[$i];
+                $totalStok += $qtyVal;
             }
+            $totalStok = round($totalStok, 6);
 
             BarangBatch::create([
                 'barang_id'          => $barang->id,
@@ -210,15 +212,18 @@ class GudangController extends Controller
             ]);
         }
 
+        $totalQtyFormatted = \App\Services\StockFormatter::formatDecimal($totalStok);
+        $satuanUtama = $request->input('stok_satuan.0');
+
         AktivitasLogger::catat(
             AktivitasGudang::MODUL_BARANG,
             'tambah',
-            "Barang baru '{$barang->nama_barang}' [{$barang->jenis_label}] (Kode: {$barang->kode_barang}) ditambahkan oleh " . Auth::user()->name . " (" . Auth::user()->role_label . ").",
-            AktivitasGudang::MUTASI_MASUK,
+            "Barang baru '{$barang->nama_barang}' [{$barang->jenis_label}] (Kode: {$barang->kode_barang}) ditambahkan oleh " . Auth::user()->name . " (" . Auth::user()->role_label . ") sebanyak {$totalQtyFormatted} " . strtoupper((string) $satuanUtama) . ".",
+            $totalStok > 0 ? AktivitasGudang::MUTASI_MASUK : AktivitasGudang::MUTASI_NETRAL,
             $barang->id,
             $barang->nama_barang,
             $totalStok,
-            $request->input('stok_satuan.0')
+            $satuanUtama
         );
 
         return redirect()->route('gudang')->with('success', 'Data barang berhasil ditambahkan!');

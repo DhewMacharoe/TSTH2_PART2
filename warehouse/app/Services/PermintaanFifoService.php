@@ -2,91 +2,291 @@
 
 namespace App\Services;
 
-use App\Models\PermintaanBarang;
-use App\Models\SatuanKonversi;
+use App\Models\AktivitasGudang;
 use App\Models\BarangBatch;
-use Carbon\Carbon;
+use App\Models\PermintaanBarang;
+use App\Models\SatuanBarang;
+use App\Models\SatuanKonversi;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class PermintaanFifoService
 {
+    /**
+     * Proses pengambilan barang oleh requester menggunakan urutan FIFO atomik (transaction + lockForUpdate).
+     */
     public function handleVerifyPickup(PermintaanBarang $permintaan, ?string $fotoPath = null)
     {
-        $barang    = $permintaan->barang;
-        $remaining = $permintaan->jumlah;
+        return DB::transaction(function () use ($permintaan, $fotoPath) {
+            $lockedPermintaan = PermintaanBarang::with(['barang', 'user'])
+                ->where('id', $permintaan->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $batches = $barang->batches()
-            ->where('stok', '>', 0)
-            ->where(function($q) {
-                $q->whereNull('tanggal_kadaluarsa')
-                  ->orWhere('tanggal_kadaluarsa', '>=', Carbon::today());
-            })
-            ->orderByRaw("CASE WHEN tanggal_kadaluarsa IS NULL THEN 1 ELSE 0 END ASC")
-            ->orderBy('tanggal_kadaluarsa', 'asc')
-            ->orderBy('tanggal_kedatangan', 'asc')
-            ->get();
-
-        $permintaanedSatuan = strtolower($permintaan->satuan_diminta);
-
-        foreach ($batches as $batch) {
-            if ($remaining <= 0) break;
-            
-            $available = $batch->getAvailableStokBySatuan($permintaanedSatuan);
-            if ($available > 0) {
-                $take = min($available, $remaining);
-                $batch->decrementStokBySatuan($permintaanedSatuan, $take);
-                $remaining -= $take;
+            if ($lockedPermintaan->status !== PermintaanBarang::STATUS_MENUNGGU_PENGAMBILAN) {
+                return back()->with('error', 'Permintaan ini sudah diproses sebelumnya (status saat ini: ' . $lockedPermintaan->status . ').');
             }
-        }
 
-        if ($remaining > 0) {
-            return back()->with('error', 'Stok tidak mencukupi untuk memenuhi permintaan, termasuk setelah melakukan konversi. Kekurangan: ' . $remaining . ' ' . strtoupper($permintaanedSatuan));
-        }
+            $barang = $lockedPermintaan->barang;
+            if (!$barang) {
+                return back()->with('error', 'Data barang tidak ditemukan.');
+            }
 
-        $updateData = [
-            'status'               => PermintaanBarang::STATUS_BARANG_DIAMBIL,
-            'tanggal_pengambilan'  => now(),
-        ];
-        if ($fotoPath) {
-            $updateData['foto_pengambilan'] = $fotoPath;
-        }
+            $requestedQty    = (float) $lockedPermintaan->jumlah;
+            $requestedSatuan = strtolower(trim((string) $lockedPermintaan->satuan_diminta));
 
-        $permintaan->update($updateData);
-        return redirect()->route('permintaan.index')
-            ->with('success', 'Bukti pengambilan berhasil diunggah. Barang resmi diambil dan stok otomatis dipotong.');
+            // Kunci seluruh batch barang terkait agar 100 permintaan bersamaan tidak saling menimpa
+            $batches = BarangBatch::with('barang')
+                ->where('barang_id', $barang->id)
+                ->where('stok', '>', 0)
+                ->where(function ($q) {
+                    $q->whereNull('tanggal_kadaluarsa')
+                      ->orWhere('tanggal_kadaluarsa', '>=', now()->startOfDay());
+                })
+                ->lockForUpdate()
+                ->get()
+                ->filter(function ($batch) {
+                    $details = is_array($batch->stok_detail)
+                        ? $batch->stok_detail
+                        : json_decode($batch->stok_detail ?? '[]', true);
+                    if (empty($details)) {
+                        return SatuanBarang::kondisiPriority($batch->kondisi ?? '') !== 99;
+                    }
+                    foreach ($details as $item) {
+                        if ((float) ($item['stok'] ?? 0) > 1e-7 && SatuanBarang::kondisiPriority($item['kondisi'] ?? '') !== 99) {
+                            return true;
+                        }
+                    }
+                    return false;
+                })
+                ->sort(function ($a, $b) {
+                    $prioA = $this->getMinBatchPriority($a);
+                    $prioB = $this->getMinBatchPriority($b);
+                    if ($prioA !== $prioB) {
+                        return $prioA <=> $prioB;
+                    }
+                    $dateA = $a->tanggal_kedatangan ? $a->tanggal_kedatangan->timestamp : PHP_INT_MAX;
+                    $dateB = $b->tanggal_kedatangan ? $b->tanggal_kedatangan->timestamp : PHP_INT_MAX;
+                    if ($dateA !== $dateB) {
+                        return $dateA <=> $dateB;
+                    }
+                    return $a->id <=> $b->id;
+                })
+                ->values();
+
+            // Pre-check ketersediaan stok SEBELUM memotong batch mana pun
+            $totalAvailable = 0.0;
+            foreach ($batches as $batch) {
+                $totalAvailable += $batch->getAvailableStokBySatuan($requestedSatuan);
+            }
+
+            if ($totalAvailable + 1e-7 < $requestedQty) {
+                $shortage = StockFormatter::formatDecimal(max(0.0, $requestedQty - $totalAvailable));
+                return back()->with('error', 'Stok tidak mencukupi untuk memenuhi permintaan. Kekurangan: ' . $shortage . ' ' . strtoupper($requestedSatuan) . '.');
+            }
+
+            $remaining   = $requestedQty;
+            $allocations = [];
+
+            foreach ($batches as $batch) {
+                if ($remaining <= 1e-7) {
+                    break;
+                }
+
+                $available = $batch->getAvailableStokBySatuan($requestedSatuan);
+                if ($available > 1e-7) {
+                    $take = min($available, $remaining);
+                    $batchAllocs = $batch->decrementStokBySatuan($requestedSatuan, $take);
+                    foreach ($batchAllocs as $alloc) {
+                        $allocations[] = $alloc;
+                    }
+                    $remaining = round(max(0.0, $remaining - $take), 6);
+                }
+            }
+
+            if ($remaining > 1e-5) {
+                // Throw untuk rollback transaction jika terjadi selisih tak terduga
+                throw new \RuntimeException('Gagal memotong seluruh jumlah permintaan dari batch.');
+            }
+
+            $lockedPermintaan->update([
+                'status'              => PermintaanBarang::STATUS_BARANG_DIAMBIL,
+                'foto_pengambilan'    => $fotoPath ?? $lockedPermintaan->foto_pengambilan,
+                'tanggal_pengambilan' => now(),
+                'batch_alokasi'       => $allocations,
+            ]);
+
+            $qtyFormatted = StockFormatter::formatDecimal($requestedQty);
+            $userName     = Auth::user()?->name ?? ($lockedPermintaan->user?->name ?? 'Pemohon');
+
+            AktivitasLogger::catat(
+                AktivitasGudang::MODUL_PERMINTAAN,
+                'pengambilan',
+                "Permintaan #{$lockedPermintaan->id}: {$qtyFormatted} " . strtoupper($requestedSatuan) . " '{$barang->nama_barang}' diambil oleh {$userName}. Stok otomatis dipotong.",
+                AktivitasGudang::MUTASI_KELUAR,
+                $barang->id,
+                $barang->nama_barang,
+                $requestedQty,
+                $requestedSatuan
+            );
+
+            return redirect()->route('permintaan.index')
+                ->with('success', 'Pengambilan ' . $qtyFormatted . ' ' . strtoupper($requestedSatuan) . ' ' . $barang->nama_barang . ' berhasil dikonfirmasi. Stok otomatis dipotong (FIFO).');
+        });
     }
 
-    public function handleVerifyReturn(PermintaanBarang $permintaan)
+    /**
+     * Verifikasi pengembalian barang oleh PIC secara atomik & mengembalikan sisa stok tepat ke batch asalnya
+     * (dengan konversi otomatis ke satuan batch, misal 5 kg dikembalikan -> +0.5 karung).
+     */
+    public function handleVerifyReturn(PermintaanBarang $permintaan, ?int $verifierId = null)
     {
-        abort_if($permintaan->status !== PermintaanBarang::STATUS_VERIFIKASI_PENGEMBALIAN, 422, 'Status tidak valid.');
+        return DB::transaction(function () use ($permintaan, $verifierId) {
+            $lockedPermintaan = PermintaanBarang::with(['barang', 'user'])
+                ->where('id', $permintaan->id)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        if (!$permintaan->is_habis_pakai_saat_lapor && $permintaan->jumlah_dikembalikan > 0) {
-            $barang = $permintaan->barang;
-            $batch = $barang->batches()->orderBy('id', 'desc')->first();
+            abort_if(
+                $lockedPermintaan->status !== PermintaanBarang::STATUS_VERIFIKASI_PENGEMBALIAN,
+                422,
+                'Status tidak valid untuk verifikasi pengembalian.'
+            );
 
-            if ($batch) {
-                $batch->incrementStokBySatuan(
-                    strtolower($permintaan->satuan_diminta),
-                    $permintaan->kondisi_pengembalian ?? 'Bekas Pakai',
-                    $permintaan->jumlah_dikembalikan
+            $barang     = $lockedPermintaan->barang;
+            $returnQty  = (float) ($lockedPermintaan->jumlah_dikembalikan ?? 0);
+            $returnUnit = strtolower(trim((string) ($lockedPermintaan->satuan_dikembalikan ?: $lockedPermintaan->satuan_diminta)));
+            $kondisi    = $lockedPermintaan->kondisi_pengembalian ?? 'Bekas Pakai';
+
+            $convertedDetails = [];
+
+            if (!$lockedPermintaan->is_habis_pakai_saat_lapor && $returnQty > 1e-7 && $barang) {
+                $allocations = is_array($lockedPermintaan->batch_alokasi) ? $lockedPermintaan->batch_alokasi : [];
+                $remainingToReturnInReturnUnit = $returnQty;
+
+                if (!empty($allocations)) {
+                    $batchIds = array_values(array_unique(array_column($allocations, 'batch_id')));
+                    $lockedBatches = BarangBatch::with('barang')
+                        ->whereIn('id', $batchIds)
+                        ->lockForUpdate()
+                        ->get()
+                        ->keyBy('id');
+
+                    // Kembalikan dalam urutan terbalik dari pengambilan (LIFO terhadap alokasi)
+                    $reversedAllocs = array_reverse($allocations);
+                    $lastIdx        = count($reversedAllocs) - 1;
+
+                    foreach ($reversedAllocs as $i => $alloc) {
+                        if ($remainingToReturnInReturnUnit <= 1e-7) {
+                            break;
+                        }
+
+                        $batch = $lockedBatches->get($alloc['batch_id'] ?? null);
+                        if (!$batch) {
+                            continue;
+                        }
+
+                        $batchUnit = strtolower(trim((string) ($alloc['satuan_asal'] ?? $returnUnit)));
+                        $maxTakenInOriginal = (float) ($alloc['jumlah_asal'] ?? 0);
+
+                        // Konversi remaining return -> satuan batch
+                        $multReturnToBatch = SatuanKonversi::getMultiplier($barang->kategori, $returnUnit, $batchUnit);
+                        $portionInReturnUnit = $remainingToReturnInReturnUnit;
+
+                        if ($i < $lastIdx && $multReturnToBatch !== null && $multReturnToBatch > 0 && $maxTakenInOriginal > 0) {
+                            $maxAllowedInReturnUnit = $maxTakenInOriginal / $multReturnToBatch;
+                            $portionInReturnUnit    = min($remainingToReturnInReturnUnit, $maxAllowedInReturnUnit);
+                        }
+
+                        $added = $batch->incrementStokBySatuan($returnUnit, $kondisi, $portionInReturnUnit, $batchUnit);
+                        if (($added['qty'] ?? 0) > 1e-7) {
+                            $convertedDetails[] = StockFormatter::formatDecimal($added['qty']) . ' ' . strtoupper($added['unit']) . ' (Batch #' . (int) ltrim((string) $batch->batch_no, 'B') . ')';
+                        }
+
+                        $remainingToReturnInReturnUnit = round(max(0.0, $remainingToReturnInReturnUnit - $portionInReturnUnit), 6);
+                    }
+                }
+
+                // Fallback jika alokasi batch kosong atau batch asal sudah tidak ditemukan
+                if ($remainingToReturnInReturnUnit > 1e-7) {
+                    $fallbackBatch = BarangBatch::with('barang')
+                        ->where('barang_id', $barang->id)
+                        ->lockForUpdate()
+                        ->orderBy('id', 'desc')
+                        ->first();
+
+                    if ($fallbackBatch) {
+                        $details    = is_array($fallbackBatch->stok_detail) ? $fallbackBatch->stok_detail : json_decode($fallbackBatch->stok_detail ?? '[]', true);
+                        $batchUnit  = !empty($details) ? ($details[0]['satuan'] ?? $returnUnit) : ($fallbackBatch->satuan ?: $returnUnit);
+                        $added      = $fallbackBatch->incrementStokBySatuan($returnUnit, $kondisi, $remainingToReturnInReturnUnit, $batchUnit);
+                        if (($added['qty'] ?? 0) > 1e-7) {
+                            $convertedDetails[] = StockFormatter::formatDecimal($added['qty']) . ' ' . strtoupper($added['unit']);
+                        }
+                    }
+                }
+            }
+
+            $uid = $verifierId ?? Auth::id();
+            $lockedPermintaan->update([
+                'status'                       => PermintaanBarang::STATUS_BARANG_DIKEMBALIKAN,
+                'tanggal_pengembalian'         => now(),
+                'verified_by'                  => $uid,
+                'verified_at'                  => now(),
+                'staff_gudang_id'              => $uid,
+                'alasan_penolakan_pengembalian' => null,
+            ]);
+
+            $verifier = Auth::user();
+            $verifierText = $verifier ? ($verifier->name . ' (' . ($verifier->role_label ?? $verifier->role) . ')') : 'PIC';
+
+            if (!$lockedPermintaan->is_habis_pakai_saat_lapor && $returnQty > 1e-7) {
+                $qtyLabel     = StockFormatter::formatDecimal($returnQty) . ' ' . strtoupper($returnUnit);
+                $konvSuffix   = !empty($convertedDetails) ? ' -> Masuk stok: ' . implode(', ', $convertedDetails) : '';
+                AktivitasLogger::catat(
+                    AktivitasGudang::MODUL_PERMINTAAN,
+                    'verifikasi_kembali',
+                    "Permintaan #{$lockedPermintaan->id}: Pengembalian {$qtyLabel} '{$barang?->nama_barang}' diverifikasi oleh {$verifierText}. Kondisi: {$kondisi}.{$konvSuffix}",
+                    AktivitasGudang::MUTASI_MASUK,
+                    $lockedPermintaan->barang_id,
+                    $barang?->nama_barang,
+                    $returnQty,
+                    $returnUnit
                 );
             } else {
-                $newBatchNo = BarangBatch::nextBatchNo($barang->id);
-                $barang->batches()->create([
-                    'batch_no'           => $newBatchNo,
-                    'tanggal_kedatangan' => now(),
-                    'stok'               => $permintaan->jumlah_dikembalikan,
-                    'stok_detail'        => [[
-                        'kondisi' => $permintaan->kondisi_pengembalian ?? 'Bekas Pakai',
-                        'satuan'  => strtolower($permintaan->satuan_diminta),
-                        'stok'    => $permintaan->jumlah_dikembalikan,
-                    ]],
-                ]);
+                AktivitasLogger::catat(
+                    AktivitasGudang::MODUL_PERMINTAAN,
+                    'verifikasi_kembali',
+                    "Permintaan #{$lockedPermintaan->id}: Laporan barang habis pakai '{$barang?->nama_barang}' diverifikasi oleh {$verifierText} (tidak ada stok kembali).",
+                    AktivitasGudang::MUTASI_NETRAL,
+                    $lockedPermintaan->barang_id,
+                    $barang?->nama_barang,
+                    0,
+                    $returnUnit
+                );
             }
-            $permintaan->update(['status' => PermintaanBarang::STATUS_BARANG_DIKEMBALIKAN]);
-            return redirect()->route('permintaan.index')->with('success', 'Pengembalian diverifikasi. Stok telah ditambahkan kembali.');
-        } else {
-            $permintaan->closeRequest();
-            return redirect()->route('permintaan.index')->with('success', 'Laporan diverifikasi. Permintaan selesai (barang habis terpakai).');
+
+            return redirect()->route('permintaan.index')
+                ->with('success', 'Pengembalian berhasil diverifikasi & stok gudang telah diperbarui otomatis.');
+        });
+    }
+
+    private function getMinBatchPriority($batch): int
+    {
+        $details = is_array($batch->stok_detail)
+            ? $batch->stok_detail
+            : json_decode($batch->stok_detail ?? '[]', true);
+        if (empty($details)) {
+            return SatuanBarang::kondisiPriority($batch->kondisi ?? '');
         }
+        $minPrio = 99;
+        foreach ($details as $item) {
+            if ((float) ($item['stok'] ?? 0) > 1e-7) {
+                $p = SatuanBarang::kondisiPriority($item['kondisi'] ?? '');
+                if ($p < $minPrio) {
+                    $minPrio = $p;
+                }
+            }
+        }
+        return $minPrio;
     }
 }

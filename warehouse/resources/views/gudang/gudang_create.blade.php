@@ -190,7 +190,7 @@
                             <div id="stok-container" class="space-y-3">
                                 <div class="stok-row flex items-center gap-2">
                                     <div class="w-1/4">
-                                        <input type="number" name="stok_jumlah[]" class="w-full bg-white border border-gray-200 text-gray-900 rounded-lg focus:ring-primary focus:border-primary p-2.5 font-medium font-mono" required min="1" placeholder="Jml">
+                                        <input type="number" name="stok_jumlah[]" step="any" min="0.000001" class="w-full bg-white border border-gray-200 text-gray-900 rounded-lg focus:ring-primary focus:border-primary p-2.5 font-medium font-mono" required placeholder="Jml">
                                     </div>
                                     <div class="w-2/4">
                                         <select name="stok_satuan[]" class="satuan-dropdown w-full bg-white border border-gray-200 text-gray-900 rounded-lg focus:ring-primary focus:border-primary p-2.5 font-medium" required>
@@ -274,7 +274,7 @@
                             <div id="restock-stok-container" class="space-y-3">
                                 <div class="stok-row flex items-center gap-2">
                                     <div class="w-1/4">
-                                        <input type="number" name="stok_jumlah[]" class="w-full bg-white border border-gray-200 text-gray-900 rounded-lg focus:ring-primary focus:border-primary p-2.5 font-medium font-mono" required min="1" placeholder="Jml">
+                                        <input type="number" name="stok_jumlah[]" step="any" min="0.000001" class="w-full bg-white border border-gray-200 text-gray-900 rounded-lg focus:ring-primary focus:border-primary p-2.5 font-medium font-mono" required placeholder="Jml">
                                     </div>
                                     <div class="w-2/4">
                                         <select name="stok_satuan[]" class="restock-satuan-dropdown w-full bg-white border border-gray-200 text-gray-900 rounded-lg focus:ring-primary focus:border-primary p-2.5 font-medium" required>

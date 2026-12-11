@@ -23,13 +23,14 @@ class AuthenticatedSessionController extends Controller
 
         $user = $request->user();
 
-        // Queue shared cross-port auth cookie (berlaku di semua port localhost)
+        // Queue shared cross-port / subdomain auth cookie
+        $cookieDomain = \App\Services\TsthUrl::cookieDomain();
         \Illuminate\Support\Facades\Cookie::queue(
             \App\Http\Middleware\CrossPortAuthMiddleware::COOKIE_NAME,
-            \App\Http\Middleware\CrossPortAuthMiddleware::makeToken($user->email, $user->role ?? null),
+            \App\Http\Middleware\CrossPortAuthMiddleware::makeToken($user->email, $user->role ?? null, $user->id),
             60 * 24 * 7,
             '/',
-            null,
+            $cookieDomain,
             false,
             false
         );
@@ -104,8 +105,9 @@ class AuthenticatedSessionController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
+        $cookieDomain = \App\Services\TsthUrl::cookieDomain();
         \Illuminate\Support\Facades\Cookie::queue(
-            \Illuminate\Support\Facades\Cookie::forget(\App\Http\Middleware\CrossPortAuthMiddleware::COOKIE_NAME, '/', null)
+            \Illuminate\Support\Facades\Cookie::forget(\App\Http\Middleware\CrossPortAuthMiddleware::COOKIE_NAME, '/', $cookieDomain)
         );
 
         return redirect()->route('login');

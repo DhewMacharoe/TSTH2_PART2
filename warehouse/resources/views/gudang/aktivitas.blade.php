@@ -41,13 +41,23 @@
             </div>
         </div>
 
-        <div class="bg-white p-5 rounded-2xl shadow-sm border border-gray-100 flex items-center gap-4">
-            <div class="w-12 h-12 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center font-bold">
-                <span class="material-symbols-rounded">inventory_2</span>
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-emerald-200 flex items-center gap-4">
+            <div class="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold">
+                <span class="material-symbols-rounded">arrow_downward</span>
             </div>
             <div>
-                <p class="text-xs font-bold text-gray-400 uppercase tracking-wider">Aktivitas Barang</p>
-                <h3 class="text-2xl font-black text-gray-900">{{ number_format($stats['barang'] ?? 0) }}</h3>
+                <p class="text-xs font-bold text-emerald-700 uppercase tracking-wider">Barang Masuk (Hijau)</p>
+                <h3 class="text-2xl font-black text-emerald-800">{{ number_format($stats['masuk'] ?? 0) }}</h3>
+            </div>
+        </div>
+
+        <div class="bg-white p-5 rounded-2xl shadow-sm border border-rose-200 flex items-center gap-4">
+            <div class="w-12 h-12 rounded-xl bg-rose-100 text-rose-700 flex items-center justify-center font-bold">
+                <span class="material-symbols-rounded">arrow_upward</span>
+            </div>
+            <div>
+                <p class="text-xs font-bold text-rose-700 uppercase tracking-wider">Barang Keluar (Merah)</p>
+                <h3 class="text-2xl font-black text-rose-800">{{ number_format($stats['keluar'] ?? 0) }}</h3>
             </div>
         </div>
 
@@ -74,7 +84,7 @@
 
     <!-- Filter Bar Card -->
     <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 mb-8">
-        <form method="GET" action="{{ route('gudang.aktivitas') }}" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+        <form method="GET" action="{{ route('gudang.aktivitas') }}" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4">
             <!-- Search -->
             <div class="lg:col-span-2">
                 <label class="block text-xs font-bold text-gray-600 mb-1">Cari Keterangan / Pelaku / Barang</label>
@@ -82,6 +92,17 @@
                     <span class="material-symbols-rounded absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" style="font-size:20px;">search</span>
                     <input type="text" name="search" value="{{ request('search') }}" placeholder="Ketik kata kunci pencarian..." class="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all">
                 </div>
+            </div>
+
+            <!-- Tipe Mutasi (Hijau / Merah) -->
+            <div>
+                <label class="block text-xs font-bold text-gray-600 mb-1">Tipe Mutasi</label>
+                <select name="tipe_mutasi" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all">
+                    <option value="">Semua Mutasi</option>
+                    <option value="masuk" {{ request('tipe_mutasi') == 'masuk' ? 'selected' : '' }}>Masuk (Hijau)</option>
+                    <option value="keluar" {{ request('tipe_mutasi') == 'keluar' ? 'selected' : '' }}>Keluar (Merah)</option>
+                    <option value="netral" {{ request('tipe_mutasi') == 'netral' ? 'selected' : '' }}>Netral (Info)</option>
+                </select>
             </div>
 
             <!-- Modul -->
@@ -103,6 +124,7 @@
                 <select name="aksi" class="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition-all">
                     <option value="">Semua Aksi</option>
                     <option value="tambah" {{ request('aksi') == 'tambah' ? 'selected' : '' }}>Tambah Data</option>
+                    <option value="restock" {{ request('aksi') == 'restock' ? 'selected' : '' }}>Restock Batch</option>
                     <option value="edit" {{ request('aksi') == 'edit' ? 'selected' : '' }}>Ubah / Edit</option>
                     <option value="hapus" {{ request('aksi') == 'hapus' ? 'selected' : '' }}>Hapus Data</option>
                     <option value="ajukan" {{ request('aksi') == 'ajukan' ? 'selected' : '' }}>Ajukan Request</option>
@@ -111,6 +133,7 @@
                     <option value="eskalasi" {{ request('aksi') == 'eskalasi' ? 'selected' : '' }}>Eskalasi 3 Hari</option>
                     <option value="pengambilan" {{ request('aksi') == 'pengambilan' ? 'selected' : '' }}>Serah Terima / Ambil</option>
                     <option value="verifikasi_kembali" {{ request('aksi') == 'verifikasi_kembali' ? 'selected' : '' }}>Verifikasi Pengembalian</option>
+                    <option value="tolak_kembali" {{ request('aksi') == 'tolak_kembali' ? 'selected' : '' }}>Bukti Kembali Ditolak</option>
                 </select>
             </div>
 
@@ -155,7 +178,14 @@
                 </thead>
                 <tbody class="divide-y divide-gray-100">
                     @forelse($aktivitas as $log)
-                        <tr class="hover:bg-gray-50/60 transition-colors">
+                        @php
+                            $rowAccent = match($log->tipe_mutasi) {
+                                'masuk'  => 'border-l-4 border-l-emerald-500 bg-emerald-50/20 hover:bg-emerald-50/40',
+                                'keluar' => 'border-l-4 border-l-rose-500 bg-rose-50/20 hover:bg-rose-50/40',
+                                default  => 'hover:bg-gray-50/60',
+                            };
+                        @endphp
+                        <tr class="transition-colors {{ $rowAccent }}">
                             <!-- Waktu -->
                             <td class="py-4 px-6 whitespace-nowrap">
                                 <div class="font-bold text-gray-900">{{ $log->created_at->format('d M Y') }}</div>
@@ -215,6 +245,7 @@
                                         'eskalasi'               => 'bg-amber-100 text-amber-900 border-amber-300 font-black animate-pulse',
                                         'pengambilan'            => 'bg-sky-50 text-sky-700 border-sky-200',
                                         'verifikasi_kembali'     => 'bg-emerald-50 text-emerald-800 border-emerald-300',
+                                        'tolak_kembali'          => 'bg-rose-50 text-rose-700 border-rose-200 font-extrabold',
                                         default                  => 'bg-gray-50 text-gray-700 border-gray-200'
                                     };
                                 @endphp
@@ -226,23 +257,32 @@
                             <!-- Mutasi -->
                             <td class="py-4 px-6 whitespace-nowrap">
                                 @if($log->tipe_mutasi === 'masuk')
-                                    <span class="inline-flex items-center gap-1 text-xs font-extrabold px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded-md">
-                                        <span class="material-symbols-rounded" style="font-size:14px;">arrow_downward</span> Masuk
+                                    <span class="inline-flex items-center gap-1 text-xs font-extrabold px-2.5 py-0.5 bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-md">
+                                        <span class="material-symbols-rounded" style="font-size:14px;">arrow_downward</span> Barang Masuk
                                     </span>
+                                    @if((float)$log->jumlah > 0)
+                                        <div class="mt-1.5 inline-flex items-center px-2 py-0.5 rounded-md bg-emerald-50 border border-emerald-200 text-xs font-black text-emerald-700 font-mono">
+                                            +{{ \App\Services\StockFormatter::formatDecimal($log->jumlah) }} {{ strtoupper($log->satuan ?? 'unit') }}
+                                        </div>
+                                    @endif
                                 @elseif($log->tipe_mutasi === 'keluar')
-                                    <span class="inline-flex items-center gap-1 text-xs font-extrabold px-2 py-0.5 bg-rose-50 text-rose-700 rounded-md">
-                                        <span class="material-symbols-rounded" style="font-size:14px;">arrow_upward</span> Keluar
+                                    <span class="inline-flex items-center gap-1 text-xs font-extrabold px-2.5 py-0.5 bg-rose-100 text-rose-800 border border-rose-200 rounded-md">
+                                        <span class="material-symbols-rounded" style="font-size:14px;">arrow_upward</span> Barang Keluar
                                     </span>
+                                    @if((float)$log->jumlah > 0)
+                                        <div class="mt-1.5 inline-flex items-center px-2 py-0.5 rounded-md bg-rose-50 border border-rose-200 text-xs font-black text-rose-700 font-mono">
+                                            -{{ \App\Services\StockFormatter::formatDecimal($log->jumlah) }} {{ strtoupper($log->satuan ?? 'unit') }}
+                                        </div>
+                                    @endif
                                 @else
                                     <span class="inline-flex items-center text-xs font-medium px-2 py-0.5 bg-gray-100 text-gray-500 rounded-md">
                                         Netral
                                     </span>
-                                @endif
-
-                                @if($log->jumlah)
-                                    <div class="text-xs font-bold text-gray-800 mt-1">
-                                        {{ number_format($log->jumlah) }} {{ $log->satuan ?? 'unit' }}
-                                    </div>
+                                    @if((float)$log->jumlah > 0)
+                                        <div class="text-xs font-semibold text-gray-500 mt-1 font-mono">
+                                            {{ \App\Services\StockFormatter::formatDecimal($log->jumlah) }} {{ strtoupper($log->satuan ?? 'unit') }}
+                                        </div>
+                                    @endif
                                 @endif
                             </td>
 

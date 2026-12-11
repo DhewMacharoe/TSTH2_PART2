@@ -36,13 +36,14 @@ Route::get('/hub-auth', function (\Illuminate\Http\Request $request) {
 
     $user = \App\Models\User::where('email', $email)->first();
     if (!$user) {
-        if (str_contains($email, 'pic') || str_contains($email, 'gudang')) {
-            $user = \App\Models\User::where('email', 'gudang@tsth2.id')->first() ?: \App\Models\User::first();
-        } else {
-            $user = \App\Models\User::first();
+        try {
+            $cred = \App\Models\UserCredential::where('email', $email)->orWhere('username', $email)->first();
+            if ($cred && $cred->user_id) {
+                $user = \App\Models\User::find($cred->user_id);
+            }
+        } catch (\Throwable $e) {
         }
     }
-
     if (!$user) {
         return redirect()->route('login')->with('error', 'Akun tidak ditemukan di Warehouse.');
     }

@@ -411,11 +411,10 @@
                                         if ($hasExpired && $hasRusak) break;
                                     }
                                 @endphp
-                                @if($hasExpired)
-                                    <span class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 bg-red-50 text-red-600 border border-red-200 rounded text-[10px] font-bold uppercase tracking-wide">! Ada Batch Expired</span>
-                                @endif
-                                @if($hasRusak)
-                                    <span class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 bg-red-50 text-red-600 border border-red-200 rounded text-[10px] font-bold uppercase tracking-wide">! Ada Batch Rusak</span>
+                                @if($hasExpired || $hasRusak)
+                                    <span class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 bg-gray-100 text-gray-600 border border-gray-200 rounded text-[10px] font-semibold">
+                                        {{ $hasExpired && $hasRusak ? 'Ada Expired & Rusak' : ($hasExpired ? 'Ada Batch Expired' : 'Ada Batch Rusak') }}
+                                    </span>
                                 @endif
                             </div>
                         </td>
@@ -557,7 +556,7 @@
                         </div>
                         <div>
                             <label class="block text-sm font-bold text-gray-700 mb-1" for="jumlah">Jumlah Masuk (Unit) <span class="text-red-500">*</span></label>
-                            <input type="number" name="jumlah" min="1" class="w-full bg-gray-50 border border-gray-200 text-gray-900 rounded-lg p-2.5 font-medium" required>
+                            <input type="number" name="jumlah" step="any" min="0.000001" class="w-full bg-gray-50 border border-gray-200 text-gray-900 rounded-lg p-2.5 font-medium" required placeholder="Contoh: 10 atau 0.5">
                         </div>
                     </div>
                     <div class="flex justify-end gap-3">
@@ -599,7 +598,7 @@
                     <div class="grid grid-cols-2 gap-4 mb-5">
                         <div>
                             <label class="block text-sm font-bold text-gray-700 mb-2" for="jumlah">Jumlah Permintaan <span class="text-red-500">*</span></label>
-                            <input type="number" name="jumlah" id="jumlah" class="w-full bg-gray-50 border border-gray-200 text-gray-900 rounded-lg focus:ring-primary focus:border-primary p-3 font-medium" required min="1" placeholder="Contoh: 2">
+                            <input type="number" name="jumlah" id="jumlah" step="any" min="0.000001" class="w-full bg-gray-50 border border-gray-200 text-gray-900 rounded-lg focus:ring-primary focus:border-primary p-3 font-medium" required placeholder="Contoh: 2 atau 0.005">
                         </div>
                         <div>
                             <label class="block text-sm font-bold text-gray-700 mb-2" for="satuan_diminta">Satuan Barang <span class="text-red-500">*</span></label>
@@ -963,8 +962,9 @@
 
         // Mencegah input jumlah melebihi max
         document.getElementById('jumlah').addEventListener('input', function() {
-            let max = parseInt(this.max);
-            if (max && parseInt(this.value) > max) {
+            let max = parseFloat(this.max);
+            let val = parseFloat(this.value);
+            if (!isNaN(max) && max > 0 && !isNaN(val) && val > max) {
                 this.value = max;
             }
         });

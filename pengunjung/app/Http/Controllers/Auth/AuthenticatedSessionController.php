@@ -26,7 +26,7 @@ class AuthenticatedSessionController extends Controller
         $cookieDomain = \App\Services\TsthUrl::cookieDomain();
         $authCookie = cookie(
             \App\Http\Middleware\CrossPortAuthMiddleware::COOKIE_NAME,
-            \App\Http\Middleware\CrossPortAuthMiddleware::makeToken($user->email, $user->role ?? null),
+            \App\Http\Middleware\CrossPortAuthMiddleware::makeToken($user->email, $user->role ?? null, $user->id),
             60 * 24 * 7,
             '/',
             $cookieDomain,

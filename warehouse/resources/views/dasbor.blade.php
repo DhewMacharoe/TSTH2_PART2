@@ -123,15 +123,15 @@
     <div class="bg-white p-5 rounded-2xl border border-gray-200 shadow-sm flex items-center justify-between">
         <div>
             <span class="text-xs font-semibold text-gray-500 uppercase tracking-wider block">Stok Habis / Kadaluarsa</span>
-            <span class="text-2xl font-extrabold {{ ($stats['urgent_items'] ?? 0) > 0 ? 'text-red-600' : 'text-gray-900' }} mt-1 block">
-                {{ number_format($stats['urgent_items'] ?? 0) }} <span class="text-sm font-semibold {{ ($stats['urgent_items'] ?? 0) > 0 ? 'text-red-500' : 'text-gray-500' }}">Batch</span>
+            <span class="text-2xl font-extrabold text-gray-900 mt-1 block">
+                {{ number_format($stats['urgent_items'] ?? 0) }} <span class="text-sm font-semibold text-gray-500">Item</span>
             </span>
-            <span class="text-[11px] {{ ($stats['urgent_items'] ?? 0) > 0 ? 'text-red-600 font-semibold' : 'text-gray-400' }} mt-0.5 block">
-                {{ ($stats['urgent_items'] ?? 0) > 0 ? 'Perlu restock atau pengecekan' : 'Semua batch dalam kondisi aman' }}
+            <span class="text-[11px] {{ ($stats['urgent_items'] ?? 0) > 0 ? 'text-amber-700 font-semibold' : 'text-gray-400' }} mt-0.5 block">
+                {{ ($stats['urgent_items'] ?? 0) > 0 ? 'Perlu pengecekan berkala' : 'Semua stok aktif aman' }}
             </span>
         </div>
-        <div class="w-12 h-12 rounded-xl {{ ($stats['urgent_items'] ?? 0) > 0 ? 'bg-red-50 text-red-600' : 'bg-emerald-50 text-emerald-600' }} flex items-center justify-center">
-            <span class="material-symbols-rounded text-2xl">{{ ($stats['urgent_items'] ?? 0) > 0 ? 'warning' : 'verified' }}</span>
+        <div class="w-12 h-12 rounded-xl {{ ($stats['urgent_items'] ?? 0) > 0 ? 'bg-amber-50 text-amber-600' : 'bg-emerald-50 text-emerald-600' }} flex items-center justify-center">
+            <span class="material-symbols-rounded text-2xl">{{ ($stats['urgent_items'] ?? 0) > 0 ? 'inventory' : 'verified' }}</span>
         </div>
     </div>
 </div>
@@ -157,10 +157,9 @@
 </div>
 @endif
 
-{{-- Actionable Alert Banner jika ada antrean permintaan atau stok perlu perhatian --}}
-@if(($stats['pending_request'] ?? 0) > 0 || ($stats['urgent_items'] ?? 0) > 0)
-<div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
-    @if(($stats['pending_request'] ?? 0) > 0)
+{{-- Actionable Alert Banner hanya untuk antrean permintaan (tidak spamming alert barang habis/rusak) --}}
+@if(($stats['pending_request'] ?? 0) > 0)
+<div class="grid grid-cols-1 gap-4 mb-6">
     <a href="{{ route('permintaan.index') }}" class="flex items-center justify-between gap-4 p-4 rounded-2xl bg-amber-50 border border-amber-200 hover:bg-amber-100/70 transition-colors group">
         <div class="flex items-center gap-3">
             <span class="w-10 h-10 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
@@ -168,27 +167,11 @@
             </span>
             <div>
                 <p class="text-sm font-extrabold text-amber-950">{{ $stats['pending_request'] }} Permintaan Barang Menunggu</p>
-                <p class="text-xs text-amber-800">Klik untuk menyetujui atau menyerahkan barang ke pemohon.</p>
+                <p class="text-xs text-amber-800">Klik untuk menyetujui, memverifikasi pengembalian, atau menyerahkan barang ke pemohon.</p>
             </div>
         </div>
         <span class="material-symbols-rounded text-amber-700 group-hover:translate-x-1 transition-transform">arrow_forward</span>
     </a>
-    @endif
-
-    @if(($stats['urgent_items'] ?? 0) > 0)
-    <a href="{{ route('gudang') }}" class="flex items-center justify-between gap-4 p-4 rounded-2xl bg-red-50 border border-red-200 hover:bg-red-100/70 transition-colors group">
-        <div class="flex items-center gap-3">
-            <span class="w-10 h-10 rounded-xl bg-red-500 text-white flex items-center justify-center shrink-0">
-                <span class="material-symbols-rounded text-xl">inventory</span>
-            </span>
-            <div>
-                <p class="text-sm font-extrabold text-red-950">{{ $stats['urgent_items'] }} Batch Stok Habis / Kadaluarsa</p>
-                <p class="text-xs text-red-800">Klik untuk memeriksa daftar barang yang perlu restock atau tindak lanjut.</p>
-            </div>
-        </div>
-        <span class="material-symbols-rounded text-red-700 group-hover:translate-x-1 transition-transform">arrow_forward</span>
-    </a>
-    @endif
 </div>
 @endif
 

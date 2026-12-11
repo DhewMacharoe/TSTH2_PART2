@@ -652,8 +652,15 @@
             <!-- Action Button di Kanan (Pill Button seperti tombol Register di gambar ITB) -->
             <div class="nav-actions-desktop">
                 @auth
-                    <a href="{{ route('dasbor') }}" class="btn-register-pill">
-                        <span>{{ __('site.nav_admin_portal') }}</span>
+                    @php
+                        $pubUser = auth()->user();
+                        $pubPhoto = $pubUser->profile_photo_url;
+                    @endphp
+                    <a href="{{ route('dasbor') }}" class="btn-register-pill" style="display: inline-flex; align-items: center; gap: 0.5rem;">
+                        @if($pubPhoto)
+                            <img src="{{ $pubPhoto }}" alt="{{ $pubUser->display_name }}" style="width: 1.5rem; height: 1.5rem; border-radius: 9999px; object-fit: cover;">
+                        @endif
+                        <span>{{ $pubUser->display_name }}</span>
                     </a>
                     <form method="POST" action="{{ route('logout') }}" style="margin: 0;">
                         @csrf

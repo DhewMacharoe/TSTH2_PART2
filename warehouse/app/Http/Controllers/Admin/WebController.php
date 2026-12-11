@@ -79,6 +79,15 @@ class WebController extends Controller
 
     public function update(Request $permintaan)
     {
+        $rawFiles = $permintaan->allFiles();
+        foreach ($rawFiles as $fileKey => $uploadedFile) {
+            if (is_object($uploadedFile) && method_exists($uploadedFile, 'isValid') && !$uploadedFile->isValid()) {
+                return redirect()->back()->withErrors([
+                    $fileKey => 'Upload file gagal diterima server (kode PHP upload error: ' . $uploadedFile->getError() . ', kemungkinan ukuran file melebihi batas upload_max_filesize server).'
+                ]);
+            }
+        }
+
         $data = $permintaan->except(['_token', '_method']);
 
         foreach ($data as $key => $value) {

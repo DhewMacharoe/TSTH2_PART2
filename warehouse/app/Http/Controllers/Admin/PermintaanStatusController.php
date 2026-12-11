@@ -3,12 +3,17 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\PermintaanBarang;
 use App\Models\AktivitasGudang;
-use App\Services\PermintaanFifoService;
+use App\Models\Barang;
+use App\Models\BarangBatch;
+use App\Models\PermintaanBarang;
+use App\Models\SatuanKonversi;
 use App\Services\AktivitasLogger;
+use App\Services\PermintaanFifoService;
+use App\Services\StockFormatter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class PermintaanStatusController extends Controller
 {
@@ -25,7 +30,7 @@ class PermintaanStatusController extends Controller
         $user       = Auth::user();
         $action     = $request->action;
 
-        // Pihak pengelola gudang / pejabat approver (PIC Gudang & PIC Lab)
+        // Pihak pengelola gudang / pejabat approver (PIC Gudang, PIC Lab, Pimpinan)
         $isStaffOrApprover = in_array($user->role, [
             'pic_gudang', 'pic_lab', 'pimpinan'
         ]);
@@ -54,35 +59,78 @@ class PermintaanStatusController extends Controller
         }
 
         if ($action === 'approve') {
-            abort_if($permintaan->status !== PermintaanBarang::STATUS_MENUNGGU_APPROVAL, 422, 'Status permintaan tidak valid untuk approval.');
-
             $request->validate([
                 'jadwal_pengambilan' => 'required|date|after_or_equal:today',
                 'catatan_pic'        => 'required|string|max:1000',
             ], ['catatan_pic.required' => 'Catatan persetujuan wajib diisi.']);
 
-            $permintaan->update([
-                'status'             => PermintaanBarang::STATUS_MENUNGGU_PENGAMBILAN,
-                'jadwal_pengambilan' => $request->jadwal_pengambilan,
-                'catatan_pic'        => $request->catatan_pic,
-                'pic_id'             => $user->id,
-                'approved_by'        => $user->id,
-                'approved_at'        => now(),
-                'approval_level'     => $user->role,
-            ]);
+            return DB::transaction(function () use ($request, $permintaan, $user) {
+                $locked = PermintaanBarang::with('barang')
+                    ->where('id', $permintaan->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
-            AktivitasLogger::catat(
-                AktivitasGudang::MODUL_PERMINTAAN,
-                'approve',
-                "Permintaan #{$permintaan->id} ({$permintaan->barang?->nama_barang}) disetujui langsung oleh {$user->name} (" . ($user->role_label ?? $user->role) . "). Jadwal pengambilan ditetapkan: " . $request->jadwal_pengambilan . '.',
-                AktivitasGudang::MUTASI_NETRAL,
-                $permintaan->barang_id,
-                $permintaan->barang?->nama_barang,
-                $permintaan->jumlah,
-                $permintaan->satuan_diminta
-            );
+                abort_if($locked->status !== PermintaanBarang::STATUS_MENUNGGU_APPROVAL, 422, 'Status permintaan tidak valid untuk approval.');
 
-            return redirect()->route('permintaan.index')->with('success', 'Permintaan disetujui oleh ' . $user->name . ' (' . ($user->role_label ?? $user->role) . '). Jadwal pengambilan berhasil ditetapkan.');
+                $barang          = $locked->barang;
+                $requestedSatuan = strtolower(trim((string) $locked->satuan_diminta));
+                $requestedQty    = (float) $locked->jumlah;
+
+                // Cek ketersediaan stok fisik & komitmen permintaan lain secara atomik agar 100 antrean tidak over-book
+                if ($barang) {
+                    $batches = BarangBatch::with('barang')
+                        ->where('barang_id', $barang->id)
+                        ->lockForUpdate()
+                        ->get();
+
+                    $physicalAvailable = 0.0;
+                    foreach ($batches as $batch) {
+                        $physicalAvailable += $batch->getAvailableStokBySatuan($requestedSatuan);
+                    }
+
+                    $otherCommitted = 0.0;
+                    $otherPickups = PermintaanBarang::where('barang_id', $barang->id)
+                        ->where('id', '!=', $locked->id)
+                        ->where('status', PermintaanBarang::STATUS_MENUNGGU_PENGAMBILAN)
+                        ->lockForUpdate()
+                        ->get();
+
+                    foreach ($otherPickups as $other) {
+                        $mult = SatuanKonversi::getMultiplier($barang->kategori, $other->satuan_diminta, $requestedSatuan);
+                        if ($mult !== null && $mult > 0) {
+                            $otherCommitted += (float) $other->jumlah * $mult;
+                        }
+                    }
+
+                    $remainingForApproval = round(max(0.0, $physicalAvailable - $otherCommitted), 6);
+                    if ($requestedQty > $remainingForApproval + 1e-7) {
+                        return back()->with('error', 'Stok tersedia tidak mencukupi untuk disetujui (sisa bebas: ' . StockFormatter::formatDecimal($remainingForApproval) . ' ' . strtoupper($requestedSatuan) . '). Tolak atau tunggu pengembalian stok terlebih dahulu.');
+                    }
+                }
+
+                $locked->update([
+                    'status'             => PermintaanBarang::STATUS_MENUNGGU_PENGAMBILAN,
+                    'jadwal_pengambilan' => $request->jadwal_pengambilan,
+                    'catatan_pic'        => $request->catatan_pic,
+                    'pic_id'             => $user->id,
+                    'approved_by'        => $user->id,
+                    'approved_at'        => now(),
+                    'approval_level'     => $user->role,
+                ]);
+
+                AktivitasLogger::catat(
+                    AktivitasGudang::MODUL_PERMINTAAN,
+                    'approve',
+                    "Permintaan #{$locked->id} ({$barang?->nama_barang}) disetujui oleh {$user->name} (" . ($user->role_label ?? $user->role) . "). Jadwal pengambilan: " . $request->jadwal_pengambilan . '.',
+                    AktivitasGudang::MUTASI_NETRAL,
+                    $locked->barang_id,
+                    $barang?->nama_barang,
+                    $locked->jumlah,
+                    $locked->satuan_diminta
+                );
+
+                return redirect()->route('permintaan.index')->with('success', 'Permintaan disetujui oleh ' . $user->name . ' (' . ($user->role_label ?? $user->role) . '). Jadwal pengambilan berhasil ditetapkan.');
+            });
         }
 
         if ($action === 'reject') {
@@ -102,10 +150,12 @@ class PermintaanStatusController extends Controller
             AktivitasLogger::catat(
                 AktivitasGudang::MODUL_PERMINTAAN,
                 'tolak',
-                "Permintaan #{$permintaan->id} ({$permintaan->barang?->nama_barang}) ditolak oleh {$user->name} (" . ($user->role_label ?? $user->role) . "). Alasan: " . ($request->catatan_pic ?? '-') . '.',
+                "Permintaan #{$permintaan->id} ({$permintaan->barang?->nama_barang}) ditolak oleh {$user->name} (" . ($user->role_label ?? $user->role) . "). Alasan: " . ($request->catatan_pic ?: '-') . '.',
                 AktivitasGudang::MUTASI_NETRAL,
                 $permintaan->barang_id,
-                $permintaan->barang?->nama_barang
+                $permintaan->barang?->nama_barang,
+                $permintaan->jumlah,
+                $permintaan->satuan_diminta
             );
 
             return redirect()->route('permintaan.index')->with('success', 'Permintaan berhasil ditolak.');
@@ -164,25 +214,56 @@ class PermintaanStatusController extends Controller
         }
 
         if ($action === 'verify_return') {
-            $permintaan->update([
-                'verified_by'     => $user->id,
-                'verified_at'     => now(),
-                'staff_gudang_id' => $user->id,
+            return $this->fifoService->handleVerifyReturn($permintaan, $user->id);
+        }
+
+        if ($action === 'reject_return') {
+            $request->validate([
+                'alasan_penolakan_pengembalian' => 'required|string|max:1000',
+            ], [
+                'alasan_penolakan_pengembalian.required' => 'Alasan penolakan bukti pengembalian wajib diisi.',
             ]);
-            $result = $this->fifoService->handleVerifyReturn($permintaan);
 
-            AktivitasLogger::catat(
-                AktivitasGudang::MODUL_PERMINTAAN,
-                'verifikasi_kembali',
-                "Permintaan #{$permintaan->id}: Pengembalian barang '{$permintaan->barang?->nama_barang}' diverifikasi oleh {$user->name} (" . ($user->role_label ?? $user->role) . "). Kondisi: {$permintaan->kondisi_pengembalian}.",
-                AktivitasGudang::MUTASI_MASUK,
-                $permintaan->barang_id,
-                $permintaan->barang?->nama_barang,
-                $permintaan->jumlah_dikembalikan,
-                $permintaan->satuan_diminta
-            );
+            return DB::transaction(function () use ($request, $permintaan, $user) {
+                $locked = PermintaanBarang::with('barang')
+                    ->where('id', $permintaan->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
-            return $result;
+                abort_if(
+                    $locked->status !== PermintaanBarang::STATUS_VERIFIKASI_PENGEMBALIAN,
+                    422,
+                    'Status tidak valid untuk menolak bukti pengembalian.'
+                );
+
+                $alasan = trim((string) $request->alasan_penolakan_pengembalian);
+
+                $locked->update([
+                    'status'                        => PermintaanBarang::STATUS_BARANG_DIAMBIL,
+                    'alasan_penolakan_pengembalian' => $alasan,
+                    'catatan_pic'                   => ($locked->catatan_pic ? $locked->catatan_pic . "\n" : '') .
+                        "[Bukti Pengembalian Ditolak oleh {$user->name}]: {$alasan}",
+                    'foto_pengembalian'             => null,
+                    'jumlah_dikembalikan'           => null,
+                    'satuan_dikembalikan'           => null,
+                    'kondisi_pengembalian'          => null,
+                    'is_habis_pakai_saat_lapor'     => false,
+                    'verified_by'                   => $user->id,
+                    'verified_at'                   => now(),
+                ]);
+
+                AktivitasLogger::catat(
+                    AktivitasGudang::MODUL_PERMINTAAN,
+                    'tolak_kembali',
+                    "Permintaan #{$locked->id}: Bukti pengembalian '{$locked->barang?->nama_barang}' ditolak oleh {$user->name} (" . ($user->role_label ?? $user->role) . "). Alasan: {$alasan}. Pemohon diminta mengirim ulang bukti yang sesuai.",
+                    AktivitasGudang::MUTASI_NETRAL,
+                    $locked->barang_id,
+                    $locked->barang?->nama_barang
+                );
+
+                return redirect()->route('permintaan.index')
+                    ->with('success', 'Bukti pengembalian ditolak. Status dikembalikan ke "Barang Diambil" agar pemohon mengirim ulang bukti yang sesuai.');
+            });
         }
 
         if ($action === 'close') {
@@ -247,55 +328,72 @@ class PermintaanStatusController extends Controller
             $request->validate(['foto_pengambilan' => 'required|image|mimes:jpeg,png,jpg|max:5120']);
             $fotoPath = $request->file('foto_pengambilan')->store('pengambilan', 'public');
 
-            $result = $this->fifoService->handleVerifyPickup($permintaan, $fotoPath);
-
-            AktivitasLogger::catat(
-                AktivitasGudang::MODUL_PERMINTAAN,
-                'pengambilan',
-                "Permintaan #{$permintaan->id}: Barang diambil / diserahterimakan kepada " . Auth::user()->name . " (" . Auth::user()->role_label . "). Jumlah: {$permintaan->jumlah} {$permintaan->satuan_diminta}.",
-                AktivitasGudang::MUTASI_KELUAR,
-                $permintaan->barang_id,
-                $permintaan->barang?->nama_barang,
-                $permintaan->jumlah,
-                $permintaan->satuan_diminta
-            );
-
-            return $result;
+            return $this->fifoService->handleVerifyPickup($permintaan, $fotoPath);
         }
 
         if ($action === 'return') {
             abort_if($permintaan->status !== PermintaanBarang::STATUS_BARANG_DIAMBIL, 422, 'Status tidak valid.');
 
             $isHabis = $request->boolean('is_habis_pakai_saat_lapor');
-            $rules   = [
-                'foto_pengembalian'         => 'required|image|mimes:jpeg,png,jpg|max:5120',
-                'is_habis_pakai_saat_lapor' => 'required|boolean',
-            ];
+            $rules   = ['foto_pengembalian' => 'required|image|mimes:jpeg,png,jpg|max:5120'];
+
+            $jumlahDikembalikan  = null;
+            $satuanDikembalikan  = null;
+
             if (!$isHabis) {
                 $rules['kondisi_pengembalian'] = 'required|string|max:100';
-                $rules['jumlah_dikembalikan']  = 'required|integer|min:1|max:' . $permintaan->jumlah;
+                $rules['jumlah_dikembalikan']  = 'required|numeric|gt:0';
+                $rules['satuan_dikembalikan']  = 'nullable|string|max:50';
             }
+
             $request->validate($rules);
 
+            if (!$isHabis) {
+                $jumlahDikembalikan = round((float) $request->jumlah_dikembalikan, 6);
+                $satuanDikembalikan = strtolower(trim((string) ($request->satuan_dikembalikan ?: $permintaan->satuan_diminta)));
+                $dimintaSatuan      = strtolower(trim((string) $permintaan->satuan_diminta));
+
+                $mult = SatuanKonversi::getMultiplier($permintaan->barang?->kategori, $satuanDikembalikan, $dimintaSatuan);
+                if ($mult === null || $mult <= 0) {
+                    return back()->with('error', 'Satuan pengembalian (' . strtoupper($satuanDikembalikan) . ') belum memiliki aturan konversi ke ' . strtoupper($dimintaSatuan) . '.');
+                }
+
+                $equivalentInDiminta = round($jumlahDikembalikan * $mult, 6);
+                if ($equivalentInDiminta > (float) $permintaan->jumlah + 1e-6) {
+                    $maxInReturnUnit = StockFormatter::formatDecimal((float) $permintaan->jumlah / $mult);
+                    return back()->with('error', 'Jumlah dikembalikan melebihi jumlah yang diambil (maksimal ' . $maxInReturnUnit . ' ' . strtoupper($satuanDikembalikan) . ').');
+                }
+            }
+
+            $fotoPath = $request->file('foto_pengembalian')->store('pengembalian', 'public');
+
             $permintaan->update([
-                'status'                    => PermintaanBarang::STATUS_VERIFIKASI_PENGEMBALIAN,
-                'tanggal_pengembalian'      => now(),
-                'foto_pengembalian'         => $request->file('foto_pengembalian')->store('pengembalian', 'public'),
-                'is_habis_pakai_saat_lapor' => $isHabis,
-                'kondisi_pengembalian'      => $isHabis ? 'Habis Terpakai' : $request->kondisi_pengembalian,
-                'jumlah_dikembalikan'       => $isHabis ? 0 : $request->jumlah_dikembalikan,
+                'status'                        => PermintaanBarang::STATUS_VERIFIKASI_PENGEMBALIAN,
+                'foto_pengembalian'             => $fotoPath,
+                'is_habis_pakai_saat_lapor'     => $isHabis,
+                'kondisi_pengembalian'          => $isHabis ? 'Habis Terpakai' : $request->kondisi_pengembalian,
+                'jumlah_dikembalikan'           => $isHabis ? 0 : $jumlahDikembalikan,
+                'satuan_dikembalikan'           => $isHabis ? null : $satuanDikembalikan,
+                'alasan_penolakan_pengembalian' => null,
             ]);
+
+            $returnLabel = $isHabis
+                ? 'Habis Total'
+                : (StockFormatter::formatDecimal($jumlahDikembalikan) . ' ' . strtoupper($satuanDikembalikan) . ' — ' . $request->kondisi_pengembalian);
 
             AktivitasLogger::catat(
                 AktivitasGudang::MODUL_PERMINTAAN,
                 'lapor_kembali',
-                "Permintaan #{$permintaan->id}: Laporan pengembalian barang '{$permintaan->barang?->nama_barang}' dikirim oleh " . Auth::user()->name . '.',
+                "Permintaan #{$permintaan->id}: Pemohon " . Auth::user()->name . " melaporkan pengembalian ({$returnLabel}). Menunggu verifikasi PIC.",
                 AktivitasGudang::MUTASI_NETRAL,
                 $permintaan->barang_id,
-                $permintaan->barang?->nama_barang
+                $permintaan->barang?->nama_barang,
+                $isHabis ? 0 : $jumlahDikembalikan,
+                $isHabis ? $permintaan->satuan_diminta : $satuanDikembalikan
             );
 
-            return redirect()->route('permintaan.index')->with('success', 'Laporan pengembalian dikirim. Menunggu verifikasi PIC Gudang.');
+            return redirect()->route('permintaan.index')
+                ->with('success', 'Laporan pengembalian dikirim! Menunggu verifikasi PIC.');
         }
 
         return back()->with('error', 'Aksi tidak valid.');

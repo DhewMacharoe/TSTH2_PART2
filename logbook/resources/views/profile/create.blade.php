@@ -56,9 +56,9 @@
                         >
                             <img
                                 id="photo-preview"
-                                src="{{ $user->profile_photo ? \Illuminate\Support\Facades\Storage::url($user->profile_photo) : '' }}"
+                                src="{{ $user->profile_photo_url ?? '' }}"
                                 alt="Preview Foto Profil"
-                                class="w-full h-full object-cover {{ $user->profile_photo ? '' : 'hidden' }}"
+                                class="w-full h-full object-cover {{ $user->profile_photo_url ? '' : 'hidden' }}"
                             >
 
                             <svg

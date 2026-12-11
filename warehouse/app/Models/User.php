@@ -143,6 +143,22 @@ class User extends Authenticatable
         return $this->name ?? 'User';
     }
 
+    public function getProfilePhotoUrlAttribute(): ?string
+    {
+        $photo = trim((string) ($this->profile_photo ?? ''));
+        if ($photo === '') {
+            return null;
+        }
+        if (\App\Services\FilebaseStorage::isFilebaseReference($photo)) {
+            return \App\Services\FilebaseStorage::url($photo);
+        }
+        $clean = ltrim($photo, '/');
+        if (file_exists(public_path('storage/' . $clean))) {
+            return asset('storage/' . $clean);
+        }
+        return \App\Services\TsthUrl::logbook('/files/' . $clean);
+    }
+
     public function getDisplayInitialAttribute(): string
     {
         if ($this->isWebAdmin()) {
