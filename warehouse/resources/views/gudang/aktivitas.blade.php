@@ -292,9 +292,14 @@
                                     {{ $log->keterangan }}
                                 </p>
                                 @if($log->nama_barang)
-                                    <div class="text-[11px] text-gray-400 mt-1 flex items-center gap-1">
-                                        <span class="material-symbols-rounded" style="font-size:13px;">label</span>
-                                        <span>Barang: <strong class="text-gray-600">{{ $log->nama_barang }}</strong></span>
+                                    <div class="text-[11px] text-gray-500 mt-1.5 flex items-center flex-wrap gap-1.5">
+                                        <span class="material-symbols-rounded text-gray-400" style="font-size:13px;">label</span>
+                                        @if($log->barang?->kode_barang)
+                                            <a href="{{ route('gudang.show', $log->barang_id) }}" class="px-1.5 py-0.5 bg-gray-900 hover:bg-primary text-white font-mono text-[10px] font-bold rounded transition-colors">
+                                                #{{ $log->barang->kode_barang }}
+                                            </a>
+                                        @endif
+                                        <span>Barang: <strong class="text-gray-700">{{ $log->nama_barang }}</strong></span>
                                     </div>
                                 @endif
                             </td>

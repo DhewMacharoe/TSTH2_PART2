@@ -438,9 +438,27 @@
                         </td>
                         <td class="flex justify-between items-center gap-4 md:table-cell px-0 md:px-6 py-2 md:py-4 border-b border-gray-50 md:border-none font-bold text-gray-900 whitespace-nowrap">
                             <span class="md:hidden font-bold text-gray-400 text-xs shrink-0">Stok</span>
-                            <span class="text-sm font-bold {{ $barang->has_positive_stock ? 'text-gray-900' : 'text-gray-400' }} {{ $barang->has_multiple_satuan ? 'cursor-help' : '' }}" title="{{ $barang->has_multiple_satuan ? 'Rincian: ' . $barang->stok_breakdown : $barang->stok_breakdown }}">
-                                {{ $barang->formatted_stok_main }}@if($barang->has_multiple_satuan)<span class="text-emerald-600 font-extrabold">+</span>@endif
-                            </span>
+                            <div class="flex flex-col items-end md:items-start gap-1">
+                                <span class="text-sm font-bold {{ $barang->has_positive_stock ? 'text-gray-900' : 'text-gray-400' }} {{ $barang->has_multiple_satuan ? 'cursor-help' : '' }}" title="{{ $barang->has_multiple_satuan ? 'Rincian: ' . $barang->stok_breakdown : $barang->stok_breakdown }}">
+                                    {{ $barang->formatted_stok_main }}@if($barang->has_multiple_satuan)<span class="text-emerald-600 font-extrabold">+</span>@endif
+                                </span>
+                                @php
+                                    $recentMutasis = isset($mutasiByBarang) ? $mutasiByBarang->get($barang->id, collect()) : collect();
+                                @endphp
+                                @if($recentMutasis->isNotEmpty())
+                                    <div class="flex flex-wrap items-center justify-end md:justify-start gap-1">
+                                        @foreach($recentMutasis as $rm)
+                                            @php $isIn = $rm->tipe_mutasi === 'masuk'; @endphp
+                                            <a href="{{ route('gudang.show', $barang->id) }}"
+                                               title="{{ $rm->keterangan }} ({{ $rm->created_at?->format('d M Y H:i') }})"
+                                               class="inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded text-[10px] font-black font-mono border transition-opacity hover:opacity-80 {{ $isIn ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200' }}">
+                                                <span>{{ $isIn ? '+' : '-' }}{{ \App\Services\StockFormatter::formatDecimal($rm->jumlah) }} {{ strtoupper($rm->satuan ?? '') }}</span>
+                                                <span class="font-sans font-semibold opacity-75 ml-0.5">{{ $rm->created_at?->diffForHumans(null, true) }}</span>
+                                            </a>
+                                        @endforeach
+                                    </div>
+                                @endif
+                            </div>
                         </td>
                         
                         <td class="flex justify-between items-center gap-4 md:table-cell px-0 md:px-6 py-2 md:py-4 border-b border-gray-50 md:border-none text-right md:text-left whitespace-nowrap">

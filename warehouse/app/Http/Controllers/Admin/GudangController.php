@@ -55,6 +55,20 @@ class GudangController extends Controller
 
         $barangsPaginated = $query->paginate(20)->withQueryString();
 
+        // Ambil riwayat mutasi masuk/keluar terbaru per barang_id untuk ditampilkan (+ / -) di tabel barang
+        $paginatedIds = $barangsPaginated->getCollection()->pluck('id')->all();
+        $mutasiByBarang = collect();
+        if (!empty($paginatedIds)) {
+            $mutasiByBarang = AktivitasGudang::whereIn('barang_id', $paginatedIds)
+                ->whereIn('tipe_mutasi', [AktivitasGudang::MUTASI_MASUK, AktivitasGudang::MUTASI_KELUAR])
+                ->where('jumlah', '>', 0)
+                ->orderBy('created_at', 'desc')
+                ->orderBy('id', 'desc')
+                ->get()
+                ->groupBy('barang_id')
+                ->map(fn($rows) => $rows->take(2));
+        }
+
         // Statistik keseluruhan & per jenis
         $totalBarang          = $allBarangs->sum(fn($b) => $b->batches->sum('stok'));
         $totalBarangLapangan  = $allBarangs->where('jenis_barang', 'lapangan')->sum(fn($b) => $b->batches->sum('stok'));
@@ -93,7 +107,7 @@ class GudangController extends Controller
         }
 
         return view('gudang.gudang', compact(
-            'allBarangs', 'barangsPaginated', 'totalBarang', 'totalKategori',
+            'allBarangs', 'barangsPaginated', 'mutasiByBarang', 'totalBarang', 'totalKategori',
             'totalBarangLapangan', 'totalBarangLab', 'countItemsLapangan', 'countItemsLab',
             'totalSatuanLapangan', 'totalSatuanLab',
             'barangsByCategory', 'barangsByBlock', 'kategoriModels', 'lokasiModels', 'satuanByKategori', 'selectedJenis'

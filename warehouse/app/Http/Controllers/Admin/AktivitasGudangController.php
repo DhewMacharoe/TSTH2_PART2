@@ -26,11 +26,12 @@ class AktivitasGudangController extends Controller
         }
 
         if ($request->filled('search')) {
-            $s = trim($request->search);
+            $s = ltrim(trim($request->search), '#');
             $query->where(function ($q) use ($s) {
                 $q->where('keterangan', 'like', "%{$s}%")
                   ->orWhere('user_name', 'like', "%{$s}%")
-                  ->orWhere('nama_barang', 'like', "%{$s}%");
+                  ->orWhere('nama_barang', 'like', "%{$s}%")
+                  ->orWhereHas('barang', fn($b) => $b->where('kode_barang', 'like', "%{$s}%"));
             });
         }
 

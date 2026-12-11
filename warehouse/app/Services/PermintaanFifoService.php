@@ -124,11 +124,12 @@ class PermintaanFifoService
 
             $qtyFormatted = StockFormatter::formatDecimal($requestedQty);
             $userName     = Auth::user()?->name ?? ($lockedPermintaan->user?->name ?? 'Pemohon');
+            $kodeTag      = $barang->kode_barang ? " [#{$barang->kode_barang}]" : '';
 
             AktivitasLogger::catat(
                 AktivitasGudang::MODUL_PERMINTAAN,
                 'pengambilan',
-                "Permintaan #{$lockedPermintaan->id}: {$qtyFormatted} " . strtoupper($requestedSatuan) . " '{$barang->nama_barang}' diambil oleh {$userName}. Stok otomatis dipotong.",
+                "Permintaan #{$lockedPermintaan->id}: {$qtyFormatted} " . strtoupper($requestedSatuan) . " '{$barang->nama_barang}'{$kodeTag} diambil oleh {$userName}. Stok otomatis dipotong.",
                 AktivitasGudang::MUTASI_KELUAR,
                 $barang->id,
                 $barang->nama_barang,
@@ -253,10 +254,11 @@ class PermintaanFifoService
             if (!$lockedPermintaan->is_habis_pakai_saat_lapor && $returnQty > 1e-7) {
                 $qtyLabel     = StockFormatter::formatDecimal($returnQty) . ' ' . strtoupper($returnUnit);
                 $konvSuffix   = !empty($convertedDetails) ? ' -> Masuk stok: ' . implode(', ', $convertedDetails) : '';
+                $kodeTag      = $barang?->kode_barang ? " [#{$barang->kode_barang}]" : '';
                 AktivitasLogger::catat(
                     AktivitasGudang::MODUL_PERMINTAAN,
                     'verifikasi_kembali',
-                    "Permintaan #{$lockedPermintaan->id}: Pengembalian {$qtyLabel} '{$barang?->nama_barang}' diverifikasi oleh {$verifierText}. Kondisi: {$kondisi}.{$konvSuffix}",
+                    "Permintaan #{$lockedPermintaan->id}: Pengembalian {$qtyLabel} '{$barang?->nama_barang}'{$kodeTag} diverifikasi oleh {$verifierText}. Kondisi: {$kondisi}.{$konvSuffix}",
                     AktivitasGudang::MUTASI_MASUK,
                     $lockedPermintaan->barang_id,
                     $barang?->nama_barang,
