@@ -9,6 +9,7 @@ use App\Models\SatuanBarang;
 use App\Models\SatuanKonversi;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class PermintaanFifoService
 {
@@ -17,6 +18,8 @@ class PermintaanFifoService
      */
     public function handleVerifyPickup(PermintaanBarang $permintaan, ?string $fotoPath = null)
     {
+        PermintaanBarang::ensureTrackingSchema();
+
         return DB::transaction(function () use ($permintaan, $fotoPath) {
             $lockedPermintaan = PermintaanBarang::with(['barang', 'user'])
                 ->where('id', $permintaan->id)
@@ -109,12 +112,15 @@ class PermintaanFifoService
                 throw new \RuntimeException('Gagal memotong seluruh jumlah permintaan dari batch.');
             }
 
-            $lockedPermintaan->update([
+            $updatePickup = [
                 'status'              => PermintaanBarang::STATUS_BARANG_DIAMBIL,
                 'foto_pengambilan'    => $fotoPath ?? $lockedPermintaan->foto_pengambilan,
                 'tanggal_pengambilan' => now(),
-                'batch_alokasi'       => $allocations,
-            ]);
+            ];
+            if (Schema::connection('mysql')->hasColumn('permintaan_barangs', 'batch_alokasi')) {
+                $updatePickup['batch_alokasi'] = $allocations;
+            }
+            $lockedPermintaan->update($updatePickup);
 
             $qtyFormatted = StockFormatter::formatDecimal($requestedQty);
             $userName     = Auth::user()?->name ?? ($lockedPermintaan->user?->name ?? 'Pemohon');
@@ -141,6 +147,8 @@ class PermintaanFifoService
      */
     public function handleVerifyReturn(PermintaanBarang $permintaan, ?int $verifierId = null)
     {
+        PermintaanBarang::ensureTrackingSchema();
+
         return DB::transaction(function () use ($permintaan, $verifierId) {
             $lockedPermintaan = PermintaanBarang::with(['barang', 'user'])
                 ->where('id', $permintaan->id)
@@ -227,14 +235,17 @@ class PermintaanFifoService
             }
 
             $uid = $verifierId ?? Auth::id();
-            $lockedPermintaan->update([
-                'status'                       => PermintaanBarang::STATUS_BARANG_DIKEMBALIKAN,
-                'tanggal_pengembalian'         => now(),
-                'verified_by'                  => $uid,
-                'verified_at'                  => now(),
-                'staff_gudang_id'              => $uid,
-                'alasan_penolakan_pengembalian' => null,
-            ]);
+            $updateReturnVerify = [
+                'status'               => PermintaanBarang::STATUS_BARANG_DIKEMBALIKAN,
+                'tanggal_pengembalian' => now(),
+                'verified_by'          => $uid,
+                'verified_at'          => now(),
+                'staff_gudang_id'      => $uid,
+            ];
+            if (Schema::connection('mysql')->hasColumn('permintaan_barangs', 'alasan_penolakan_pengembalian')) {
+                $updateReturnVerify['alasan_penolakan_pengembalian'] = null;
+            }
+            $lockedPermintaan->update($updateReturnVerify);
 
             $verifier = Auth::user();
             $verifierText = $verifier ? ($verifier->name . ' (' . ($verifier->role_label ?? $verifier->role) . ')') : 'PIC';

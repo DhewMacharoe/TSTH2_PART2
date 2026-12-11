@@ -5,10 +5,70 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Carbon\Carbon;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
 
 class PermintaanBarang extends Model
 {
     use HasFactory;
+
+    protected static bool $schemaChecked = false;
+
+    /**
+     * Pastikan kolom pelacakan desimal & penolakan pengembalian tersedia di DB
+     * (membantu environment hosting yang belum menjalankan php artisan migrate / import SQL).
+     */
+    public static function ensureTrackingSchema(): void
+    {
+        if (self::$schemaChecked) {
+            return;
+        }
+        self::$schemaChecked = true;
+
+        try {
+            $schema = Schema::connection('mysql');
+            if ($schema->hasTable('permintaan_barangs')) {
+                $missingSatuan = !$schema->hasColumn('permintaan_barangs', 'satuan_dikembalikan');
+                $missingBatch  = !$schema->hasColumn('permintaan_barangs', 'batch_alokasi');
+                $missingReject = !$schema->hasColumn('permintaan_barangs', 'alasan_penolakan_pengembalian');
+
+                if ($missingSatuan || $missingBatch || $missingReject) {
+                    $schema->table('permintaan_barangs', function (Blueprint $table) use ($missingSatuan, $missingBatch, $missingReject) {
+                        if ($missingSatuan) {
+                            $table->string('satuan_dikembalikan', 50)->nullable()->after('jumlah_dikembalikan');
+                        }
+                        if ($missingBatch) {
+                            $table->text('batch_alokasi')->nullable();
+                        }
+                        if ($missingReject) {
+                            $table->text('alasan_penolakan_pengembalian')->nullable();
+                        }
+                    });
+                }
+
+                if (in_array(strtolower((string) $schema->getColumnType('permintaan_barangs', 'jumlah')), ['int', 'integer'], true)) {
+                    $schema->table('permintaan_barangs', function (Blueprint $table) {
+                        $table->decimal('jumlah', 20, 6)->change();
+                        $table->decimal('jumlah_dikembalikan', 20, 6)->nullable()->change();
+                    });
+                }
+            }
+
+            if ($schema->hasTable('barang_batches') && in_array(strtolower((string) $schema->getColumnType('barang_batches', 'stok')), ['int', 'integer'], true)) {
+                $schema->table('barang_batches', function (Blueprint $table) {
+                    $table->decimal('stok', 20, 6)->default(0)->change();
+                });
+            }
+
+            if ($schema->hasTable('satuan_konversis') && in_array(strtolower((string) $schema->getColumnType('satuan_konversis', 'multiplier')), ['decimal'], true)) {
+                $schema->table('satuan_konversis', function (Blueprint $table) {
+                    $table->decimal('multiplier', 24, 10)->change();
+                });
+            }
+        } catch (\Throwable $e) {
+            // Abaikan jika user DB tidak memiliki hak ALTER; caller tetap memakai guard hasColumn
+        }
+    }
 
 
     protected $connection = 'mysql';

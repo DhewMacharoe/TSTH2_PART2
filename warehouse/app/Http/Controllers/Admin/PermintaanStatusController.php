@@ -14,6 +14,7 @@ use App\Services\StockFormatter;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class PermintaanStatusController extends Controller
 {
@@ -224,6 +225,8 @@ class PermintaanStatusController extends Controller
                 'alasan_penolakan_pengembalian.required' => 'Alasan penolakan bukti pengembalian wajib diisi.',
             ]);
 
+            PermintaanBarang::ensureTrackingSchema();
+
             return DB::transaction(function () use ($request, $permintaan, $user) {
                 $locked = PermintaanBarang::with('barang')
                     ->where('id', $permintaan->id)
@@ -238,19 +241,24 @@ class PermintaanStatusController extends Controller
 
                 $alasan = trim((string) $request->alasan_penolakan_pengembalian);
 
-                $locked->update([
-                    'status'                        => PermintaanBarang::STATUS_BARANG_DIAMBIL,
-                    'alasan_penolakan_pengembalian' => $alasan,
-                    'catatan_pic'                   => ($locked->catatan_pic ? $locked->catatan_pic . "\n" : '') .
+                $rejectUpdate = [
+                    'status'                    => PermintaanBarang::STATUS_BARANG_DIAMBIL,
+                    'catatan_pic'               => ($locked->catatan_pic ? $locked->catatan_pic . "\n" : '') .
                         "[Bukti Pengembalian Ditolak oleh {$user->name}]: {$alasan}",
-                    'foto_pengembalian'             => null,
-                    'jumlah_dikembalikan'           => null,
-                    'satuan_dikembalikan'           => null,
-                    'kondisi_pengembalian'          => null,
-                    'is_habis_pakai_saat_lapor'     => false,
-                    'verified_by'                   => $user->id,
-                    'verified_at'                   => now(),
-                ]);
+                    'foto_pengembalian'         => null,
+                    'jumlah_dikembalikan'       => null,
+                    'kondisi_pengembalian'      => null,
+                    'is_habis_pakai_saat_lapor' => false,
+                    'verified_by'               => $user->id,
+                    'verified_at'               => now(),
+                ];
+                if (Schema::connection('mysql')->hasColumn('permintaan_barangs', 'alasan_penolakan_pengembalian')) {
+                    $rejectUpdate['alasan_penolakan_pengembalian'] = $alasan;
+                }
+                if (Schema::connection('mysql')->hasColumn('permintaan_barangs', 'satuan_dikembalikan')) {
+                    $rejectUpdate['satuan_dikembalikan'] = null;
+                }
+                $locked->update($rejectUpdate);
 
                 AktivitasLogger::catat(
                     AktivitasGudang::MODUL_PERMINTAAN,
@@ -365,17 +373,23 @@ class PermintaanStatusController extends Controller
                 }
             }
 
+            PermintaanBarang::ensureTrackingSchema();
             $fotoPath = $request->file('foto_pengembalian')->store('pengembalian', 'public');
 
-            $permintaan->update([
-                'status'                        => PermintaanBarang::STATUS_VERIFIKASI_PENGEMBALIAN,
-                'foto_pengembalian'             => $fotoPath,
-                'is_habis_pakai_saat_lapor'     => $isHabis,
-                'kondisi_pengembalian'          => $isHabis ? 'Habis Terpakai' : $request->kondisi_pengembalian,
-                'jumlah_dikembalikan'           => $isHabis ? 0 : $jumlahDikembalikan,
-                'satuan_dikembalikan'           => $isHabis ? null : $satuanDikembalikan,
-                'alasan_penolakan_pengembalian' => null,
-            ]);
+            $returnUpdate = [
+                'status'                    => PermintaanBarang::STATUS_VERIFIKASI_PENGEMBALIAN,
+                'foto_pengembalian'         => $fotoPath,
+                'is_habis_pakai_saat_lapor' => $isHabis,
+                'kondisi_pengembalian'      => $isHabis ? 'Habis Terpakai' : $request->kondisi_pengembalian,
+                'jumlah_dikembalikan'       => $isHabis ? 0 : $jumlahDikembalikan,
+            ];
+            if (Schema::connection('mysql')->hasColumn('permintaan_barangs', 'satuan_dikembalikan')) {
+                $returnUpdate['satuan_dikembalikan'] = $isHabis ? null : $satuanDikembalikan;
+            }
+            if (Schema::connection('mysql')->hasColumn('permintaan_barangs', 'alasan_penolakan_pengembalian')) {
+                $returnUpdate['alasan_penolakan_pengembalian'] = null;
+            }
+            $permintaan->update($returnUpdate);
 
             $returnLabel = $isHabis
                 ? 'Habis Total'

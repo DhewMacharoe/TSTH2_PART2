@@ -1319,11 +1319,13 @@
             btn.classList.add('opacity-50');
 
             try {
+                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '{{ csrf_token() }}';
                 const response = await fetch(`/permintaan/${currentRequestId}/chat`, {
                     method: 'POST',
                     headers: {
-                        'Konten-Type': 'application/json',
-                        'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                        'X-Requested-With': 'XMLHttpRequest',
                         'Accept': 'application/json',
                     },
                     body: JSON.stringify({
@@ -1336,11 +1338,12 @@
                     input.style.height = 'auto';
                     await loadChats(currentRequestId);
                 } else {
-                    const err = await response.json();
-                    alert(err.error || 'Gagal mengirim pesan.');
+                    const err = await response.json().catch(() => ({}));
+                    alert(err.message || err.error || 'Gagal mengirim pesan.');
                 }
             } catch (err) {
                 console.error(err);
+                alert('Terjadi gangguan koneksi saat mengirim pesan.');
             } finally {
                 btn.disabled = false;
                 btn.classList.remove('opacity-50');

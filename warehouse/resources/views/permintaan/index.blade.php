@@ -1325,25 +1325,24 @@
 
                 container.innerHTML = chats.map(chat => {
                     const isMe = chat.user_id === currentUserId;
-                    const isPIC = chat.user_role === 'pic_gudang';
+                    const isPIC = chat.user_role === 'pic_gudang' || chat.user_role === 'pic_lab';
                     const userName = chat.user_name || 'User';
+                    const avatarHtml = chat.user_avatar
+                        ? `<img src="${escapeHtml(chat.user_avatar)}" alt="${escapeHtml(userName)}" class="w-7 h-7 rounded-full object-cover flex-shrink-0 border border-gray-200 mt-1">`
+                        : `<div class="w-7 h-7 rounded-full flex-shrink-0 flex items-center justify-center text-xs font-bold text-white ${isPIC || isMe ? 'bg-primary' : 'bg-accent'} mt-1">${userName.charAt(0).toUpperCase()}</div>`;
                     return `
             <div class="flex ${isMe ? 'justify-end' : 'justify-start'} gap-2">
-                ${!isMe ? `<div class="w-7 h-7 rounded-full flex-shrink-0 flex items-center justify-center text-xs font-bold text-white ${isPIC ? 'bg-primary' : 'bg-accent'} mt-1">
-                                    ${userName.charAt(0).toUpperCase()}
-                                </div>` : ''}
+                ${!isMe ? avatarHtml : ''}
                 <div class="max-w-[75%]">
-                    ${!isMe ? `<p class="text-xs font-bold ${isPIC ? 'text-primary' : 'text-accent'} mb-0.5 px-1">${userName} ${isPIC ? '• PIC' : ''}</p>` : ''}
+                    ${!isMe ? `<p class="text-xs font-bold ${isPIC ? 'text-primary' : 'text-accent'} mb-0.5 px-1">${escapeHtml(userName)} ${isPIC ? '• PIC' : ''}</p>` : ''}
                     <div class="px-3 py-2 rounded-2xl text-sm ${isMe
                         ? 'bg-primary text-white rounded-tr-sm'
                         : 'bg-gray-100 text-gray-800 rounded-tl-sm'}">
                         ${escapeHtml(chat.message).replace(/\n/g, '<br>')}
                     </div>
-                    <p class="text-xs text-gray-400 mt-0.5 px-1 ${isMe ? 'text-right' : ''}">${chat.created_at}</p>
+                    <p class="text-xs text-gray-400 mt-0.5 px-1 ${isMe ? 'text-right' : ''}">${escapeHtml(chat.created_at || '')}</p>
                 </div>
-                ${isMe ? `<div class="w-7 h-7 rounded-full flex-shrink-0 flex items-center justify-center text-xs font-bold text-white bg-primary mt-1">
-                                    ${chat.user_name.charAt(0).toUpperCase()}
-                                </div>` : ''}
+                ${isMe ? avatarHtml : ''}
             </div>`;
                 }).join('');
 
@@ -1393,11 +1392,13 @@
             btn.classList.add('opacity-50');
 
             try {
+                const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '{{ csrf_token() }}';
                 const response = await fetch(`/permintaan/${currentRequestId}/chat`, {
                     method: 'POST',
                     headers: {
-                        'Konten-Type': 'application/json',
-                        'X-CSRF-TOKEN': '{{ csrf_token() }}',
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': csrfToken,
+                        'X-Requested-With': 'XMLHttpRequest',
                         'Accept': 'application/json',
                     },
                     body: JSON.stringify({
@@ -1410,11 +1411,12 @@
                     input.style.height = 'auto';
                     await loadChats(currentRequestId);
                 } else {
-                    const err = await response.json();
-                    alert(err.error || 'Gagal mengirim pesan.');
+                    const err = await response.json().catch(() => ({}));
+                    alert(err.message || err.error || 'Gagal mengirim pesan.');
                 }
             } catch (err) {
                 console.error(err);
+                alert('Terjadi gangguan koneksi saat mengirim pesan.');
             } finally {
                 btn.disabled = false;
                 btn.classList.remove('opacity-50');
@@ -1425,7 +1427,7 @@
         function handleChatKeydown(e) {
             if (e.key === 'Enter' && !e.shiftKey) {
                 e.preventDefault();
-                document.getElementById('chatForm').dispatchEvent(new Event('submit'));
+                document.getElementById('chatForm').dispatchEvent(new Event('submit', { cancelable: true }));
             }
             // Auto-resize
             const ta = e.target;
