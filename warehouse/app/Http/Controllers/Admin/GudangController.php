@@ -20,6 +20,12 @@ class GudangController extends Controller
     public function index(Request $request)
     {
         $user = Auth::user();
+        if ($user->isWebAdmin()) {
+            return redirect()->route('sso.jump', ['portal' => 'pengunjung', 'target' => '/web-management/home']);
+        }
+        if ($user->role === 'admin_katalog') {
+            return redirect()->route('sso.jump', ['portal' => 'katalog', 'target' => '/admin/plants']);
+        }
 
         // Scope otomatis per role PIC warehouse
         if ($user->role === 'pic_gudang') {
@@ -398,6 +404,14 @@ class GudangController extends Controller
 
     public function show($id)
     {
+        $user = Auth::user();
+        if ($user->isWebAdmin()) {
+            return redirect()->route('sso.jump', ['portal' => 'pengunjung', 'target' => '/web-management/home']);
+        }
+        if ($user->role === 'admin_katalog') {
+            return redirect()->route('sso.jump', ['portal' => 'katalog', 'target' => '/admin/plants']);
+        }
+
         $barang = Barang::with(['creator', 'updater', 'batches' => function($query) {
             $query->orderBy('batch_no', 'asc')
                   ->orderByRaw("CASE kondisi

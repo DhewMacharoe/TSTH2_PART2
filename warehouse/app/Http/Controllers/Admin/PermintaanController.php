@@ -22,6 +22,12 @@ class PermintaanController extends Controller
     public function index(Request $request)
     {
         $user = Auth::user();
+        if ($user->isWebAdmin()) {
+            return redirect()->route('sso.jump', ['portal' => 'pengunjung', 'target' => '/web-management/home']);
+        }
+        if ($user->role === 'admin_katalog') {
+            return redirect()->route('sso.jump', ['portal' => 'katalog', 'target' => '/admin/plants']);
+        }
 
         // 1. Jadwal pengambilan terlewat → kembali ke Pending
         PermintaanBarang::where('status', PermintaanBarang::STATUS_MENUNGGU_PENGAMBILAN)

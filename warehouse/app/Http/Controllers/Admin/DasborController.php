@@ -19,6 +19,12 @@ class DasborController extends Controller
     public function index()
     {
         $user = auth()->user();
+        if ($user->isWebAdmin()) {
+            return redirect()->route('sso.jump', ['portal' => 'pengunjung', 'target' => '/web-management/home']);
+        }
+        if ($user->role === 'admin_katalog') {
+            return redirect()->route('sso.jump', ['portal' => 'katalog', 'target' => '/admin/plants']);
+        }
 
         // Jika bukan PIC Lab atau PIC Gudang, arahkan ke daftar barang (lihat stok & ajukan permintaan)
         if (!$user->isPicLab() && !$user->isPicGudang()) {

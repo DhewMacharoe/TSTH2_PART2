@@ -175,11 +175,11 @@ class User extends Authenticatable
 
     /**
      * Requester adalah siapapun yang bisa membuat permintaan barang.
-     * PIC dan Web Admin adalah manajerial/approver, BUKAN requester.
+     * PIC, Web Admin, dan Admin Katalog bukan pemohon permintaan gudang.
      */
     public function isRequester(): bool
     {
-        return !in_array($this->role, ['web_admin', 'pic_gudang', 'pic_lab', 'admin_katalog']);
+        return !in_array($this->role, ['web_admin', 'admin', 'pic_gudang', 'pic_lab', 'admin_katalog']);
     }
 
     /**

@@ -32,27 +32,34 @@
             'icon'   => 'public',
             'url'    => $currentPortal === 'pengunjung' ? url($pengunjungTarget) : route('sso.jump', ['portal' => 'pengunjung', 'target' => $pengunjungTarget]),
         ],
-        [
+    ];
+
+    if (!in_array($userRole, ['pic_gudang', 'pic_lab', 'admin_katalog'], true)) {
+        $portalItems[] = [
             'key'    => 'logbook',
-            'label'  => 'Logbook & Kinerja',
-            'desc'   => 'Logbook, Tugas & Target Kerja',
-            'icon'   => 'assignment',
-            'url'    => $currentPortal === 'logbook' ? url($logbookTarget) : route('sso.jump', ['portal' => 'logbook', 'target' => $logbookTarget]),
-        ],
-        [
+            'label'  => in_array($userRole, ['web_admin', 'admin'], true) ? 'Manajemen User & Logbook' : 'Logbook & Kinerja',
+            'desc'   => in_array($userRole, ['web_admin', 'admin'], true) ? 'Kelola Akun & Struktur Tim' : 'Logbook, Tugas & Target Kerja',
+            'icon'   => in_array($userRole, ['web_admin', 'admin'], true) ? 'manage_accounts' : 'assignment',
+            'url'    => $currentPortal === 'logbook' ? url($userRole === 'web_admin' ? '/admin/users' : $logbookTarget) : route('sso.jump', ['portal' => 'logbook', 'target' => $userRole === 'web_admin' ? '/admin/users' : $logbookTarget]),
+        ];
+    }
+
+    if (!in_array($userRole, ['web_admin', 'admin', 'admin_katalog'], true)) {
+        $portalItems[] = [
             'key'    => 'warehouse',
             'label'  => 'Warehouse & Lab',
             'desc'   => in_array($userRole, ['pic_gudang', 'pic_lab'], true) ? 'Kelola Stok & Approval' : 'Stok & Permintaan Barang',
             'icon'   => 'inventory_2',
             'url'    => $currentPortal === 'warehouse' ? url($warehouseTarget) : route('sso.jump', ['portal' => 'warehouse', 'target' => $warehouseTarget]),
-        ],
-        [
-            'key'    => 'katalog',
-            'label'  => 'Katalog Flora',
-            'desc'   => 'Koleksi Tanaman TSTH2',
-            'icon'   => 'potted_plant',
-            'url'    => route('sso.jump', ['portal' => 'katalog', 'target' => $katalogTarget]),
-        ],
+        ];
+    }
+
+    $portalItems[] = [
+        'key'    => 'katalog',
+        'label'  => 'Katalog Flora',
+        'desc'   => in_array($userRole, ['admin_katalog', 'web_admin', 'admin'], true) ? 'Kelola Koleksi Flora' : 'Koleksi Tanaman TSTH2',
+        'icon'   => 'potted_plant',
+        'url'    => route('sso.jump', ['portal' => 'katalog', 'target' => $katalogTarget]),
     ];
 @endphp
 

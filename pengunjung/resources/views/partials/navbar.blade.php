@@ -702,9 +702,18 @@
                             <a href="{{ $pubPortalTarget }}" style="display: flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0.75rem; border-radius: 0.65rem; font-size: 0.8rem; font-weight: 700; color: #054439; text-decoration: none;" onmouseover="this.style.background='#f0fdf4'" onmouseout="this.style.background='transparent'">
                                 <span>Portal Kerja Saya</span>
                             </a>
-                            <a href="{{ route('sso.jump', ['portal' => 'warehouse', 'target' => in_array($pubUser->role, ['pic_gudang', 'pic_lab']) ? '/dasbor' : '/permintaan']) }}" style="display: flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0.75rem; border-radius: 0.65rem; font-size: 0.8rem; font-weight: 600; color: #374151; text-decoration: none;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
-                                <span>Warehouse &amp; Lab</span>
-                            </a>
+                            @if($pubUser->isWebAdmin())
+                                <a href="{{ route('sso.jump', ['portal' => 'katalog', 'target' => '/admin/plants']) }}" style="display: flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0.75rem; border-radius: 0.65rem; font-size: 0.8rem; font-weight: 600; color: #374151; text-decoration: none;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
+                                    <span>Manajemen Katalog</span>
+                                </a>
+                                <a href="{{ route('sso.jump', ['portal' => 'logbook', 'target' => '/admin/users']) }}" style="display: flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0.75rem; border-radius: 0.65rem; font-size: 0.8rem; font-weight: 600; color: #374151; text-decoration: none;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
+                                    <span>Manajemen User</span>
+                                </a>
+                            @elseif($pubUser->role !== 'admin_katalog')
+                                <a href="{{ route('sso.jump', ['portal' => 'warehouse', 'target' => in_array($pubUser->role, ['pic_gudang', 'pic_lab']) ? '/dasbor' : '/permintaan']) }}" style="display: flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0.75rem; border-radius: 0.65rem; font-size: 0.8rem; font-weight: 600; color: #374151; text-decoration: none;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
+                                    <span>Warehouse &amp; Lab</span>
+                                </a>
+                            @endif
                             <a href="{{ route('sso.jump', ['portal' => 'logbook', 'target' => '/profile/show']) }}" style="display: flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0.75rem; border-radius: 0.65rem; font-size: 0.8rem; font-weight: 600; color: #374151; text-decoration: none;" onmouseover="this.style.background='#f8fafc'" onmouseout="this.style.background='transparent'">
                                 <span>Profil &amp; Foto Saya</span>
                             </a>

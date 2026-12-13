@@ -15,6 +15,13 @@ class AktivitasGudangController extends Controller
 {
     public function index(Request $request)
     {
+        if (auth()->user()?->isWebAdmin()) {
+            return redirect()->route('sso.jump', ['portal' => 'pengunjung', 'target' => '/web-management/home']);
+        }
+        if (auth()->user()?->role === 'admin_katalog') {
+            return redirect()->route('sso.jump', ['portal' => 'katalog', 'target' => '/admin/plants']);
+        }
+
         AktivitasGudang::ensureLedgerSchema();
 
         $mode = $request->query('mode', 'mutasi');
