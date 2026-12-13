@@ -19,6 +19,7 @@ class PermintaanFifoService
     public function handleVerifyPickup(PermintaanBarang $permintaan, ?string $fotoPath = null)
     {
         PermintaanBarang::ensureTrackingSchema();
+        AktivitasGudang::ensureLedgerSchema();
 
         return DB::transaction(function () use ($permintaan, $fotoPath) {
             $lockedPermintaan = PermintaanBarang::with(['barang', 'user'])
@@ -162,6 +163,7 @@ class PermintaanFifoService
     public function handleVerifyReturn(PermintaanBarang $permintaan, ?int $verifierId = null)
     {
         PermintaanBarang::ensureTrackingSchema();
+        AktivitasGudang::ensureLedgerSchema();
 
         return DB::transaction(function () use ($permintaan, $verifierId) {
             $lockedPermintaan = PermintaanBarang::with(['barang', 'user'])

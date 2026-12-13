@@ -30,6 +30,13 @@ class AktivitasGudang extends Model
         if (self::$ledgerSchemaChecked) {
             return;
         }
+        // Jangan pernah menjalankan ALTER TABLE (DDL) di dalam transaksi MySQL aktif (mencegah implicit commit -> "There is no active transaction").
+        try {
+            if (\Illuminate\Support\Facades\DB::connection('mysql')->transactionLevel() > 0) {
+                return;
+            }
+        } catch (\Throwable $e) {
+        }
         self::$ledgerSchemaChecked = true;
 
         try {

@@ -65,6 +65,9 @@ class PermintaanStatusController extends Controller
                 'catatan_pic'        => 'required|string|max:1000',
             ], ['catatan_pic.required' => 'Catatan persetujuan wajib diisi.']);
 
+            PermintaanBarang::ensureTrackingSchema();
+            AktivitasGudang::ensureLedgerSchema();
+
             return DB::transaction(function () use ($request, $permintaan, $user) {
                 $locked = PermintaanBarang::with('barang')
                     ->where('id', $permintaan->id)
@@ -256,6 +259,7 @@ class PermintaanStatusController extends Controller
             ]);
 
             PermintaanBarang::ensureTrackingSchema();
+            AktivitasGudang::ensureLedgerSchema();
 
             return DB::transaction(function () use ($request, $permintaan, $user) {
                 $locked = PermintaanBarang::with('barang')

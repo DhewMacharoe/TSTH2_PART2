@@ -229,6 +229,9 @@ class PermintaanController extends Controller
         $requestedQty    = round((float) $request->jumlah, 12);
         $requestedSatuan = strtolower(trim((string) $request->satuan_diminta));
 
+        PermintaanBarang::ensureTrackingSchema();
+        AktivitasGudang::ensureLedgerSchema();
+
         $result = DB::transaction(function () use ($request, $requestedQty, $requestedSatuan) {
             $barang = Barang::where('id', $request->barang_id)->lockForUpdate()->firstOrFail();
             $batches = BarangBatch::with('barang')

@@ -47,6 +47,8 @@ class GudangBatchController extends Controller
             abort(403, 'Akses ditolak: Anda tidak memiliki wewenang untuk menambah batch barang gudang general/lapangan.');
         }
 
+        AktivitasGudang::ensureLedgerSchema();
+
         $batchNo = DB::transaction(function () use ($permintaan, $barang) {
             Barang::where('id', $barang->id)->lockForUpdate()->first();
             $batchNo    = BarangBatch::nextBatchNo($barang->id);
@@ -139,6 +141,8 @@ class GudangBatchController extends Controller
 
         $qtyVal = round((float) $permintaan->stok, 12);
 
+        AktivitasGudang::ensureLedgerSchema();
+
         $ok = DB::transaction(function () use ($permintaan, $barang, $batchNo, $qtyVal) {
             $existingBatch = BarangBatch::where('barang_id', $barang->id)
                 ->where('batch_no', $batchNo)
@@ -198,6 +202,8 @@ class GudangBatchController extends Controller
 
     public function destroyBatch($batch_id)
     {
+        AktivitasGudang::ensureLedgerSchema();
+
         return DB::transaction(function () use ($batch_id) {
             $batch = BarangBatch::with('barang')->where('id', $batch_id)->lockForUpdate()->firstOrFail();
             $user  = Auth::user();
@@ -242,6 +248,8 @@ class GudangBatchController extends Controller
 
     public function destroyBatchItem($itemId)
     {
+        AktivitasGudang::ensureLedgerSchema();
+
         return DB::transaction(function () use ($itemId) {
             $item = BarangBatch::with('barang')->where('id', $itemId)->lockForUpdate()->firstOrFail();
             $user = Auth::user();
