@@ -300,10 +300,18 @@
                     @endforeach
                 </select>
 
+                {{-- Sort Select --}}
+                <select id="filterSort" name="sort" onchange="this.form.submit()"
+                        class="bg-white border-gray-200 text-gray-700 rounded-lg text-xs focus:ring-1 focus:ring-primary focus:border-primary py-1.5 pl-3 pr-8 font-semibold transition-colors">
+                    <option value="terbaru" {{ ($sort ?? 'terbaru') === 'terbaru' ? 'selected' : '' }}>Urut: Transaksi Terbaru</option>
+                    <option value="nama" {{ ($sort ?? 'terbaru') === 'nama' ? 'selected' : '' }}>Urut: Nama Barang (A-Z)</option>
+                    <option value="stok_terkecil" {{ ($sort ?? 'terbaru') === 'stok_terkecil' ? 'selected' : '' }}>Urut: Stok Terkecil</option>
+                </select>
+
                 <button type="submit" class="px-3 py-1.5 bg-gray-900 hover:bg-black text-white rounded-lg text-xs font-semibold transition-colors">
                     Cari
                 </button>
-                @if(request('search') || request('kategori'))
+                @if(request('search') || request('kategori') || ($sort ?? 'terbaru') !== 'terbaru')
                     <a href="{{ route('gudang', request('jenis') ? ['jenis' => request('jenis')] : []) }}" class="px-2.5 py-1.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-xs font-semibold transition-colors">
                         Reset
                     </a>
@@ -353,7 +361,7 @@
                         <th class="px-6 py-4 whitespace-nowrap">Batch</th>
                         <th class="px-6 py-4 whitespace-nowrap">Lokasi</th>
                         <th class="px-6 py-4 whitespace-nowrap">Stok</th>
-                        <th class="px-6 py-4 whitespace-nowrap">Dibuat Oleh</th>
+                        <th class="px-6 py-4 whitespace-nowrap">Transaksi Terakhir</th>
                         <th class="px-6 py-4 text-center whitespace-nowrap">Aksi</th>
                     </tr>
                 </thead>
@@ -461,12 +469,36 @@
                             </div>
                         </td>
                         
+                        @php
+                            $lastTx = isset($latestTxByBarang) ? $latestTxByBarang->get($barang->id) : null;
+                            $lastTxTime = $lastTx?->created_at ?? $barang->updated_at ?? $barang->created_at;
+                            $lastTxIsRecent = $lastTxTime && $lastTxTime->diffInHours(now()) < 24;
+                        @endphp
                         <td class="flex justify-between items-center gap-4 md:table-cell px-0 md:px-6 py-2 md:py-4 border-b border-gray-50 md:border-none text-right md:text-left whitespace-nowrap">
-                            <span class="md:hidden font-bold text-gray-400 text-xs shrink-0">Dibuat Oleh</span>
+                            <span class="md:hidden font-bold text-gray-400 text-xs shrink-0">Transaksi Terakhir</span>
                             <div>
-                                <span class="font-bold text-gray-800 text-xs block text-right md:text-left whitespace-nowrap">{{ $barang->creator->name ?? 'Sistem' }}</span>
-                                @if($barang->created_at)
-                                    <span class="text-[10px] text-gray-400 block text-right md:text-left whitespace-nowrap">{{ $barang->created_at->format('d/m/Y') }}</span>
+                                @if($lastTx)
+                                    <a href="{{ route('gudang.aktivitas', ['barang_id' => $barang->id, 'mode' => 'semua']) }}"
+                                       title="{{ $lastTx->keterangan }}"
+                                       class="font-bold text-xs inline-flex items-center gap-1 hover:underline {{ $lastTx->tipe_mutasi === 'masuk' ? 'text-emerald-800' : ($lastTx->tipe_mutasi === 'keluar' ? 'text-rose-800' : 'text-gray-800') }}">
+                                        @if($lastTxIsRecent)
+                                            <span class="w-1.5 h-1.5 rounded-full {{ $lastTx->tipe_mutasi === 'keluar' ? 'bg-rose-500' : 'bg-emerald-500' }} shrink-0"></span>
+                                        @endif
+                                        <span>{{ $lastTx->aksi_label }}</span>
+                                        @if(!empty($lastTx->referensi))
+                                            <span class="font-mono text-[10px] px-1 py-0.2 rounded bg-gray-100 text-gray-600 border border-gray-200">{{ $lastTx->referensi }}</span>
+                                        @endif
+                                    </a>
+                                    <span class="text-[11px] text-gray-500 block text-right md:text-left whitespace-nowrap mt-0.5">
+                                        oleh {{ $lastTx->user_name ?? 'Sistem' }}
+                                    </span>
+                                @else
+                                    <span class="font-bold text-gray-800 text-xs block text-right md:text-left whitespace-nowrap">Data Awal ({{ $barang->creator->name ?? 'Sistem' }})</span>
+                                @endif
+                                @if($lastTxTime)
+                                    <span class="text-[10px] {{ $lastTxIsRecent ? 'text-emerald-700 font-bold' : 'text-gray-400' }} block text-right md:text-left whitespace-nowrap mt-0.5" title="{{ $lastTxTime->format('d/m/Y H:i:s') }}">
+                                        {{ $lastTxTime->format('d/m/Y H:i') }} ({{ $lastTxTime->diffForHumans(null, true) }})
+                                    </span>
                                 @endif
                             </div>
                         </td>

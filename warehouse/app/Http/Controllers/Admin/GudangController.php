@@ -13,6 +13,7 @@ use App\Services\AktivitasLogger;
 use App\Services\FilebaseStorage;
 use App\Services\WarehouseExportService;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class GudangController extends Controller
@@ -36,8 +37,14 @@ class GudangController extends Controller
             $selectedJenis = $request->query('jenis', 'all'); // 'all', 'lapangan', 'lab'
         }
 
+        $sort = $request->query('sort', 'terbaru');
+        if (!in_array($sort, ['terbaru', 'nama', 'stok_terkecil'], true)) {
+            $sort = 'terbaru';
+        }
+
         $allBarangs = Barang::with(['batches', 'creator', 'updater'])->get();
-        $query = Barang::with(['batches', 'creator', 'updater'])->orderBy('nama_barang');
+        $query = Barang::with(['batches', 'creator', 'updater'])
+            ->withMax('aktivitas as last_aktivitas_at', 'created_at');
 
         if ($selectedJenis === 'lapangan') {
             $query->where('jenis_barang', 'lapangan');
@@ -59,11 +66,24 @@ class GudangController extends Controller
             });
         }
 
+        if ($sort === 'nama') {
+            $query->orderBy('nama_barang');
+        } elseif ($sort === 'stok_terkecil') {
+            $query->withSum('batches as total_stok_raw', 'stok')
+                  ->orderByRaw('COALESCE(total_stok_raw, 0) ASC')
+                  ->orderBy('nama_barang');
+        } else {
+            // Default: barang yang paling baru bertransaksi / diupdate tampil paling atas
+            $query->orderByDesc(DB::raw('COALESCE(last_aktivitas_at, updated_at, created_at)'))
+                  ->orderByDesc('id');
+        }
+
         $barangsPaginated = $query->paginate(20)->withQueryString();
 
-        // Ambil riwayat mutasi masuk/keluar terbaru per barang_id untuk ditampilkan (+ / -) di tabel barang
+        // Ambil transaksi terakhir (semua jenis aktivitas) + 2 mutasi fisik (+/-) terbaru per barang_id
         $paginatedIds = $barangsPaginated->getCollection()->pluck('id')->all();
         $mutasiByBarang = collect();
+        $latestTxByBarang = collect();
         if (!empty($paginatedIds)) {
             $mutasiByBarang = AktivitasGudang::whereIn('barang_id', $paginatedIds)
                 ->whereIn('tipe_mutasi', [AktivitasGudang::MUTASI_MASUK, AktivitasGudang::MUTASI_KELUAR])
@@ -73,6 +93,13 @@ class GudangController extends Controller
                 ->get()
                 ->groupBy('barang_id')
                 ->map(fn($rows) => $rows->take(2));
+
+            $latestTxByBarang = AktivitasGudang::whereIn('barang_id', $paginatedIds)
+                ->orderBy('created_at', 'desc')
+                ->orderBy('id', 'desc')
+                ->get()
+                ->unique('barang_id')
+                ->keyBy('barang_id');
         }
 
         // Statistik keseluruhan & per jenis
@@ -113,7 +140,8 @@ class GudangController extends Controller
         }
 
         return view('gudang.gudang', compact(
-            'allBarangs', 'barangsPaginated', 'mutasiByBarang', 'totalBarang', 'totalKategori',
+            'allBarangs', 'barangsPaginated', 'mutasiByBarang', 'latestTxByBarang', 'sort',
+            'totalBarang', 'totalKategori',
             'totalBarangLapangan', 'totalBarangLab', 'countItemsLapangan', 'countItemsLab',
             'totalSatuanLapangan', 'totalSatuanLab',
             'barangsByCategory', 'barangsByBlock', 'kategoriModels', 'lokasiModels', 'satuanByKategori', 'selectedJenis'
