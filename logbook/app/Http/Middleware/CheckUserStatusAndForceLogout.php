@@ -28,21 +28,11 @@ class CheckUserStatusAndForceLogout
 
             // 0. Batas waktu sesi idle 1 jam (3600 detik): wajib login ulang setelah 1 jam tanpa aktivitas
             if ($lastActivity > 0 && ($now - $lastActivity) >= CrossPortAuthMiddleware::SESSION_LIFETIME_SECONDS) {
-                $recallerName = Auth::guard('web')->getRecallerName();
-
                 Auth::guard('web')->logout();
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
 
-                Cookie::queue(Cookie::forget(CrossPortAuthMiddleware::COOKIE_NAME, '/', null));
-                Cookie::queue(Cookie::forget(
-                    CrossPortAuthMiddleware::COOKIE_NAME,
-                    '/',
-                    \App\Services\TsthUrl::cookieDomain()
-                ));
-                if ($recallerName) {
-                    Cookie::queue(Cookie::forget($recallerName));
-                }
+                CrossPortAuthMiddleware::forgetAllCookies($request);
 
                 if ($request->expectsJson() || $request->ajax()) {
                     return response()->json([

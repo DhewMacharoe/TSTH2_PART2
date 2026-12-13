@@ -35,5 +35,27 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        $handle419 = function (\Illuminate\Http\Request $request) {
+            if ($request->is('logout') || $request->is('admin/logout')) {
+                if (\Illuminate\Support\Facades\Auth::check()) {
+                    \Illuminate\Support\Facades\Auth::guard('web')->logout();
+                }
+                $request->session()->forget('auth_last_activity_at');
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+                \App\Http\Middleware\CrossPortAuthMiddleware::forgetAllCookies($request);
+
+                return redirect('/')->with('info', 'Sesi telah berakhir dan Anda telah keluar.');
+            }
+
+            return back()->with('error', 'Halaman kadaluarsa (CSRF/sesi berubah). Silakan ulangi kembali.');
+        };
+
+        $exceptions->render(fn (\Illuminate\Session\TokenMismatchException $e, \Illuminate\Http\Request $request) => $handle419($request));
+        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\HttpExceptionInterface $e, \Illuminate\Http\Request $request) use ($handle419) {
+            if ($e->getStatusCode() === 419) {
+                return $handle419($request);
+            }
+            return null;
+        });
     })->create();

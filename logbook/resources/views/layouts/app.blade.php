@@ -489,6 +489,15 @@
                         let data = null;
                         try { data = await res.json(); } catch (e) {}
                         window.location.href = (data && data.redirect) ? data.redirect : '/login';
+                        return;
+                    }
+                    if (res.ok) {
+                        const data = await res.json();
+                        if (data && data.token) {
+                            const meta = document.querySelector('meta[name="csrf-token"]');
+                            if (meta) meta.setAttribute('content', data.token);
+                            document.querySelectorAll('input[name="_token"]').forEach(el => { el.value = data.token; });
+                        }
                     }
                 } catch (e) {}
             };

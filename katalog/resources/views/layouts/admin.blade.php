@@ -8,6 +8,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Katalog Tanaman - TSTH2 Hub')</title>
     <link rel="icon" type="image/png" href="{{ asset('images/tsth2-logo.png') }}">
 
@@ -292,6 +293,15 @@
                         let data = null;
                         try { data = await res.json(); } catch (e) {}
                         window.location.href = (data && data.redirect) ? data.redirect : '{{ route('admin.login') }}';
+                        return;
+                    }
+                    if (res.ok) {
+                        const data = await res.json();
+                        if (data && data.token) {
+                            const meta = document.querySelector('meta[name="csrf-token"]');
+                            if (meta) meta.setAttribute('content', data.token);
+                            document.querySelectorAll('input[name="_token"]').forEach(el => { el.value = data.token; });
+                        }
                     }
                 } catch (e) {}
             };

@@ -58,19 +58,45 @@ class CrossPortAuthMiddleware
         return $data;
     }
 
+    public static function forgetAllCookies(Request $request): void
+    {
+        $host       = $request->getHost();
+        $rootDomain = \App\Services\TsthUrl::cookieDomain();
+        $domains    = [null, $host, '.' . ltrim($host, '.'), $rootDomain];
+        $seen       = [];
+
+        foreach ($domains as $domain) {
+            $key = $domain ?? '__null__';
+            if (isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+            Cookie::queue(Cookie::forget(self::COOKIE_NAME, '/', $domain));
+        }
+
+        $recallerName = Auth::guard('web')->getRecallerName();
+        if ($recallerName) {
+            foreach (array_keys($seen) as $key) {
+                $domain = $key === '__null__' ? null : $key;
+                Cookie::queue(Cookie::forget($recallerName, '/', $domain));
+            }
+        }
+    }
+
     public function handle(Request $request, Closure $next): Response
     {
         $isBackgroundPoll = $request->boolean('bg') || $request->header('X-Background-Poll') === '1';
+        $isLogoutRoute    = $request->is('logout') || $request->is('admin/logout');
 
         $token   = $request->cookie(self::COOKIE_NAME);
-        $payload = self::verifyToken($token);
+        $payload = !$isLogoutRoute ? self::verifyToken($token) : null;
 
         if ($payload) {
             $email = $payload['email'] ?? null;
             $user  = $email ? (\App\Models\User::where('email', $email)->first() ?: \App\Models\User::first()) : \App\Models\User::first();
 
             if ($user && !Auth::check()) {
-                Auth::login($user, true);
+                Auth::login($user, false);
             }
             if (!$request->session()->has('admin_authenticated')) {
                 $request->session()->put('admin_authenticated', true);
@@ -95,7 +121,7 @@ class CrossPortAuthMiddleware
 
         $response = $next($request);
 
-        if (!$isBackgroundPoll && (Auth::check() || $request->session()->get('admin_authenticated'))) {
+        if (!$isBackgroundPoll && !$isLogoutRoute && (Auth::check() || $request->session()->get('admin_authenticated'))) {
             $user   = Auth::user() ?: \App\Models\User::first();
             $email  = $request->session()->get('admin_user_email') ?: ($user?->email ?? 'admin@tsth2.id');
             $role   = $request->session()->get('admin_user_role') ?: ($user?->role ?? 'admin_katalog');

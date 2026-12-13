@@ -680,8 +680,8 @@
                                         default => '/dashboard',
                                     }])));
                     @endphp
-                    <div class="relative" x-data="{ openUserMenu: false }" @click.away="openUserMenu = false" style="position: relative;">
-                        <button type="button" @click="openUserMenu = !openUserMenu"
+                    <div id="pubUserMenuWrapper" style="position: relative;">
+                        <button type="button" id="pubUserMenuBtn" aria-expanded="false" aria-controls="pubUserMenuDropdown"
                             style="display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.35rem 0.75rem 0.35rem 0.4rem; border-radius: 9999px; background: #f0fdf4; border: 1px solid #bbf7d0; cursor: pointer; font-weight: 700; font-size: 0.82rem; color: #054439;">
                             @if($pubPhoto)
                                 <img src="{{ $pubPhoto }}" alt="{{ $pubUser->display_name }}"
@@ -692,9 +692,9 @@
                                 <span style="display: inline-flex; width: 1.85rem; height: 1.85rem; border-radius: 9999px; background: #054439; color: white; align-items: center; justify-content: center; font-size: 0.78rem; font-weight: 800;">{{ $pubUser->display_initial }}</span>
                             @endif
                             <span>{{ $pubUser->display_name }}</span>
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+                            <svg id="pubUserMenuArrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="transition: transform 0.2s;"><polyline points="6 9 12 15 18 9"/></svg>
                         </button>
-                        <div x-show="openUserMenu" x-transition style="display:none; position: absolute; right: 0; top: calc(100% + 0.5rem); width: 15rem; background: #ffffff; border-radius: 1rem; box-shadow: 0 18px 36px rgba(0,0,0,0.14); border: 1px solid #e5e7eb; padding: 0.4rem; z-index: 80;">
+                        <div id="pubUserMenuDropdown" style="display:none; position: absolute; right: 0; top: calc(100% + 0.5rem); width: 15.5rem; background: #ffffff; border-radius: 1rem; box-shadow: 0 18px 36px rgba(0,0,0,0.14); border: 1px solid #e5e7eb; padding: 0.45rem; z-index: 1200;">
                             <div style="padding: 0.55rem 0.75rem; border-bottom: 1px solid #f1f5f9;">
                                 <div style="font-size: 0.82rem; font-weight: 800; color: #111827;">{{ $pubUser->display_name }}</div>
                                 <div style="font-size: 0.7rem; font-weight: 600; color: #64748b; text-transform: uppercase;">{{ $pubUser->role_label }}</div>
@@ -716,6 +716,30 @@
                             </div>
                         </div>
                     </div>
+                    <script>
+                        (function() {
+                            const wrap = document.getElementById('pubUserMenuWrapper');
+                            const btn = document.getElementById('pubUserMenuBtn');
+                            const menu = document.getElementById('pubUserMenuDropdown');
+                            const arrow = document.getElementById('pubUserMenuArrow');
+                            if (!wrap || !btn || !menu) return;
+                            const setOpen = (isOpen) => {
+                                menu.style.display = isOpen ? 'block' : 'none';
+                                btn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+                                if (arrow) arrow.style.transform = isOpen ? 'rotate(180deg)' : 'rotate(0deg)';
+                            };
+                            btn.addEventListener('click', function(e) {
+                                e.stopPropagation();
+                                setOpen(menu.style.display !== 'block');
+                            });
+                            document.addEventListener('click', function(e) {
+                                if (!wrap.contains(e.target)) setOpen(false);
+                            });
+                            document.addEventListener('keydown', function(e) {
+                                if (e.key === 'Escape') setOpen(false);
+                            });
+                        })();
+                    </script>
                 @else
                     <a href="{{ route('login') }}" class="btn-register-pill">
                         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" y1="12" x2="3" y2="12"/></svg>

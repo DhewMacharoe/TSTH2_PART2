@@ -25,17 +25,11 @@ class CheckUserStatusAndForceLogout
             $lastActivity = (int) $request->session()->get('auth_last_activity_at', 0);
 
             if ($lastActivity > 0 && ($now - $lastActivity) >= CrossPortAuthMiddleware::SESSION_LIFETIME_SECONDS) {
-                $recallerName = Auth::guard('web')->getRecallerName();
-
                 Auth::guard('web')->logout();
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
 
-                Cookie::queue(Cookie::forget(CrossPortAuthMiddleware::COOKIE_NAME, '/', null));
-                Cookie::queue(Cookie::forget(CrossPortAuthMiddleware::COOKIE_NAME, '/', TsthUrl::cookieDomain()));
-                if ($recallerName) {
-                    Cookie::queue(Cookie::forget($recallerName));
-                }
+                CrossPortAuthMiddleware::forgetAllCookies($request);
 
                 $loginUrl = Route::has('login') ? route('login') : TsthUrl::pengunjung('/login');
 

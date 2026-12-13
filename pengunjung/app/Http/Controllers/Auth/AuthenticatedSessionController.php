@@ -111,14 +111,12 @@ class AuthenticatedSessionController extends Controller
     public function destroy(Request $request): RedirectResponse
     {
         Auth::guard('web')->logout();
+        $request->session()->forget('auth_last_activity_at');
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        $cookieDomain = \App\Services\TsthUrl::cookieDomain();
-        \Illuminate\Support\Facades\Cookie::queue(
-            \Illuminate\Support\Facades\Cookie::forget(\App\Http\Middleware\CrossPortAuthMiddleware::COOKIE_NAME, '/', $cookieDomain)
-        );
+        \App\Http\Middleware\CrossPortAuthMiddleware::forgetAllCookies($request);
 
-        return redirect('/');
+        return redirect('/')->with('info', 'Anda telah berhasil keluar.');
     }
 }

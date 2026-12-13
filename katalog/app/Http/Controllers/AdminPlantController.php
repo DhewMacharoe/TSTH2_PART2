@@ -66,16 +66,24 @@ class AdminPlantController extends Controller
 
     public function logout(Request $request): RedirectResponse
     {
-        $request->session()->forget(['admin_authenticated', 'admin_user_id', 'admin_user_email', 'admin_user_name', 'admin_user_role', 'admin_user_photo']);
+        if (\Illuminate\Support\Facades\Auth::check()) {
+            \Illuminate\Support\Facades\Auth::guard('web')->logout();
+        }
+        $request->session()->forget([
+            'admin_authenticated',
+            'admin_user_id',
+            'admin_user_email',
+            'admin_user_name',
+            'admin_user_role',
+            'admin_user_photo',
+            'auth_last_activity_at',
+        ]);
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        $cookieDomain = \App\Services\TsthUrl::cookieDomain();
-        \Illuminate\Support\Facades\Cookie::queue(
-            \Illuminate\Support\Facades\Cookie::forget(\App\Http\Middleware\CrossPortAuthMiddleware::COOKIE_NAME, '/', $cookieDomain)
-        );
+        \App\Http\Middleware\CrossPortAuthMiddleware::forgetAllCookies($request);
 
-        return redirect()->route('admin.login');
+        return redirect()->route('admin.login')->with('info', 'Anda telah keluar dari sistem.');
     }
 
     public function index(Request $request): View

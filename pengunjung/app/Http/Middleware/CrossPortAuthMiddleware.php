@@ -61,12 +61,38 @@ class CrossPortAuthMiddleware
         return $data;
     }
 
+    public static function forgetAllCookies(Request $request): void
+    {
+        $host       = $request->getHost();
+        $rootDomain = TsthUrl::cookieDomain();
+        $domains    = [null, $host, '.' . ltrim($host, '.'), $rootDomain];
+        $seen       = [];
+
+        foreach ($domains as $domain) {
+            $key = $domain ?? '__null__';
+            if (isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+            Cookie::queue(Cookie::forget(self::COOKIE_NAME, '/', $domain));
+        }
+
+        $recallerName = Auth::guard('web')->getRecallerName();
+        if ($recallerName) {
+            foreach (array_keys($seen) as $key) {
+                $domain = $key === '__null__' ? null : $key;
+                Cookie::queue(Cookie::forget($recallerName, '/', $domain));
+            }
+        }
+    }
+
     public function handle(Request $request, Closure $next): Response
     {
         $isBackgroundPoll = $request->boolean('bg') || $request->header('X-Background-Poll') === '1';
+        $isLogoutRoute    = $request->is('logout') || $request->is('admin/logout');
 
         // 1. Cek jika belum login, autentikasi otomatis lewat cookie lintas port/subdomain
-        if (!Auth::check()) {
+        if (!$isLogoutRoute && !Auth::check()) {
             $token   = $request->cookie(self::COOKIE_NAME);
             $payload = self::verifyToken($token);
 
@@ -95,7 +121,7 @@ class CrossPortAuthMiddleware
                 }
 
                 if ($user) {
-                    Auth::login($user, true);
+                    Auth::login($user, false);
                     $request->session()->put('auth_last_activity_at', $isBackgroundPoll ? (int) ($payload['iat'] ?? time()) : time());
                 }
             }
@@ -103,8 +129,8 @@ class CrossPortAuthMiddleware
 
         $response = $next($request);
 
-        // 2. Sinkronkan cookie lintas portal hanya pada aktivitas pengguna (bukan polling latar belakang)
-        if (!$isBackgroundPoll && Auth::check()) {
+        // 2. Sinkronkan cookie lintas portal hanya pada aktivitas pengguna (bukan polling atau logout)
+        if (!$isBackgroundPoll && !$isLogoutRoute && Auth::check()) {
             $user   = Auth::user();
             $token  = self::makeToken($user->email, $user->role ?? null, $user->id, $user->display_name ?? $user->name, $user->profile_photo ?? null);
             $domain = TsthUrl::cookieDomain();

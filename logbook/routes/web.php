@@ -52,7 +52,7 @@ Route::get('/hub-auth', function (\Illuminate\Http\Request $request) {
         return redirect()->route('login')->with('error', 'Akun dengan email ' . $email . ' tidak ditemukan di sistem Logbook. Silakan hubungi Administrator.');
     }
 
-    \Illuminate\Support\Facades\Auth::login($user, true);
+    \Illuminate\Support\Facades\Auth::login($user, false);
     $request->session()->regenerate();
     $request->session()->put('auth_last_activity_at', time());
 

@@ -37,15 +37,7 @@ class AdminMiddleware
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
 
-                Cookie::queue(Cookie::forget(CrossPortAuthMiddleware::COOKIE_NAME, '/', null));
-                Cookie::queue(Cookie::forget(
-                    CrossPortAuthMiddleware::COOKIE_NAME,
-                    '/',
-                    \App\Services\TsthUrl::cookieDomain()
-                ));
-                if ($recallerName) {
-                    Cookie::queue(Cookie::forget($recallerName));
-                }
+                CrossPortAuthMiddleware::forgetAllCookies($request);
 
                 if ($request->expectsJson() || $request->ajax()) {
                     return response()->json([
@@ -77,7 +69,7 @@ class AdminMiddleware
             $user = \App\Models\User::where('email', $payload['email'])->first() ?: \App\Models\User::first();
             if ($user) {
                 if (!Auth::check()) {
-                    Auth::login($user, true);
+                    Auth::login($user, false);
                 }
                 $request->session()->put('admin_authenticated', true);
                 $request->session()->put('admin_user_id', $user->id);
