@@ -9,12 +9,12 @@ use Carbon\Carbon;
 trait HandlesBatchStok
 {
     /**
-     * Normalize decimal precision to 6 decimal places (supports e.g. 0.005 ml, 98.5 karung).
+     * Normalize decimal precision to 12 decimal places (supports e.g. 3.08946 mg -> 0.00000308946 kg, 0.0001 ml = 1 tabung, 1/4 tabung).
      */
     protected function roundQty(float $val): float
     {
-        $rounded = round(max(0.0, $val), 6);
-        return $rounded <= 1e-7 ? 0.0 : $rounded;
+        $rounded = round(max(0.0, $val), 12);
+        return $rounded <= 1e-12 ? 0.0 : $rounded;
     }
 
     /**
@@ -41,7 +41,7 @@ trait HandlesBatchStok
         foreach ($details as $item) {
             $itemSatuan = strtolower(trim((string) ($item['satuan'] ?? '')));
             $itemStok   = (float) ($item['stok'] ?? 0);
-            if ($itemStok <= 1e-7 || $itemSatuan === '') {
+            if ($itemStok <= 1e-12 || $itemSatuan === '') {
                 continue;
             }
             $mult = SatuanKonversi::getMultiplier($kategori, $itemSatuan, $targetSatuan);
@@ -86,7 +86,7 @@ trait HandlesBatchStok
             $itemSatuan = strtolower(trim((string) ($item['satuan'] ?? '')));
             $itemStok   = (float) ($item['stok'] ?? 0);
 
-            if ($itemStok <= 1e-7 || $itemSatuan === '' || SatuanBarang::kondisiPriority($kondisi) === 99) {
+            if ($itemStok <= 1e-12 || $itemSatuan === '' || SatuanBarang::kondisiPriority($kondisi) === 99) {
                 continue;
             }
 
@@ -100,7 +100,7 @@ trait HandlesBatchStok
     }
 
     /**
-     * Mengurangi stok dalam batch ini (FIFO kondisi internal, mendukung desimal & konversi otomatis).
+     * Mengurangi stok dalam batch ini (FIFO kondisi internal, mendukung desimal mikro & konversi otomatis).
      * Mengembalikan daftar alokasi pengurangan agar pengembalian bisa diarahkan ke batch & satuan asalnya.
      */
     public function decrementStokBySatuan($satuan, $jumlah): array
@@ -111,7 +111,7 @@ trait HandlesBatchStok
         $details      = is_array($this->stok_detail) ? $this->stok_detail : json_decode($this->stok_detail ?? '[]', true);
         $allocations  = [];
 
-        if ($remaining <= 1e-7) {
+        if ($remaining <= 1e-12) {
             return $allocations;
         }
 
@@ -120,7 +120,7 @@ trait HandlesBatchStok
                 $batchSatuan = strtolower(trim((string) ($this->satuan ?? '')));
                 $multiplier  = $batchSatuan !== '' ? SatuanKonversi::getMultiplier($kategori, $batchSatuan, $targetSatuan) : null;
 
-                if ($multiplier !== null && $multiplier > 0 && (float) $this->stok > 1e-7) {
+                if ($multiplier !== null && $multiplier > 0 && (float) $this->stok > 1e-12) {
                     $availTarget   = (float) $this->stok * $multiplier;
                     $takeTarget    = min($availTarget, $remaining);
                     $takeOriginal  = min((float) $this->stok, $this->roundQty($takeTarget / $multiplier));
@@ -151,7 +151,7 @@ trait HandlesBatchStok
         });
 
         foreach ($indices as $idx) {
-            if ($remaining <= 1e-7) {
+            if ($remaining <= 1e-12) {
                 break;
             }
 
@@ -160,7 +160,7 @@ trait HandlesBatchStok
             $itemSatuan = strtolower(trim((string) ($item['satuan'] ?? '')));
             $itemStok   = (float) ($item['stok'] ?? 0);
 
-            if ($itemStok <= 1e-7 || $itemSatuan === '' || SatuanBarang::kondisiPriority($kondisi) === 99) {
+            if ($itemStok <= 1e-12 || $itemSatuan === '' || SatuanBarang::kondisiPriority($kondisi) === 99) {
                 continue;
             }
 
@@ -170,16 +170,15 @@ trait HandlesBatchStok
             }
 
             $availableRequested = $itemStok * $multiplier;
-            if ($availableRequested <= 1e-7) {
+            if ($availableRequested <= 1e-12) {
                 continue;
             }
 
             $takeRequested = min($availableRequested, $remaining);
             $takeOriginal  = min($itemStok, $this->roundQty($takeRequested / $multiplier));
 
-            if ($takeOriginal <= 1e-7 && $takeRequested > 1e-7) {
-                // Handle very high multiplier ratios without dropping micro-deductions below 1e-6
-                $takeOriginal = round($takeRequested / $multiplier, 6);
+            if ($takeOriginal <= 1e-12 && $takeRequested > 1e-12) {
+                $takeOriginal = round($takeRequested / $multiplier, 12);
             }
 
             $newItemStok = $this->roundQty($itemStok - $takeOriginal);
@@ -203,7 +202,7 @@ trait HandlesBatchStok
         $totalBatch   = 0.0;
         foreach ($details as $item) {
             $s = $this->roundQty((float) ($item['stok'] ?? 0));
-            if ($s > 1e-7) {
+            if ($s > 1e-12) {
                 $item['stok']   = $s;
                 $cleanDetails[] = $item;
                 $totalBatch    += $s;
@@ -229,7 +228,7 @@ trait HandlesBatchStok
         $kategori     = $this->barang?->kategori ?? null;
         $details      = is_array($this->stok_detail) ? $this->stok_detail : json_decode($this->stok_detail ?? '[]', true);
 
-        if ($addQty <= 1e-7) {
+        if ($addQty <= 1e-12) {
             return ['unit' => $sourceSatuan, 'qty' => 0.0];
         }
 
@@ -256,7 +255,7 @@ trait HandlesBatchStok
             }
         }
 
-        if ($effectiveQty <= 1e-7) {
+        if ($effectiveQty <= 1e-12) {
             return ['unit' => $effectiveUnit, 'qty' => 0.0];
         }
 

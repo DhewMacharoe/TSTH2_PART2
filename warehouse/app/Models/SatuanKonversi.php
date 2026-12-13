@@ -219,19 +219,22 @@ class SatuanKonversi extends Model
 
         // 2. Standard SI metric fallback (when no explicit DB rule overrides it)
         $massUnits = [
-            'ton' => 1000000.0, 'kg' => 1000.0, 'kilo' => 1000.0, 'kilogram' => 1000.0,
+            'ton' => 1000000.0, 'kuintal' => 100000.0, 'kwintal' => 100000.0,
+            'kg' => 1000.0, 'kilo' => 1000.0, 'kilogram' => 1000.0,
             'hg' => 100.0, 'ons' => 100.0, 'dag' => 10.0,
             'g' => 1.0, 'gram' => 1.0,
             'dg' => 0.1, 'cg' => 0.01,
             'mg' => 0.001, 'miligram' => 0.001,
-            'ug' => 0.000001, 'mcg' => 0.000001,
+            'ug' => 0.000001, 'mcg' => 0.000001, 'mikrogram' => 0.000001,
+            'ng' => 0.000000001, 'nanogram' => 0.000000001,
         ];
         $volUnits = [
-            'kl' => 1000.0,
+            'kl' => 1000.0, 'kiloliter' => 1000.0,
             'l' => 1.0, 'liter' => 1.0,
             'dl' => 0.1, 'cl' => 0.01,
             'ml' => 0.001, 'mililiter' => 0.001, 'cc' => 0.001,
-            'ul' => 0.000001,
+            'ul' => 0.000001, 'microliter' => 0.000001, 'mikroliter' => 0.000001,
+            'nl' => 0.000000001, 'nanoliter' => 0.000000001,
         ];
 
         $metricMatch = function (string $from, string $to) use ($massUnits, $volUnits): ?float {
@@ -288,6 +291,6 @@ class SatuanKonversi extends Model
      */
     protected static function cleanFloat(float $val): float
     {
-        return (float) sprintf('%.12G', $val);
+        return (float) sprintf('%.15G', $val);
     }
 }

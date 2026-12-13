@@ -214,6 +214,11 @@ class PermintaanController extends Controller
             return redirect()->route('permintaan.index')->with('error', 'Akun manajerial operasional (PIC / Web Admin) tidak dapat membuat permintaan barang.');
         }
 
+        $parsedJumlah = StockFormatter::parseNumberInput($request->input('jumlah'));
+        if ($parsedJumlah !== null) {
+            $request->merge(['jumlah' => $parsedJumlah]);
+        }
+
         $request->validate([
             'barang_id'      => 'required|exists:barangs,id',
             'jumlah'         => 'required|numeric|gt:0',
@@ -221,7 +226,7 @@ class PermintaanController extends Controller
             'catatan'        => 'nullable|string|max:1000',
         ]);
 
-        $requestedQty    = round((float) $request->jumlah, 6);
+        $requestedQty    = round((float) $request->jumlah, 12);
         $requestedSatuan = strtolower(trim((string) $request->satuan_diminta));
 
         $result = DB::transaction(function () use ($request, $requestedQty, $requestedSatuan) {
@@ -249,9 +254,9 @@ class PermintaanController extends Controller
                 }
             }
 
-            $netAvailable = round(max(0.0, $totalStok - $committed), 6);
+            $netAvailable = round(max(0.0, $totalStok - $committed), 12);
 
-            if ($requestedQty > $netAvailable + 1e-7) {
+            if ($requestedQty > $netAvailable + 1e-12) {
                 return [
                     'error' => true,
                     'message' => 'Jumlah permintaan (' . StockFormatter::formatDecimal($requestedQty) . ' ' . strtoupper($requestedSatuan) . ') melebihi stok layak pakai yang tersedia (' . StockFormatter::formatDecimal($netAvailable) . ' ' . strtoupper($requestedSatuan) . ').',

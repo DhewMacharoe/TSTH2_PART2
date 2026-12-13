@@ -156,6 +156,14 @@ class GudangController extends Controller
 
     public function store(Request $request)
     {
+        if ($request->filled('stok_jumlah') && is_array($request->stok_jumlah)) {
+            $normalizedStok = [];
+            foreach ($request->stok_jumlah as $k => $v) {
+                $normalizedStok[$k] = \App\Services\StockFormatter::parseNumberInput($v) ?? $v;
+            }
+            $request->merge(['stok_jumlah' => $normalizedStok]);
+        }
+
         $validated = $request->validate([
             'nama_barang' => [
                 'required', 'string', 'max:255',
@@ -211,7 +219,7 @@ class GudangController extends Controller
             $stokKondisi = $request->input('stok_kondisi', []);
 
             for ($i = 0; $i < count($stokJumlah); $i++) {
-                $qtyVal = round((float) $stokJumlah[$i], 6);
+                $qtyVal = round((float) $stokJumlah[$i], 12);
                 $stokDetail[] = [
                     'kondisi' => $stokKondisi[$i] ?? '-',
                     'satuan'  => $stokSatuan[$i] ?? '-',
@@ -219,7 +227,7 @@ class GudangController extends Controller
                 ];
                 $totalStok += $qtyVal;
             }
-            $totalStok = round($totalStok, 6);
+            $totalStok = round($totalStok, 12);
 
             BarangBatch::create([
                 'barang_id'          => $barang->id,
@@ -293,6 +301,14 @@ class GudangController extends Controller
         }
         if ($user->role === 'pic_lab' && $barang->jenis_barang !== 'lab') {
             abort(403, 'Akses ditolak: Anda tidak memiliki wewenang untuk mengelola barang gudang general/lapangan.');
+        }
+
+        if ($request->filled('stok_jumlah') && is_array($request->stok_jumlah)) {
+            $normalizedStok = [];
+            foreach ($request->stok_jumlah as $k => $v) {
+                $normalizedStok[$k] = \App\Services\StockFormatter::parseNumberInput($v) ?? $v;
+            }
+            $request->merge(['stok_jumlah' => $normalizedStok]);
         }
 
         $validated = $request->validate([

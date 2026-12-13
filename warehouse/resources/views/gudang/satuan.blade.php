@@ -553,8 +553,8 @@
                             <label class="block text-xs font-bold text-gray-700 mb-1" for="multiplier">
                                 3. Isinya Berapa? <span class="text-red-500">*</span>
                             </label>
-                            <input type="number" step="any" min="0.00000001" name="multiplier" id="multiplier"
-                                   placeholder="Contoh: 10 atau 0.001"
+                            <input type="text" inputmode="decimal" name="multiplier" id="multiplier"
+                                   placeholder="Contoh: 1000, 0,0001, 1/4"
                                    class="w-full bg-gray-50/70 border border-gray-200 rounded-xl p-2.5 text-sm font-bold text-center focus:ring-primary focus:border-primary"
                                    required>
                         </div>
@@ -580,6 +580,89 @@
                     </button>
                 </form>
             </div>
+
+            {{-- CARD PRESET 1-KLIK RANTAI SI (UNTUK DATA KOSONG) --}}
+            <div class="mt-5 bg-white rounded-xl shadow-sm border border-emerald-200 overflow-hidden">
+                <div class="p-4 border-b border-emerald-100 bg-emerald-50/60 flex items-center gap-2.5">
+                    <span class="w-8 h-8 rounded-lg bg-emerald-700 text-white flex items-center justify-center">
+                        <span class="material-symbols-rounded text-lg">bolt</span>
+                    </span>
+                    <div>
+                        <h2 class="text-sm font-bold text-gray-900">1-Klik Rantai Standar SI</h2>
+                        <p class="text-[11px] text-emerald-800">Hubungkan Ton s/d &micro;g/ng atau kL s/d &micro;L/nL otomatis</p>
+                    </div>
+                </div>
+                <form action="{{ route('satuan.preset.si') }}" method="POST" class="p-4 space-y-3">
+                    @csrf
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Kategori Barang (bisa ketik baru)</label>
+                        <input type="text" name="kategori" list="kategori_all_datalist" placeholder="Contoh: Bahan Kimia / Pupuk"
+                               class="w-full bg-gray-50 border border-gray-200 rounded-xl p-2 text-xs font-semibold focus:ring-primary focus:border-primary" required>
+                    </div>
+                    @if(!auth()->user()->isPicGudang() && !auth()->user()->isPicLab())
+                        <div>
+                            <label class="block text-xs font-bold text-gray-700 mb-1">Peruntukan Warehouse</label>
+                            <select name="jenis_barang" class="w-full bg-gray-50 border border-gray-200 rounded-xl p-2 text-xs font-semibold">
+                                <option value="lab">Lab RdI (Laboratorium)</option>
+                                <option value="lapangan">Gudang GA (Lapangan)</option>
+                            </select>
+                        </div>
+                    @endif
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Pilih Rantai</label>
+                        <select name="preset" class="w-full bg-gray-50 border border-gray-200 rounded-xl p-2 text-xs font-semibold">
+                            <option value="keduanya">Massa (Ton &rarr; ng) + Volume (kL &rarr; nL)</option>
+                            <option value="massa">Massa Saja (Ton &rarr; kuintal &rarr; kg &rarr; gram &rarr; mg &rarr; ug &rarr; ng)</option>
+                            <option value="volume">Volume Saja (kL &rarr; liter &rarr; dl &rarr; cl &rarr; ml &rarr; ul &rarr; nl)</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="w-full py-2 px-3 bg-emerald-800 hover:bg-emerald-900 text-white rounded-xl font-bold text-xs transition-colors flex items-center justify-center gap-1.5">
+                        <span class="material-symbols-rounded text-base">auto_fix_high</span>
+                        <span>Generate Rantai SI Sekarang</span>
+                    </button>
+                </form>
+            </div>
+
+            {{-- CARD IMPOR MASSAL / RANTAI 1.000+ SATUAN --}}
+            <div class="mt-5 bg-white rounded-xl shadow-sm border border-blue-200 overflow-hidden">
+                <div class="p-4 border-b border-blue-100 bg-blue-50/60 flex items-center gap-2.5">
+                    <span class="w-8 h-8 rounded-lg bg-blue-700 text-white flex items-center justify-center">
+                        <span class="material-symbols-rounded text-lg">upload_file</span>
+                    </span>
+                    <div>
+                        <h2 class="text-sm font-bold text-gray-900">Impor Massal (1.000+ Satuan)</h2>
+                        <p class="text-[11px] text-blue-800">Cukup tulis N-1 rantai, sistem otomatis hubungkan A&harr;Z</p>
+                    </div>
+                </div>
+                <form action="{{ route('satuan.konversi.bulk') }}" method="POST" enctype="multipart/form-data" class="p-4 space-y-3">
+                    @csrf
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Kategori Default</label>
+                        <input type="text" name="kategori" list="kategori_all_datalist" placeholder="Contoh: Reagen & Larutan"
+                               class="w-full bg-gray-50 border border-gray-200 rounded-xl p-2 text-xs font-semibold focus:ring-primary focus:border-primary" required>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Tempel Rantai / Daftar Konversi</label>
+                        <textarea name="bulk_lines" rows="4"
+                                  placeholder="Contoh rantai / mikro:&#10;1 tabung_c = 0,0001 ml = 0,1 ul&#10;1 karung = 10 kg = 10000 gram = 10000000 mg&#10;vial_a, ml, 2.7"
+                                  class="w-full bg-gray-50 border border-gray-200 rounded-xl p-2.5 text-xs font-mono focus:ring-primary focus:border-primary"></textarea>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-gray-700 mb-1">Atau Upload File CSV / TXT</label>
+                        <input type="file" name="bulk_file" accept=".csv,.txt"
+                               class="w-full text-xs text-gray-600 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100">
+                    </div>
+                    <button type="submit" class="w-full py-2 px-3 bg-blue-700 hover:bg-blue-800 text-white rounded-xl font-bold text-xs transition-colors flex items-center justify-center gap-1.5">
+                        <span class="material-symbols-rounded text-base">hub</span>
+                        <span>Hubungkan Semua Satuan Sekaligus</span>
+                    </button>
+                </form>
+            </div>
+            <datalist id="kategori_all_datalist">
+                @foreach($kategoriList as $kat)
+                    <option value="{{ $kat }}">
+                @endforeach
+            </datalist>
         </div>
 
         {{-- RIGHT: Daftar Aturan Konversi Aktif --}}
@@ -628,12 +711,12 @@
                                             <span class="bg-white px-2 py-0.5 rounded border border-gray-200 font-mono">1 {{ strtoupper($konversi->dari_satuan) }}</span>
                                             <span class="text-gray-400 font-bold">=</span>
                                             <span class="bg-white px-2 py-0.5 rounded border border-emerald-200 text-emerald-700 font-mono font-bold">
-                                                {{ \App\Services\StockFormatter::formatDecimal($konversi->multiplier, 10) }} {{ strtoupper($konversi->ke_satuan) }}
+                                                {{ \App\Services\StockFormatter::formatDecimal($konversi->multiplier, 16) }} {{ strtoupper($konversi->ke_satuan) }}
                                             </span>
                                         </div>
                                     </div>
                                     <form action="{{ route('satuan.konversi.destroy', $konversi->id) }}" method="POST"
-                                          onsubmit="return confirm('Hapus aturan konversi 1 {{ $konversi->dari_satuan }} = {{ \App\Services\StockFormatter::formatDecimal($konversi->multiplier, 10) }} {{ $konversi->ke_satuan }}?');">
+                                          onsubmit="return confirm('Hapus aturan konversi 1 {{ $konversi->dari_satuan }} = {{ \App\Services\StockFormatter::formatDecimal($konversi->multiplier, 16) }} {{ $konversi->ke_satuan }}?');">
                                         @csrf @method('DELETE')
                                         <button type="submit" title="Hapus rumus ini"
                                                 class="w-7 h-7 flex items-center justify-center text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all">

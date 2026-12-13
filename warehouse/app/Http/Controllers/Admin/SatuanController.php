@@ -6,9 +6,13 @@ use App\Http\Controllers\Controller;
 
 use Illuminate\Http\Request;
 use App\Models\SatuanBarang;
+use App\Models\SatuanKonversi;
+use App\Models\KategoriBarang;
 use App\Models\AktivitasGudang;
 use App\Services\AktivitasLogger;
+use App\Services\StockFormatter;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class SatuanController extends Controller
 {
@@ -115,12 +119,16 @@ class SatuanController extends Controller
      */
     public function store(Request $permintaan)
     {
+        $user = Auth::user();
+        $jenis = $user->role === 'pic_lab' ? 'lab' : ($user->role === 'pic_gudang' ? 'lapangan' : ($permintaan->jenis_barang ?? 'lapangan'));
+        $permintaan->merge(['jenis_barang' => $jenis]);
+
         $permintaan->validate([
             'nama_satuan'  => [
                 'required', 'string', 'max:50',
-                \Illuminate\Validation\Rule::unique('satuan_barangs')->where(function ($query) use ($permintaan) {
+                \Illuminate\Validation\Rule::unique('satuan_barangs')->where(function ($query) use ($permintaan, $jenis) {
                     return $query->where('kategori', trim($permintaan->kategori) ?: null)
-                                 ->where('jenis_barang', $permintaan->jenis_barang ?? 'lapangan');
+                                 ->where('jenis_barang', $jenis);
                 })
             ],
             'kategori'     => 'required|string|max:50',
@@ -132,15 +140,15 @@ class SatuanController extends Controller
         $satuan = SatuanBarang::create([
             'nama_satuan'  => strtolower(trim($permintaan->nama_satuan)),
             'kategori'     => trim($permintaan->kategori),
-            'jenis_barang' => $permintaan->jenis_barang,
+            'jenis_barang' => $jenis,
             'created_by'   => Auth::id(),
         ]);
 
         // Pastikan kategori juga tercatat di tabel master kategori_barangs
-        \App\Models\KategoriBarang::firstOrCreate(
+        KategoriBarang::firstOrCreate(
             [
                 'nama_kategori' => trim($permintaan->kategori),
-                'jenis_barang'  => $permintaan->jenis_barang,
+                'jenis_barang'  => $jenis,
             ],
             [
                 'created_by'    => Auth::id(),
@@ -179,30 +187,55 @@ class SatuanController extends Controller
 
     public function storeKonversi(Request $permintaan)
     {
+        $parsedMult = StockFormatter::parseNumberInput($permintaan->input('multiplier'));
+        if ($parsedMult !== null) {
+            $permintaan->merge(['multiplier' => $parsedMult]);
+        }
+
         $permintaan->validate([
-            'kategori'     => 'required|string',
+            'kategori'     => 'required|string|max:50',
             'jenis_barang' => 'nullable|in:lapangan,lab',
-            'dari_satuan'  => 'required|string',
-            'ke_satuan'    => 'required|string|different:dari_satuan',
-            'multiplier'   => 'required|numeric|gt:0'
+            'dari_satuan'  => 'required|string|max:50',
+            'ke_satuan'    => 'required|string|max:50|different:dari_satuan',
+            'multiplier'   => 'required|numeric|gt:0',
         ]);
 
-        // Tentukan jenis_barang dari input atau dari satuan_barangs kategori tersebut
-        $jenis = $permintaan->jenis_barang;
+        $user  = Auth::user();
+        $jenis = $user->role === 'pic_lab'
+            ? 'lab'
+            : ($user->role === 'pic_gudang' ? 'lapangan' : $permintaan->jenis_barang);
+
         if (!$jenis) {
             $matchingSatuan = SatuanBarang::where('kategori', $permintaan->kategori)->first();
             $jenis = $matchingSatuan?->jenis_barang ?? 'lapangan';
         }
 
-        \App\Models\SatuanKonversi::updateOrCreate(
+        $kategori = trim((string) $permintaan->kategori);
+        $dari     = strtolower(trim((string) $permintaan->dari_satuan));
+        $ke       = strtolower(trim((string) $permintaan->ke_satuan));
+        $mult     = round((float) $permintaan->multiplier, 16);
+
+        KategoriBarang::firstOrCreate(
+            ['nama_kategori' => $kategori, 'jenis_barang' => $jenis],
+            ['created_by' => Auth::id()]
+        );
+
+        foreach ([$dari, $ke] as $u) {
+            SatuanBarang::firstOrCreate(
+                ['nama_satuan' => $u, 'kategori' => $kategori, 'jenis_barang' => $jenis],
+                ['created_by' => Auth::id()]
+            );
+        }
+
+        SatuanKonversi::updateOrCreate(
             [
-                'kategori'    => $permintaan->kategori,
-                'dari_satuan' => strtolower($permintaan->dari_satuan),
-                'ke_satuan'   => strtolower($permintaan->ke_satuan)
+                'kategori'    => $kategori,
+                'dari_satuan' => $dari,
+                'ke_satuan'   => $ke,
             ],
             [
                 'jenis_barang' => $jenis,
-                'multiplier'   => $permintaan->multiplier
+                'multiplier'   => $mult,
             ]
         );
 
@@ -210,10 +243,282 @@ class SatuanController extends Controller
         AktivitasLogger::catat(
             AktivitasGudang::MODUL_KONVERSI,
             'tambah',
-            "Konversi satuan {$permintaan->dari_satuan} -> {$permintaan->ke_satuan} (x{$permintaan->multiplier}) [{$jenisLabel} - Kategori: {$permintaan->kategori}] ditambahkan oleh " . Auth::user()->name . "."
+            "Konversi satuan {$dari} -> {$ke} (x" . StockFormatter::formatDecimal($mult, 12) . ") [{$jenisLabel} - Kategori: {$kategori}] ditambahkan oleh " . Auth::user()->name . "."
         );
 
         return back()->with('success', 'Konversi satuan berhasil ditambahkan.')->with('active_tab', 'konversi');
+    }
+
+    /**
+     * 1-Klik Generate Rantai Satuan Standar SI (Massa & Volume) meski mulai dari database kosong.
+     */
+    public function presetSi(Request $request)
+    {
+        $request->validate([
+            'kategori'     => 'required|string|max:50',
+            'jenis_barang' => 'nullable|in:lapangan,lab',
+            'preset'       => 'required|in:massa,volume,keduanya',
+        ]);
+
+        $user     = Auth::user();
+        $jenis    = $user->role === 'pic_lab' ? 'lab' : ($user->role === 'pic_gudang' ? 'lapangan' : ($request->jenis_barang ?? 'lab'));
+        $kategori = trim((string) $request->kategori);
+
+        $massEdges = [
+            ['ton', 'kuintal', 10],
+            ['kuintal', 'kg', 100],
+            ['kg', 'hg', 10],
+            ['hg', 'dag', 10],
+            ['dag', 'gram', 10],
+            ['gram', 'g', 1],
+            ['gram', 'dg', 10],
+            ['dg', 'cg', 10],
+            ['cg', 'mg', 10],
+            ['mg', 'ug', 1000],
+            ['ug', 'ng', 1000],
+        ];
+
+        $volEdges = [
+            ['kl', 'liter', 1000],
+            ['liter', 'l', 1],
+            ['liter', 'dl', 10],
+            ['dl', 'cl', 10],
+            ['cl', 'ml', 10],
+            ['ml', 'cc', 1],
+            ['ml', 'ul', 1000],
+            ['ul', 'nl', 1000],
+        ];
+
+        $edges = match ($request->preset) {
+            'massa'  => $massEdges,
+            'volume' => $volEdges,
+            default  => array_merge($massEdges, $volEdges),
+        };
+
+        $stats = DB::transaction(function () use ($kategori, $jenis, $edges) {
+            KategoriBarang::firstOrCreate(
+                ['nama_kategori' => $kategori, 'jenis_barang' => $jenis],
+                ['created_by' => Auth::id()]
+            );
+
+            $unitSet = [];
+            foreach ($edges as [$from, $to]) {
+                $unitSet[$from] = true;
+                $unitSet[$to]   = true;
+            }
+
+            $newUnits = 0;
+            foreach (array_keys($unitSet) as $u) {
+                $created = SatuanBarang::firstOrCreate(
+                    ['nama_satuan' => $u, 'kategori' => $kategori, 'jenis_barang' => $jenis],
+                    ['created_by' => Auth::id()]
+                );
+                if ($created->wasRecentlyCreated) {
+                    $newUnits++;
+                }
+            }
+
+            $newRules = 0;
+            foreach ($edges as [$from, $to, $mult]) {
+                $rule = SatuanKonversi::updateOrCreate(
+                    ['kategori' => $kategori, 'dari_satuan' => $from, 'ke_satuan' => $to],
+                    ['jenis_barang' => $jenis, 'multiplier' => $mult]
+                );
+                if ($rule->wasRecentlyCreated) {
+                    $newRules++;
+                }
+            }
+
+            SatuanKonversi::clearGraphCache();
+            return ['units' => count($unitSet), 'newUnits' => $newUnits, 'edges' => count($edges), 'newRules' => $newRules];
+        });
+
+        AktivitasLogger::catat(
+            AktivitasGudang::MODUL_KONVERSI,
+            'tambah',
+            "Generate preset rantai SI ({$request->preset}) pada kategori '{$kategori}': {$stats['units']} satuan & {$stats['edges']} penghubung rantai oleh " . Auth::user()->name . '.'
+        );
+
+        return back()->with('success', "Rantai standar SI ({$stats['units']} satuan & {$stats['edges']} aturan konversi) berhasil dipasang pada kategori '{$kategori}'!")->with('active_tab', 'konversi');
+    }
+
+    /**
+     * Impor Massal / Rantai Cepat (mendukung copy-paste teks berantai maupun upload CSV/TXT untuk 1000+ satuan).
+     */
+    public function bulkStoreKonversi(Request $request)
+    {
+        $request->validate([
+            'kategori'     => 'required|string|max:50',
+            'jenis_barang' => 'nullable|in:lapangan,lab',
+            'bulk_lines'   => 'nullable|string',
+            'bulk_file'    => 'nullable|file|mimes:csv,txt|max:5120',
+        ]);
+
+        $rawText = (string) $request->input('bulk_lines', '');
+        if ($request->hasFile('bulk_file')) {
+            $rawText .= "\n" . file_get_contents($request->file('bulk_file')->getRealPath());
+        }
+
+        $lines = preg_split('/\r\n|\r|\n/', $rawText) ?: [];
+        $user  = Auth::user();
+        $defaultJenis    = $user->role === 'pic_lab' ? 'lab' : ($user->role === 'pic_gudang' ? 'lapangan' : ($request->jenis_barang ?? 'lapangan'));
+        $defaultKategori = trim((string) $request->kategori);
+
+        $parsedPairs = [];
+        $errors      = [];
+
+        foreach ($lines as $idx => $rawLine) {
+            $lineNo = $idx + 1;
+            $line   = trim((string) $rawLine);
+            if ($line === '' || str_starts_with($line, '#') || str_starts_with($line, '//')) {
+                continue;
+            }
+
+            // Lewati baris header CSV umum
+            $lowerLine = strtolower($line);
+            if ($lineNo === 1 && (str_contains($lowerLine, 'dari_satuan') || str_contains($lowerLine, 'satuan_besar'))) {
+                continue;
+            }
+
+            // Format A: Rantai "=" misal "1 karung = 10 kg = 10000 gram" atau "1 tabung_c = 0,0001 ml = 0,1 ul"
+            if (str_contains($line, '=')) {
+                $segments = array_map('trim', explode('=', $line));
+                if (count($segments) < 2) {
+                    $errors[] = "Baris {$lineNo}: format rantai '=' tidak valid.";
+                    continue;
+                }
+
+                $parsedSegments = [];
+                $validLine = true;
+                foreach ($segments as $segIdx => $seg) {
+                    // Tangkap optional angka/pecahan di depan + nama satuan (misal "10 kg", "1/4 botol", "0,0001 ml", atau "palet")
+                    if (preg_match('/^([\d\.,\/\s]+?)\s+([a-zA-Z0-9_\-\.\(\)\/%]+(?:\s+[a-zA-Z0-9_\-\.\(\)\/%]+)*)$/', $seg, $m)) {
+                        $val  = StockFormatter::parseNumberInput($m[1]);
+                        $unit = strtolower(trim($m[2]));
+                    } elseif ($segIdx === 0 && preg_match('/^([a-zA-Z0-9_\-\.\(\)\/%]+)$/', $seg, $m)) {
+                        $val  = 1.0;
+                        $unit = strtolower(trim($m[1]));
+                    } else {
+                        $val  = null;
+                        $unit = '';
+                    }
+
+                    if ($val === null || $val <= 0 || $unit === '') {
+                        $errors[] = "Baris {$lineNo}: segmen '{$seg}' tidak dapat dibaca.";
+                        $validLine = false;
+                        break;
+                    }
+                    $parsedSegments[] = [$val, $unit];
+                }
+
+                if ($validLine) {
+                    for ($i = 0; $i < count($parsedSegments) - 1; $i++) {
+                        [$qtyA, $unitA] = $parsedSegments[$i];
+                        [$qtyB, $unitB] = $parsedSegments[$i + 1];
+                        if ($unitA === $unitB) {
+                            continue;
+                        }
+                        $ratio = $qtyB / $qtyA;
+                        if ($ratio > 0) {
+                            $parsedPairs[] = [
+                                'kategori' => $defaultKategori,
+                                'dari'     => $unitA,
+                                'ke'       => $unitB,
+                                'mult'     => $ratio,
+                            ];
+                        }
+                    }
+                }
+                continue;
+            }
+
+            // Format B: CSV / Tabular "dari_satuan, ke_satuan, multiplier[, kategori]" (mendukung koma atau semicolon atau tab)
+            $delim = str_contains($line, "\t") ? "\t" : (str_contains($line, ';') ? ';' : ',');
+            $cols  = array_map('trim', explode($delim, $line));
+            if (count($cols) >= 3) {
+                $dari = strtolower($cols[0]);
+                $ke   = strtolower($cols[1]);
+                $mult = StockFormatter::parseNumberInput($cols[2]);
+                $kat  = !empty($cols[3]) ? trim($cols[3]) : $defaultKategori;
+
+                if ($dari !== '' && $ke !== '' && $dari !== $ke && $mult !== null && $mult > 0) {
+                    $parsedPairs[] = [
+                        'kategori' => $kat,
+                        'dari'     => $dari,
+                        'ke'       => $ke,
+                        'mult'     => $mult,
+                    ];
+                } else {
+                    $errors[] = "Baris {$lineNo}: nilai CSV '{$line}' tidak valid.";
+                }
+            } else {
+                $errors[] = "Baris {$lineNo}: format tidak dikenali (gunakan `1 unit_a = 10 unit_b` atau `unit_a, unit_b, 10`).";
+            }
+        }
+
+        if (empty($parsedPairs)) {
+            return back()->with('error', !empty($errors)
+                ? 'Tidak ada aturan konversi valid. ' . implode(' ', array_slice($errors, 0, 3))
+                : 'Masukkan minimal satu baris konversi atau unggah file CSV/TXT.')
+                ->with('active_tab', 'konversi');
+        }
+
+        $summary = DB::transaction(function () use ($parsedPairs, $defaultJenis) {
+            $createdUnits = 0;
+            $savedRules   = 0;
+            $seenCats     = [];
+            $seenUnits    = [];
+
+            foreach ($parsedPairs as $pair) {
+                $kat  = $pair['kategori'];
+                $dari = $pair['dari'];
+                $ke   = $pair['ke'];
+
+                if (!isset($seenCats[$kat])) {
+                    KategoriBarang::firstOrCreate(
+                        ['nama_kategori' => $kat, 'jenis_barang' => $defaultJenis],
+                        ['created_by' => Auth::id()]
+                    );
+                    $seenCats[$kat] = true;
+                }
+
+                foreach ([$dari, $ke] as $u) {
+                    $uKey = $kat . '||' . $u;
+                    if (!isset($seenUnits[$uKey])) {
+                        $sat = SatuanBarang::firstOrCreate(
+                            ['nama_satuan' => $u, 'kategori' => $kat, 'jenis_barang' => $defaultJenis],
+                            ['created_by' => Auth::id()]
+                        );
+                        if ($sat->wasRecentlyCreated) {
+                            $createdUnits++;
+                        }
+                        $seenUnits[$uKey] = true;
+                    }
+                }
+
+                SatuanKonversi::updateOrCreate(
+                    ['kategori' => $kat, 'dari_satuan' => $dari, 'ke_satuan' => $ke],
+                    ['jenis_barang' => $defaultJenis, 'multiplier' => round((float) $pair['mult'], 16)]
+                );
+                $savedRules++;
+            }
+
+            SatuanKonversi::clearGraphCache();
+            return ['rules' => $savedRules, 'units' => $createdUnits, 'uniqueUnits' => count($seenUnits)];
+        });
+
+        AktivitasLogger::catat(
+            AktivitasGudang::MODUL_KONVERSI,
+            'tambah',
+            "Impor massal {$summary['rules']} aturan konversi & {$summary['units']} satuan baru ({$summary['uniqueUnits']} satuan unik terhubung) oleh " . Auth::user()->name . '.'
+        );
+
+        $msg = "Berhasil menghubungkan {$summary['rules']} aturan konversi ({$summary['units']} satuan baru otomatis dibuat).";
+        if (!empty($errors)) {
+            $msg .= ' Catatan: ' . count($errors) . ' baris dilewati.';
+        }
+
+        return back()->with('success', $msg)->with('active_tab', 'konversi');
     }
 
     public function destroyKonversi($id)

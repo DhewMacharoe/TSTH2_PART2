@@ -46,7 +46,7 @@ class AktivitasLogger
             'tipe_mutasi' => $tipe_mutasi,
             'barang_id'   => $barang_id,
             'nama_barang' => $nama_barang,
-            'jumlah'      => $jumlah !== null ? round((float) $jumlah, 6) : null,
+            'jumlah'      => $jumlah !== null ? round((float) $jumlah, 12) : null,
             'satuan'      => $satuan,
             'keterangan'  => $keterangan,
             'ip_address'  => Request::ip(),
@@ -63,10 +63,10 @@ class AktivitasLogger
             $payload['referensi'] = $referensi;
         }
         if (!empty($supported['stok_sebelum'])) {
-            $payload['stok_sebelum'] = $stok_sebelum !== null ? round(max(0.0, (float) $stok_sebelum), 6) : null;
+            $payload['stok_sebelum'] = $stok_sebelum !== null ? round(max(0.0, (float) $stok_sebelum), 12) : null;
         }
         if (!empty($supported['stok_sesudah'])) {
-            $payload['stok_sesudah'] = $stok_sesudah !== null ? round(max(0.0, (float) $stok_sesudah), 6) : null;
+            $payload['stok_sesudah'] = $stok_sesudah !== null ? round(max(0.0, (float) $stok_sesudah), 12) : null;
         }
 
         AktivitasGudang::create($payload);

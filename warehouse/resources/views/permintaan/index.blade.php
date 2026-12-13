@@ -899,14 +899,19 @@
                                     Jumlah Dikembalikan / Sisa <span class="text-red-500">*</span>
                                 </label>
                                 <div class="grid grid-cols-5 gap-2">
-                                    <input type="number" name="jumlah_dikembalikan" id="jumlah_dikembalikan"
-                                        step="any" min="0.000001"
-                                        placeholder="Contoh: 5 atau 0.5"
+                                    <input type="text" inputmode="decimal" name="jumlah_dikembalikan" id="jumlah_dikembalikan"
+                                        placeholder="Contoh: 1/4, 0,25, 0,0001"
                                         class="col-span-3 w-full bg-white border border-gray-200 text-gray-900 rounded-xl focus:ring-2 focus:ring-primary/30 focus:border-primary p-3 font-medium shadow-sm"
                                         required>
                                     <select name="satuan_dikembalikan" id="satuan_dikembalikan"
                                         class="col-span-2 w-full bg-white border border-gray-200 text-gray-900 rounded-xl focus:ring-2 focus:ring-primary/30 focus:border-primary p-3 font-bold text-sm shadow-sm">
                                     </select>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                                    <span class="text-[11px] text-gray-400 font-semibold">Pecahan cepat:</span>
+                                    <button type="button" onclick="setReturnFraction('1/4')" class="px-2 py-0.5 text-[11px] font-bold bg-gray-100 hover:bg-teal-50 text-gray-700 hover:text-teal-800 rounded border border-gray-200">1/4</button>
+                                    <button type="button" onclick="setReturnFraction('1/2')" class="px-2 py-0.5 text-[11px] font-bold bg-gray-100 hover:bg-teal-50 text-gray-700 hover:text-teal-800 rounded border border-gray-200">1/2</button>
+                                    <button type="button" onclick="setReturnFraction('3/4')" class="px-2 py-0.5 text-[11px] font-bold bg-gray-100 hover:bg-teal-50 text-gray-700 hover:text-teal-800 rounded border border-gray-200">3/4</button>
                                 </div>
                                 <p id="returnConversionHint" class="text-xs text-teal-700 font-semibold mt-1.5"></p>
                             </div>
@@ -1895,6 +1900,33 @@
             return null;
         }
 
+        function parseReturnQty(raw) {
+            if (raw === null || raw === undefined) return NaN;
+            const str = String(raw).trim().replace(/,/g, '.');
+            if (!str) return NaN;
+            const mixed = str.match(/^(-?\d+)\s+(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/);
+            if (mixed) {
+                const den = parseFloat(mixed[3]);
+                if (den <= 0) return NaN;
+                const sign = mixed[1].startsWith('-') ? -1 : 1;
+                return sign * (Math.abs(parseFloat(mixed[1])) + (parseFloat(mixed[2]) / den));
+            }
+            const frac = str.replace(/\s+/g, '').match(/^(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)$/);
+            if (frac) {
+                const den = parseFloat(frac[2]);
+                return den !== 0 ? parseFloat(frac[1]) / den : NaN;
+            }
+            const n = Number(str);
+            return Number.isFinite(n) ? n : NaN;
+        }
+
+        function setReturnFraction(fracStr) {
+            const jumlahInput = document.getElementById('jumlah_dikembalikan');
+            if (!jumlahInput) return;
+            jumlahInput.value = fracStr;
+            updateReturnConversionHint();
+        }
+
         function updateReturnConversionHint() {
             const jumlahInput = document.getElementById('jumlah_dikembalikan');
             const satuanSelect = document.getElementById('satuan_dikembalikan');
@@ -1905,18 +1937,19 @@
             const multToBase = findReturnMultiplierBFS(currentReturnState.kategori, chosenUnit, currentReturnState.baseUnit) ?? (chosenUnit === currentReturnState.baseUnit ? 1.0 : null);
 
             if (multToBase && multToBase > 0) {
-                const maxInChosen = Math.round((currentReturnState.baseMax / multToBase) * 1000000) / 1000000;
-                jumlahInput.max = maxInChosen;
-                const val = parseFloat(jumlahInput.value || 0);
-                const eqBase = Math.round((val * multToBase) * 1000000) / 1000000;
-                if (chosenUnit !== currentReturnState.baseUnit && val > 0) {
+                const maxInChosen = Number((currentReturnState.baseMax / multToBase).toFixed(12));
+                jumlahInput.dataset.maxVal = maxInChosen;
+                const val = parseReturnQty(jumlahInput.value);
+                const eqBase = !isNaN(val) ? Number((val * multToBase).toFixed(12)) : 0;
+                if (chosenUnit !== currentReturnState.baseUnit && !isNaN(val) && val > 0) {
                     hintEl.textContent = `Setara ${eqBase} ${currentReturnState.baseUnit.toUpperCase()} (maksimal kembali: ${maxInChosen} ${chosenUnit.toUpperCase()})`;
                 } else {
                     hintEl.textContent = `Maksimal dapat dikembalikan: ${maxInChosen} ${chosenUnit.toUpperCase()}`;
                 }
             } else {
-                jumlahInput.max = currentReturnState.baseMax;
-                hintEl.textContent = `Maksimal dapat dikembalikan: ${currentReturnState.baseMax} ${currentReturnState.baseUnit.toUpperCase()}`;
+                const maxFmt = Number(currentReturnState.baseMax.toFixed(12));
+                jumlahInput.dataset.maxVal = maxFmt;
+                hintEl.textContent = `Maksimal dapat dikembalikan: ${maxFmt} ${currentReturnState.baseUnit.toUpperCase()}`;
             }
         }
 
@@ -1954,12 +1987,12 @@
             if (isHabis) {
                 summaryStatusText = 'Status: Barang Habis Total (0 sisa)';
             } else {
-                const jumlah = parseFloat(jumlahInput.value);
-                const max = parseFloat(jumlahInput.max);
+                const jumlah = parseReturnQty(jumlahInput.value);
+                const max = parseFloat(jumlahInput.dataset.maxVal || '0');
                 const satuanSel = document.getElementById('satuan_dikembalikan');
                 const unitText = satuanSel && satuanSel.value ? satuanSel.value.toUpperCase() : 'UNIT';
-                if (isNaN(jumlah) || jumlah <= 0 || (max && jumlah > max + 1e-6)) {
-                    alert(`Masukkan jumlah pengembalian yang valid (lebih dari 0 sampai ${max || 'maksimal'} ${unitText}).`);
+                if (isNaN(jumlah) || jumlah <= 0 || (max > 0 && jumlah > max + 1e-12)) {
+                    alert(`Masukkan jumlah pengembalian yang valid (lebih dari 0 sampai ${max || 'maksimal'} ${unitText}). Contoh: 1/4 atau 0,25.`);
                     jumlahInput.focus();
                     return;
                 }
@@ -1972,7 +2005,7 @@
 
                 const selectedOption = kondisiInput.options[kondisiInput.selectedIndex];
                 const label = selectedOption ? selectedOption.textContent : kondisiInput.value;
-                summaryStatusText = `Dikembalikan: ${jumlah} ${unitText} — ${label}`;
+                summaryStatusText = `Dikembalikan: ${jumlahInput.value} (${Number(jumlah.toFixed(12))}) ${unitText} — ${label}`;
             }
 
             document.getElementById('returnSummaryBarang').textContent = barangName;

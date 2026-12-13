@@ -160,6 +160,8 @@ Route::middleware(['auth', 'role:pic_gudang|pic_lab'])->group(function () {
     Route::delete('/gudang/satuan/{id}',         [SatuanController::class, 'destroy'])->name('satuan.destroy');
 
     Route::post('/gudang/satuan/konversi',       [SatuanController::class, 'storeKonversi'])->name('satuan.konversi.store');
+    Route::post('/gudang/satuan/preset-si',      [SatuanController::class, 'presetSi'])->name('satuan.preset.si');
+    Route::post('/gudang/satuan/bulk-konversi',  [SatuanController::class, 'bulkStoreKonversi'])->name('satuan.konversi.bulk');
     Route::delete('/gudang/satuan/konversi/{id}',[SatuanController::class, 'destroyKonversi'])->name('satuan.konversi.destroy');
 
     Route::get('/gudang/create',                 [GudangController::class, 'create'])->name('gudang.create');

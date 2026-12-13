@@ -46,24 +46,37 @@ class PermintaanBarang extends Model
                     });
                 }
 
-                if (in_array(strtolower((string) $schema->getColumnType('permintaan_barangs', 'jumlah')), ['int', 'integer'], true)) {
+                $scaleJumlah = \Illuminate\Support\Facades\DB::connection('mysql')->selectOne(
+                    "SELECT NUMERIC_SCALE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'permintaan_barangs' AND COLUMN_NAME = 'jumlah'"
+                );
+                if (!$scaleJumlah || (int) ($scaleJumlah->NUMERIC_SCALE ?? 0) < 12) {
                     $schema->table('permintaan_barangs', function (Blueprint $table) {
-                        $table->decimal('jumlah', 20, 6)->change();
-                        $table->decimal('jumlah_dikembalikan', 20, 6)->nullable()->change();
+                        $table->decimal('jumlah', 28, 12)->change();
+                        $table->decimal('jumlah_dikembalikan', 28, 12)->nullable()->change();
                     });
                 }
             }
 
-            if ($schema->hasTable('barang_batches') && in_array(strtolower((string) $schema->getColumnType('barang_batches', 'stok')), ['int', 'integer'], true)) {
-                $schema->table('barang_batches', function (Blueprint $table) {
-                    $table->decimal('stok', 20, 6)->default(0)->change();
-                });
+            if ($schema->hasTable('barang_batches')) {
+                $scaleStok = \Illuminate\Support\Facades\DB::connection('mysql')->selectOne(
+                    "SELECT NUMERIC_SCALE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'barang_batches' AND COLUMN_NAME = 'stok'"
+                );
+                if (!$scaleStok || (int) ($scaleStok->NUMERIC_SCALE ?? 0) < 12) {
+                    $schema->table('barang_batches', function (Blueprint $table) {
+                        $table->decimal('stok', 28, 12)->default(0)->change();
+                    });
+                }
             }
 
-            if ($schema->hasTable('satuan_konversis') && in_array(strtolower((string) $schema->getColumnType('satuan_konversis', 'multiplier')), ['decimal'], true)) {
-                $schema->table('satuan_konversis', function (Blueprint $table) {
-                    $table->decimal('multiplier', 24, 10)->change();
-                });
+            if ($schema->hasTable('satuan_konversis')) {
+                $scaleMult = \Illuminate\Support\Facades\DB::connection('mysql')->selectOne(
+                    "SELECT NUMERIC_SCALE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'satuan_konversis' AND COLUMN_NAME = 'multiplier'"
+                );
+                if (!$scaleMult || (int) ($scaleMult->NUMERIC_SCALE ?? 0) < 16) {
+                    $schema->table('satuan_konversis', function (Blueprint $table) {
+                        $table->decimal('multiplier', 32, 16)->change();
+                    });
+                }
             }
         } catch (\Throwable $e) {
             // Abaikan jika user DB tidak memiliki hak ALTER; caller tetap memakai guard hasColumn

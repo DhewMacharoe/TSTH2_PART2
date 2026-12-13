@@ -188,7 +188,49 @@ class StockFormatter
         return strcmp($uA, $uB);
     }
 
-    public static function formatDecimal(float|int|string|null $num, int $precision = 6): string
+    /**
+     * Parse input angka/pecahan/koma Indonesia menjadi float presisi tinggi:
+     * "2,7" -> 2.7, "3,08946" -> 3.08946, "1/4" -> 0.25, "1 1/2" -> 1.5, "0,0001" -> 0.0001.
+     */
+    public static function parseNumberInput(mixed $raw): ?float
+    {
+        if (is_int($raw) || is_float($raw)) {
+            return is_finite((float) $raw) ? (float) $raw : null;
+        }
+        $str = trim((string) $raw);
+        if ($str === '') {
+            return null;
+        }
+        $str = str_replace([' ', ','], [' ', '.'], $str);
+
+        // Pecahan campuran: "1 1/4" atau "1 3/8"
+        if (preg_match('/^(-?\d+)\s+(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/', $str, $m)) {
+            $den = (float) $m[3];
+            if ($den <= 0) {
+                return null;
+            }
+            $sign = str_starts_with($m[1], '-') ? -1.0 : 1.0;
+            return $sign * (abs((float) $m[1]) + ((float) $m[2] / $den));
+        }
+
+        // Pecahan sederhana: "1/4", "3/8", "0.5/2"
+        $noSpaces = str_replace(' ', '', $str);
+        if (preg_match('/^(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)$/', $noSpaces, $m)) {
+            $den = (float) $m[2];
+            if ($den == 0.0) {
+                return null;
+            }
+            return (float) $m[1] / $den;
+        }
+
+        if (is_numeric($noSpaces)) {
+            return (float) $noSpaces;
+        }
+
+        return null;
+    }
+
+    public static function formatDecimal(float|int|string|null $num, int $precision = 12): string
     {
         $val = round((float) ($num ?? 0), $precision);
         if (abs($val) < pow(10, -$precision)) {
@@ -203,20 +245,19 @@ class StockFormatter
 
     /**
      * Format informasi stok berdasarkan kumpulan unit:
-     * Jika hanya 1 satuan: e.g. "500 Bibit", "98.5 Karung", atau "0.005 ml"
-     * Jika > 1 satuan: e.g. "2 Kilo+" dengan rincian "2 Kilo, 7 Gram"
+     * Mendukung dari jumlah besar hingga skala mikro/nano (misal: "98.5 Karung", "3.08946 mg", "0.000025 ml").
      */
     public static function formatStockInfo(array $unitStocks, ?string $kategori = null, ?string $fallbackSatuan = 'Unit'): array
     {
         $positive = [];
         foreach ($unitStocks as $satuan => $qty) {
             $satuanClean = trim((string)$satuan);
-            if ((float)$qty > 1e-9 && $satuanClean !== '') {
-                $positive[$satuanClean] = round((float)$qty, 6);
+            if ((float)$qty > 1e-12 && $satuanClean !== '') {
+                $positive[$satuanClean] = round((float)$qty, 12);
             }
         }
 
-        $formatNumber = fn ($num) => self::formatDecimal($num, 6);
+        $formatNumber = fn ($num) => self::formatDecimal($num, 12);
 
         // Kasus stok kosong / 0
         if (empty($positive)) {
@@ -284,7 +325,7 @@ class StockFormatter
                 foreach ($details as $item) {
                     $stok   = (float) ($item['stok'] ?? 0);
                     $satuan = trim($item['satuan'] ?? '');
-                    if ($stok > 1e-9 && $satuan !== '') {
+                    if ($stok > 1e-12 && $satuan !== '') {
                         $key = strtolower($satuan);
                         $grouped[$key] = ($grouped[$key] ?? 0) + $stok;
                     }
@@ -295,7 +336,7 @@ class StockFormatter
             } else {
                 $stok   = (float) ($batch->stok ?? 0);
                 $satuan = trim($batch->satuan ?? '');
-                if ($stok > 1e-9 && $satuan !== '') {
+                if ($stok > 1e-12 && $satuan !== '') {
                     $key = strtolower($satuan);
                     $grouped[$key] = ($grouped[$key] ?? 0) + $stok;
                 }
@@ -321,7 +362,7 @@ class StockFormatter
             foreach ($details as $item) {
                 $stok   = (float) ($item['stok'] ?? 0);
                 $satuan = trim($item['satuan'] ?? '');
-                if ($stok > 1e-9 && $satuan !== '') {
+                if ($stok > 1e-12 && $satuan !== '') {
                     $key = strtolower($satuan);
                     $grouped[$key] = ($grouped[$key] ?? 0) + $stok;
                 }
@@ -331,7 +372,7 @@ class StockFormatter
             }
         } else {
             $stok = (float) ($batch->stok ?? 0);
-            if ($stok > 1e-9 && $batch->satuan) {
+            if ($stok > 1e-12 && $batch->satuan) {
                 $key = strtolower(trim($batch->satuan));
                 $grouped[$key] = $stok;
             }

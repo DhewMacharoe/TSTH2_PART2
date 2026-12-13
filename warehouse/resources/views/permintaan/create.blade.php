@@ -151,12 +151,13 @@
                     <label class="block text-sm font-bold text-gray-700 mb-2" for="jumlah">
                         Jumlah <span class="text-red-500">*</span>
                     </label>
-                    <input type="number" name="jumlah" id="jumlah" step="any" min="0.000001"
+                    <input type="text" inputmode="decimal" name="jumlah" id="jumlah"
                         value="{{ old('jumlah', 1) }}"
-                        placeholder="Contoh: 2 atau 0.005"
+                        placeholder="Contoh: 2,7 atau 3,08946 atau 1/4"
                         class="w-full bg-white border border-gray-200 text-gray-900 rounded-xl focus:ring-2 focus:ring-primary/30 focus:border-primary p-3 font-medium shadow-sm transition-all"
                         required>
                     <p id="jumlahMaxHint" class="text-xs text-gray-500 mt-1 hidden"></p>
+                    <p id="jumlahParsedHint" class="text-[11px] text-emerald-700 font-semibold mt-0.5 hidden"></p>
                 </div>
                 <div>
                     <label class="block text-sm font-bold text-gray-700 mb-2" for="satuan_diminta">
@@ -404,26 +405,55 @@ satuanSelect.addEventListener('change', function() {
         }
     });
 
-    totalStok = Math.round(totalStok * 1000000) / 1000000;
+    totalStok = Math.round(totalStok * 1e12) / 1e12;
     const jumlahInput = document.getElementById('jumlah');
     if (totalStok > 0) {
-        jumlahInput.max = totalStok;
+        jumlahInput.dataset.maxVal = totalStok;
         if (hint) {
-            hint.textContent = `Maksimal dapat diminta: ${totalStok} ${selectedSatuan.toUpperCase()}`;
+            hint.textContent = `Maksimal dapat diminta: ${Number(totalStok.toFixed(12))} ${selectedSatuan.toUpperCase()}`;
             hint.classList.remove('hidden');
         }
     } else {
-        jumlahInput.removeAttribute('max');
+        delete jumlahInput.dataset.maxVal;
         if (hint) hint.classList.add('hidden');
     }
 });
 
-// Mencegah input jumlah melebihi max (mendukung angka pecahan / desimal kimia)
+function parseMicroInput(raw) {
+    if (raw === null || raw === undefined) return NaN;
+    const str = String(raw).trim().replace(/,/g, '.');
+    if (!str) return NaN;
+    const mixed = str.match(/^(-?\d+)\s+(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/);
+    if (mixed) {
+        const den = parseFloat(mixed[3]);
+        if (den <= 0) return NaN;
+        const sign = mixed[1].startsWith('-') ? -1 : 1;
+        return sign * (Math.abs(parseFloat(mixed[1])) + (parseFloat(mixed[2]) / den));
+    }
+    const frac = str.replace(/\s+/g, '').match(/^(-?\d+(?:\.\d+)?)\/(-?\d+(?:\.\d+)?)$/);
+    if (frac) {
+        const den = parseFloat(frac[2]);
+        return den !== 0 ? parseFloat(frac[1]) / den : NaN;
+    }
+    const n = Number(str);
+    return Number.isFinite(n) ? n : NaN;
+}
+
+// Mendukung desimal mikro (3,08946 mg; 0,0001 ml) & pecahan (1/4) serta mencegah melebihi max
 document.getElementById('jumlah').addEventListener('input', function() {
-    let max = parseFloat(this.max);
-    let val = parseFloat(this.value);
-    if (!isNaN(max) && max > 0 && !isNaN(val) && val > max + 1e-9) {
-        this.value = max;
+    const parsedHint = document.getElementById('jumlahParsedHint');
+    let max = parseFloat(this.dataset.maxVal || '0');
+    let val = parseMicroInput(this.value);
+    if (!isNaN(val) && (this.value.includes('/') || this.value.includes(','))) {
+        if (parsedHint) {
+            parsedHint.textContent = `Terbaca sebagai: ${Number(val.toFixed(12))}`;
+            parsedHint.classList.remove('hidden');
+        }
+    } else if (parsedHint) {
+        parsedHint.classList.add('hidden');
+    }
+    if (!isNaN(max) && max > 0 && !isNaN(val) && val > max + 1e-12) {
+        this.value = Number(max.toFixed(12));
     }
 });
 

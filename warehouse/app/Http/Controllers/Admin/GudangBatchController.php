@@ -19,6 +19,14 @@ class GudangBatchController extends Controller
      */
     public function addBatch(Request $permintaan, $id)
     {
+        if ($permintaan->filled('stok_jumlah') && is_array($permintaan->stok_jumlah)) {
+            $normalized = [];
+            foreach ($permintaan->stok_jumlah as $k => $v) {
+                $normalized[$k] = StockFormatter::parseNumberInput($v) ?? $v;
+            }
+            $permintaan->merge(['stok_jumlah' => $normalized]);
+        }
+
         $permintaan->validate([
             'tanggal_kedatangan'   => 'required|date',
             'tanggal_kadaluarsa'   => 'nullable|date|after_or_equal:tanggal_kedatangan',
@@ -53,7 +61,7 @@ class GudangBatchController extends Controller
             $stokSebelum = $barang->calculateTotalStokInUnit($satuanLabel);
 
             for ($i = 0; $i < count($stokJumlah); $i++) {
-                $qtyVal = round((float) $stokJumlah[$i], 6);
+                $qtyVal = round((float) $stokJumlah[$i], 12);
                 $stokDetail[] = [
                     'kondisi' => $stokKondisi[$i] ?? '-',
                     'satuan'  => $stokSatuan[$i] ?? '-',
@@ -62,7 +70,7 @@ class GudangBatchController extends Controller
                 $totalStok += $qtyVal;
             }
 
-            $totalStok = round($totalStok, 6);
+            $totalStok = round($totalStok, 12);
 
             BarangBatch::create([
                 'barang_id'          => $barang->id,
@@ -75,7 +83,7 @@ class GudangBatchController extends Controller
             ]);
 
             $stokSesudah  = $barang->calculateTotalStokInUnit($satuanLabel);
-            $deltaMasuk   = round(max(0.0, $stokSesudah - $stokSebelum), 6) ?: $totalStok;
+            $deltaMasuk   = round(max(0.0, $stokSesudah - $stokSebelum), 12) ?: $totalStok;
             $qtyFormatted = StockFormatter::formatDecimal($deltaMasuk);
 
             AktivitasLogger::catat(
@@ -106,6 +114,11 @@ class GudangBatchController extends Controller
      */
     public function addItemToBatch(Request $permintaan, $batchNo)
     {
+        $parsedStok = StockFormatter::parseNumberInput($permintaan->input('stok'));
+        if ($parsedStok !== null) {
+            $permintaan->merge(['stok' => $parsedStok]);
+        }
+
         $permintaan->validate([
             'barang_id'          => 'required|exists:barangs,id',
             'stok'               => 'required|numeric|gt:0',
@@ -124,7 +137,7 @@ class GudangBatchController extends Controller
             abort(403, 'Akses ditolak: Anda tidak memiliki wewenang untuk menambah item ke barang gudang general/lapangan.');
         }
 
-        $qtyVal = round((float) $permintaan->stok, 6);
+        $qtyVal = round((float) $permintaan->stok, 12);
 
         $ok = DB::transaction(function () use ($permintaan, $barang, $batchNo, $qtyVal) {
             $existingBatch = BarangBatch::where('barang_id', $barang->id)
@@ -201,7 +214,7 @@ class GudangBatchController extends Controller
             $stok       = (float) $batch->stok;
             $details    = is_array($batch->stok_detail) ? $batch->stok_detail : json_decode($batch->stok_detail ?? '[]', true);
             $satuan     = !empty($details) ? ($details[0]['satuan'] ?? null) : ($batch->satuan ?? null);
-            $mutasi     = $stok > 1e-7 ? AktivitasGudang::MUTASI_KELUAR : AktivitasGudang::MUTASI_NETRAL;
+            $mutasi     = $stok > 1e-12 ? AktivitasGudang::MUTASI_KELUAR : AktivitasGudang::MUTASI_NETRAL;
 
             $stokSebelum = $barang ? $barang->calculateTotalStokInUnit($satuan) : null;
             $batch->delete();
@@ -245,7 +258,7 @@ class GudangBatchController extends Controller
             $stok       = (float) $item->stok;
             $details    = is_array($item->stok_detail) ? $item->stok_detail : json_decode($item->stok_detail ?? '[]', true);
             $satuan     = !empty($details) ? ($details[0]['satuan'] ?? null) : ($item->satuan ?? null);
-            $mutasi     = $stok > 1e-7 ? AktivitasGudang::MUTASI_KELUAR : AktivitasGudang::MUTASI_NETRAL;
+            $mutasi     = $stok > 1e-12 ? AktivitasGudang::MUTASI_KELUAR : AktivitasGudang::MUTASI_NETRAL;
 
             $stokSebelum = $barang ? $barang->calculateTotalStokInUnit($satuan) : null;
             $item->delete();

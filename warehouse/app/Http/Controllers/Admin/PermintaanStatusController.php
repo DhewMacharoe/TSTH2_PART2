@@ -105,8 +105,8 @@ class PermintaanStatusController extends Controller
                         }
                     }
 
-                    $remainingForApproval = round(max(0.0, $physicalAvailable - $otherCommitted), 6);
-                    if ($requestedQty > $remainingForApproval + 1e-7) {
+                    $remainingForApproval = round(max(0.0, $physicalAvailable - $otherCommitted), 12);
+                    if ($requestedQty > $remainingForApproval + 1e-12) {
                         return back()->with('error', 'Stok tersedia tidak mencukupi untuk disetujui (sisa bebas: ' . StockFormatter::formatDecimal($remainingForApproval) . ' ' . strtoupper($requestedSatuan) . '). Tolak atau tunggu pengembalian stok terlebih dahulu.');
                     }
                 }
@@ -404,6 +404,10 @@ class PermintaanStatusController extends Controller
             $satuanDikembalikan  = null;
 
             if (!$isHabis) {
+                $parsedReturn = StockFormatter::parseNumberInput($request->input('jumlah_dikembalikan'));
+                if ($parsedReturn !== null) {
+                    $request->merge(['jumlah_dikembalikan' => $parsedReturn]);
+                }
                 $rules['kondisi_pengembalian'] = 'required|string|max:100';
                 $rules['jumlah_dikembalikan']  = 'required|numeric|gt:0';
                 $rules['satuan_dikembalikan']  = 'nullable|string|max:50';
@@ -412,7 +416,7 @@ class PermintaanStatusController extends Controller
             $request->validate($rules);
 
             if (!$isHabis) {
-                $jumlahDikembalikan = round((float) $request->jumlah_dikembalikan, 6);
+                $jumlahDikembalikan = round((float) $request->jumlah_dikembalikan, 12);
                 $satuanDikembalikan = strtolower(trim((string) ($request->satuan_dikembalikan ?: $permintaan->satuan_diminta)));
                 $dimintaSatuan      = strtolower(trim((string) $permintaan->satuan_diminta));
 
@@ -421,8 +425,8 @@ class PermintaanStatusController extends Controller
                     return back()->with('error', 'Satuan pengembalian (' . strtoupper($satuanDikembalikan) . ') belum memiliki aturan konversi ke ' . strtoupper($dimintaSatuan) . '.');
                 }
 
-                $equivalentInDiminta = round($jumlahDikembalikan * $mult, 6);
-                if ($equivalentInDiminta > (float) $permintaan->jumlah + 1e-6) {
+                $equivalentInDiminta = round($jumlahDikembalikan * $mult, 12);
+                if ($equivalentInDiminta > (float) $permintaan->jumlah + 1e-11) {
                     $maxInReturnUnit = StockFormatter::formatDecimal((float) $permintaan->jumlah / $mult);
                     return back()->with('error', 'Jumlah dikembalikan melebihi jumlah yang diambil (maksimal ' . $maxInReturnUnit . ' ' . strtoupper($satuanDikembalikan) . ').');
                 }

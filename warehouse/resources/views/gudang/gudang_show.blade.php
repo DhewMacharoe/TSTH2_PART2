@@ -397,7 +397,7 @@
                 
                 <div>
                     <label class="block text-xs font-bold text-gray-700 mb-1">Stok Tambahan</label>
-                    <input type="number" name="stok" step="any" min="0.000001" class="w-full bg-gray-50 border border-gray-200 rounded-lg p-2.5 text-sm font-medium focus:ring-primary focus:border-primary" required placeholder="Contoh: 10 atau 0.005">
+                    <input type="number" name="stok" step="any" min="0.000000000001" class="w-full bg-gray-50 border border-gray-200 rounded-lg p-2.5 text-sm font-medium focus:ring-primary focus:border-primary" required placeholder="Contoh: 10 atau 0.005">
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-gray-700 mb-1">Satuan</label>
@@ -467,7 +467,7 @@
                     <div class="flex gap-3 mb-3 items-start batch-item-row">
                         <div class="flex-1">
                             <label class="block text-xs font-bold text-gray-700 mb-1">Stok</label>
-                            <input type="number" name="stok_jumlah[]" step="any" min="0.000001" class="w-full bg-gray-50 border border-gray-200 rounded-lg p-2.5 text-sm font-medium focus:ring-primary focus:border-primary" required placeholder="Jumlah">
+                            <input type="number" name="stok_jumlah[]" step="any" min="0.000000000001" class="w-full bg-gray-50 border border-gray-200 rounded-lg p-2.5 text-sm font-medium focus:ring-primary focus:border-primary" required placeholder="Jumlah">
                         </div>
                         <div class="flex-[1.5]">
                             <label class="block text-xs font-bold text-gray-700 mb-1">Satuan</label>
@@ -541,7 +541,7 @@
         row.innerHTML = `
             <div class="flex-1">
                 <label class="block text-xs font-bold text-gray-700 mb-1">Stok</label>
-                <input type="number" name="stok_jumlah[]" step="any" min="0.000001" class="w-full bg-gray-50 border border-gray-200 rounded-lg p-2.5 text-sm font-medium focus:ring-primary focus:border-primary" required placeholder="Jumlah">
+                <input type="number" name="stok_jumlah[]" step="any" min="0.000000000001" class="w-full bg-gray-50 border border-gray-200 rounded-lg p-2.5 text-sm font-medium focus:ring-primary focus:border-primary" required placeholder="Jumlah">
             </div>
             <div class="flex-[1.5]">
                 <label class="block text-xs font-bold text-gray-700 mb-1">Satuan</label>

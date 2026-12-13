@@ -194,8 +194,8 @@ class Barang extends Model
             }
         }
 
-        $rounded = round(max(0.0, $total), 6);
-        return $rounded <= 1e-7 ? 0.0 : $rounded;
+        $rounded = round(max(0.0, $total), 12);
+        return $rounded <= 1e-12 ? 0.0 : $rounded;
     }
 
     // ─── Format Stok & Satuan Tertinggi ─────────────────────────────────────
