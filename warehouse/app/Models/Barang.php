@@ -177,6 +177,27 @@ class Barang extends Model
         })->sum('stok');
     }
 
+    /**
+     * Hitung total stok fisik seluruh batch barang ini dalam satuan target (mendukung konversi graf & desimal).
+     */
+    public function calculateTotalStokInUnit(?string $targetUnit = null): float
+    {
+        $batches = $this->batches()->with('barang')->get();
+        $unit    = $targetUnit !== null ? strtolower(trim($targetUnit)) : '';
+        $total   = 0.0;
+
+        foreach ($batches as $batch) {
+            if ($unit !== '') {
+                $total += (float) $batch->getStokBySatuan($unit);
+            } else {
+                $total += (float) $batch->stok;
+            }
+        }
+
+        $rounded = round(max(0.0, $total), 6);
+        return $rounded <= 1e-7 ? 0.0 : $rounded;
+    }
+
     // ─── Format Stok & Satuan Tertinggi ─────────────────────────────────────
     public function getStockInfoAttribute(): array
     {

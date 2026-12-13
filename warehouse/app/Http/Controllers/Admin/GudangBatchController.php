@@ -49,6 +49,9 @@ class GudangBatchController extends Controller
             $stokSatuan  = $permintaan->input('stok_satuan', []);
             $stokKondisi = $permintaan->input('stok_kondisi', []);
 
+            $satuanLabel = $stokSatuan[0] ?? null;
+            $stokSebelum = $barang->calculateTotalStokInUnit($satuanLabel);
+
             for ($i = 0; $i < count($stokJumlah); $i++) {
                 $qtyVal = round((float) $stokJumlah[$i], 6);
                 $stokDetail[] = [
@@ -71,8 +74,9 @@ class GudangBatchController extends Controller
                 'stok_detail'        => $stokDetail,
             ]);
 
-            $satuanLabel = $stokSatuan[0] ?? null;
-            $qtyFormatted = StockFormatter::formatDecimal($totalStok);
+            $stokSesudah  = $barang->calculateTotalStokInUnit($satuanLabel);
+            $deltaMasuk   = round(max(0.0, $stokSesudah - $stokSebelum), 6) ?: $totalStok;
+            $qtyFormatted = StockFormatter::formatDecimal($deltaMasuk);
 
             AktivitasLogger::catat(
                 AktivitasGudang::MODUL_BATCH,
@@ -81,8 +85,13 @@ class GudangBatchController extends Controller
                 AktivitasGudang::MUTASI_MASUK,
                 $barang->id,
                 $barang->nama_barang,
-                $totalStok,
-                $satuanLabel
+                $deltaMasuk,
+                $satuanLabel,
+                $barang->kode_barang,
+                '#' . ltrim((string) $batchNo, 'B'),
+                $stokSebelum,
+                $stokSesudah,
+                "Batch {$batchNo}"
             );
 
             return $batchNo;
@@ -127,6 +136,8 @@ class GudangBatchController extends Controller
                 return false;
             }
 
+            $stokSebelum = $barang->calculateTotalStokInUnit($permintaan->satuan);
+
             BarangBatch::create([
                 'barang_id'          => $barang->id,
                 'batch_no'           => $batchNo,
@@ -143,6 +154,7 @@ class GudangBatchController extends Controller
                 ],
             ]);
 
+            $stokSesudah  = $barang->calculateTotalStokInUnit($permintaan->satuan);
             $qtyFormatted = StockFormatter::formatDecimal($qtyVal);
 
             AktivitasLogger::catat(
@@ -153,7 +165,12 @@ class GudangBatchController extends Controller
                 $barang->id,
                 $barang->nama_barang,
                 $qtyVal,
-                $permintaan->satuan
+                $permintaan->satuan,
+                $barang->kode_barang,
+                '#' . ltrim((string) $batchNo, 'B'),
+                $stokSebelum,
+                $stokSesudah,
+                "Batch {$batchNo}"
             );
 
             return true;
@@ -178,12 +195,17 @@ class GudangBatchController extends Controller
                 abort(403, 'Akses ditolak: Anda tidak memiliki wewenang untuk menghapus batch barang gudang general/lapangan.');
             }
 
-            $barangName = $batch->barang?->nama_barang ?? 'Barang';
+            $barang     = $batch->barang;
+            $barangName = $barang?->nama_barang ?? 'Barang';
             $batchNo    = $batch->batch_no;
             $stok       = (float) $batch->stok;
             $details    = is_array($batch->stok_detail) ? $batch->stok_detail : json_decode($batch->stok_detail ?? '[]', true);
             $satuan     = !empty($details) ? ($details[0]['satuan'] ?? null) : ($batch->satuan ?? null);
             $mutasi     = $stok > 1e-7 ? AktivitasGudang::MUTASI_KELUAR : AktivitasGudang::MUTASI_NETRAL;
+
+            $stokSebelum = $barang ? $barang->calculateTotalStokInUnit($satuan) : null;
+            $batch->delete();
+            $stokSesudah = $barang ? $barang->calculateTotalStokInUnit($satuan) : null;
 
             AktivitasLogger::catat(
                 AktivitasGudang::MODUL_BATCH,
@@ -193,10 +215,14 @@ class GudangBatchController extends Controller
                 $batch->barang_id,
                 $barangName,
                 $stok,
-                $satuan
+                $satuan,
+                $barang?->kode_barang,
+                '#' . ltrim((string) $batchNo, 'B'),
+                $stokSebelum,
+                $stokSesudah,
+                "Hapus Batch {$batchNo}"
             );
 
-            $batch->delete();
             return back()->with('success', 'Item batch berhasil dihapus!');
         });
     }
@@ -213,24 +239,34 @@ class GudangBatchController extends Controller
                 abort(403, 'Akses ditolak: Anda tidak memiliki wewenang untuk menghapus sub-batch barang gudang general/lapangan.');
             }
 
-            $barangName = $item->barang?->nama_barang ?? 'Barang';
+            $barang     = $item->barang;
+            $barangName = $barang?->nama_barang ?? 'Barang';
+            $batchNo    = $item->batch_no;
             $stok       = (float) $item->stok;
             $details    = is_array($item->stok_detail) ? $item->stok_detail : json_decode($item->stok_detail ?? '[]', true);
             $satuan     = !empty($details) ? ($details[0]['satuan'] ?? null) : ($item->satuan ?? null);
             $mutasi     = $stok > 1e-7 ? AktivitasGudang::MUTASI_KELUAR : AktivitasGudang::MUTASI_NETRAL;
 
+            $stokSebelum = $barang ? $barang->calculateTotalStokInUnit($satuan) : null;
+            $item->delete();
+            $stokSesudah = $barang ? $barang->calculateTotalStokInUnit($satuan) : null;
+
             AktivitasLogger::catat(
                 AktivitasGudang::MODUL_BATCH,
                 'hapus_batch',
-                "Item batch dari '{$barangName}' (stok: " . StockFormatter::formatDecimal($stok) . ") dihapus oleh " . Auth::user()->name . '.',
+                "Item batch {$batchNo} dari '{$barangName}' (stok: " . StockFormatter::formatDecimal($stok) . " " . strtoupper((string) $satuan) . ") dihapus oleh " . Auth::user()->name . '.',
                 $mutasi,
                 $item->barang_id,
                 $barangName,
                 $stok,
-                $satuan
+                $satuan,
+                $barang?->kode_barang,
+                '#' . ltrim((string) $batchNo, 'B'),
+                $stokSebelum,
+                $stokSesudah,
+                "Hapus Batch {$batchNo}"
             );
 
-            $item->delete();
             return back()->with('success', 'Item batch berhasil dihapus!');
         });
     }

@@ -496,10 +496,20 @@
 
         window.refreshCsrfFromServer = async function() {
             try {
-                const res = await fetch('/csrf-token', {
+                const res = await fetch('/csrf-token?bg=1', {
                     credentials: 'same-origin',
-                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-Background-Poll': '1'
+                    }
                 });
+                if (res.status === 401) {
+                    let data = null;
+                    try { data = await res.json(); } catch (e) {}
+                    window.location.href = (data && data.redirect) ? data.redirect : '/login';
+                    return null;
+                }
                 if (!res.ok) return null;
                 const data = await res.json();
                 if (data && data.token) {
@@ -516,6 +526,21 @@
             }
         });
         setInterval(() => window.refreshCsrfFromServer(), 600000);
+
+        // Pengawas idle client-side 1 jam (3.600.000 ms) — sinkron dengan server
+        (function() {
+            const IDLE_LIMIT_MS = 60 * 60 * 1000;
+            let lastUserActivityAt = Date.now();
+            const markActive = () => { lastUserActivityAt = Date.now(); };
+            ['mousedown', 'keydown', 'scroll', 'touchstart', 'click'].forEach(evt => {
+                document.addEventListener(evt, markActive, { passive: true });
+            });
+            setInterval(() => {
+                if (Date.now() - lastUserActivityAt >= IDLE_LIMIT_MS) {
+                    window.refreshCsrfFromServer();
+                }
+            }, 60000);
+        })();
     </script>
     @stack('scripts')
 </body>

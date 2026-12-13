@@ -23,6 +23,7 @@ class AuthenticatedSessionController extends Controller
     {
         $request->authenticate();
         $request->session()->regenerate();
+        $request->session()->put('auth_last_activity_at', time());
 
         $user         = $request->user();
         $cookieDomain = TsthUrl::cookieDomain();

@@ -3,22 +3,14 @@
 namespace App\Services;
 
 use App\Models\AktivitasGudang;
+use App\Models\Barang;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Request;
 
 class AktivitasLogger
 {
     /**
-     * Catat satu baris aktivitas ke tabel aktivitas_gudangs.
-     *
-     * @param string      $modul       Dari mana aksi berasal (barang, batch, satuan, permintaan, dll)
-     * @param string      $aksi        Apa yang dilakukan (tambah, edit, hapus, approve, reject, eskalasi, dll)
-     * @param string      $keterangan  Narasi lengkap aksi
-     * @param string      $tipe_mutasi masuk | keluar | netral
-     * @param int|null    $barang_id   ID barang terdampak (jika ada)
-     * @param string|null $nama_barang Nama barang terdampak (jika ada)
-     * @param float|null  $jumlah      Jumlah stok yang berubah (jika ada)
-     * @param string|null $satuan      Satuan jumlah (jika ada)
+     * Catat jejak audit atau mutasi stok ke tabel aktivitas_gudangs.
      */
     public static function catat(
         string $modul,
@@ -28,23 +20,55 @@ class AktivitasLogger
         ?int $barang_id = null,
         ?string $nama_barang = null,
         ?float $jumlah = null,
-        ?string $satuan = null
+        ?string $satuan = null,
+        ?string $kode_barang = null,
+        ?string $batch_no = null,
+        ?float $stok_sebelum = null,
+        ?float $stok_sesudah = null,
+        ?string $referensi = null
     ): void {
+        AktivitasGudang::ensureLedgerSchema();
         $user = Auth::user();
 
-        AktivitasGudang::create([
-            'user_id'    => $user?->id,
-            'user_name'  => $user?->name ?? 'Sistem',
-            'user_role'  => $user?->role,
-            'modul'      => $modul,
-            'aksi'       => $aksi,
-            'tipe_mutasi'=> $tipe_mutasi,
-            'barang_id'  => $barang_id,
-            'nama_barang'=> $nama_barang,
-            'jumlah'     => $jumlah,
-            'satuan'     => $satuan,
-            'keterangan' => $keterangan,
-            'ip_address' => Request::ip(),
-        ]);
+        if ($barang_id && $kode_barang === null) {
+            try {
+                $kode_barang = Barang::where('id', $barang_id)->value('kode_barang');
+            } catch (\Throwable $e) {
+            }
+        }
+
+        $payload = [
+            'user_id'     => $user?->id,
+            'user_name'   => $user?->name ?? 'Sistem',
+            'user_role'   => $user?->role,
+            'modul'       => $modul,
+            'aksi'        => $aksi,
+            'tipe_mutasi' => $tipe_mutasi,
+            'barang_id'   => $barang_id,
+            'nama_barang' => $nama_barang,
+            'jumlah'      => $jumlah !== null ? round((float) $jumlah, 6) : null,
+            'satuan'      => $satuan,
+            'keterangan'  => $keterangan,
+            'ip_address'  => Request::ip(),
+        ];
+
+        $supported = AktivitasGudang::supportedLedgerColumns();
+        if (!empty($supported['kode_barang'])) {
+            $payload['kode_barang'] = $kode_barang;
+        }
+        if (!empty($supported['batch_no'])) {
+            $payload['batch_no'] = $batch_no;
+        }
+        if (!empty($supported['referensi'])) {
+            $payload['referensi'] = $referensi;
+        }
+        if (!empty($supported['stok_sebelum'])) {
+            $payload['stok_sebelum'] = $stok_sebelum !== null ? round(max(0.0, (float) $stok_sebelum), 6) : null;
+        }
+        if (!empty($supported['stok_sesudah'])) {
+            $payload['stok_sesudah'] = $stok_sesudah !== null ? round(max(0.0, (float) $stok_sesudah), 6) : null;
+        }
+
+        AktivitasGudang::create($payload);
     }
 }

@@ -466,6 +466,43 @@
             if (closeBtn) closeBtn.addEventListener('click', closeSidebar);
             if (backdrop) backdrop.addEventListener('click', closeSidebar);
         });
+
+        // Batas sesi idle 1 jam (sinkron dengan middleware server, polling bg=1 tidak memperpanjang sesi)
+        (function() {
+            const IDLE_LIMIT_MS = 60 * 60 * 1000;
+            let lastUserActivityAt = Date.now();
+            const markActive = () => { lastUserActivityAt = Date.now(); };
+            ['mousedown', 'keydown', 'scroll', 'touchstart', 'click'].forEach(evt => {
+                document.addEventListener(evt, markActive, { passive: true });
+            });
+            const checkSessionState = async () => {
+                try {
+                    const res = await fetch('/csrf-token?bg=1', {
+                        credentials: 'same-origin',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'X-Background-Poll': '1'
+                        }
+                    });
+                    if (res.status === 401) {
+                        let data = null;
+                        try { data = await res.json(); } catch (e) {}
+                        window.location.href = (data && data.redirect) ? data.redirect : '/login';
+                    }
+                } catch (e) {}
+            };
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') {
+                    checkSessionState();
+                }
+            });
+            setInterval(() => {
+                if (Date.now() - lastUserActivityAt >= IDLE_LIMIT_MS) {
+                    checkSessionState();
+                }
+            }, 60000);
+        })();
     </script>
 </body>
 </html>

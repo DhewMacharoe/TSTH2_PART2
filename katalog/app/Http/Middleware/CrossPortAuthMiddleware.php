@@ -42,7 +42,17 @@ class CrossPortAuthMiddleware
             return null;
         }
         $data = json_decode(base64_decode($json), true);
-        if (!is_array($data) || ($data['exp'] ?? 0) < time() || (empty($data['user_id']) && empty($data['email']))) {
+        $now  = time();
+        $exp  = (int) ($data['exp'] ?? 0);
+        $iat  = (int) ($data['iat'] ?? 0);
+
+        if (
+            !is_array($data) ||
+            $exp < $now ||
+            ($exp - $now) > self::SESSION_LIFETIME_SECONDS ||
+            ($iat > 0 && ($now - $iat) > self::SESSION_LIFETIME_SECONDS) ||
+            (empty($data['user_id']) && empty($data['email']))
+        ) {
             return null;
         }
         return $data;
@@ -50,6 +60,8 @@ class CrossPortAuthMiddleware
 
     public function handle(Request $request, Closure $next): Response
     {
+        $isBackgroundPoll = $request->boolean('bg') || $request->header('X-Background-Poll') === '1';
+
         $token   = $request->cookie(self::COOKIE_NAME);
         $payload = self::verifyToken($token);
 
@@ -63,6 +75,9 @@ class CrossPortAuthMiddleware
             if (!$request->session()->has('admin_authenticated')) {
                 $request->session()->put('admin_authenticated', true);
                 $request->session()->put('admin_user_id', $payload['user_id'] ?? $user?->id ?? 1);
+            }
+            if (!$request->session()->has('auth_last_activity_at')) {
+                $request->session()->put('auth_last_activity_at', $isBackgroundPoll ? (int) ($payload['iat'] ?? time()) : time());
             }
             if ($email) {
                 $request->session()->put('admin_user_email', $email);
@@ -80,7 +95,7 @@ class CrossPortAuthMiddleware
 
         $response = $next($request);
 
-        if (Auth::check() || $request->session()->get('admin_authenticated')) {
+        if (!$isBackgroundPoll && (Auth::check() || $request->session()->get('admin_authenticated'))) {
             $user   = Auth::user() ?: \App\Models\User::first();
             $email  = $request->session()->get('admin_user_email') ?: ($user?->email ?? 'admin@tsth2.id');
             $role   = $request->session()->get('admin_user_role') ?: ($user?->role ?? 'admin_katalog');

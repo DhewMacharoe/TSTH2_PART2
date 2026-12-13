@@ -49,6 +49,7 @@ Route::get('/hub-auth', function (\Illuminate\Http\Request $request) {
 
     \Illuminate\Support\Facades\Auth::login($user, true);
     $request->session()->regenerate();
+    $request->session()->put('auth_last_activity_at', time());
 
     return redirect($target);
 })->name('hub.auth');

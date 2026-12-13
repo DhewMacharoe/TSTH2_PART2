@@ -50,6 +50,7 @@ Route::get('/hub-auth', function (\Illuminate\Http\Request $request) {
 
     \Illuminate\Support\Facades\Auth::login($user, true);
     $request->session()->regenerate();
+    $request->session()->put('auth_last_activity_at', time());
 
     return redirect($target);
 })->name('hub.auth');
@@ -175,11 +176,12 @@ Route::middleware(['auth', 'role:pic_gudang|pic_lab'])->group(function () {
 
 // Gudang (Semua Pengguna Terautentikasi - Lihat Saja)
 Route::middleware(['auth'])->group(function () {
-    Route::get('/gudang',                [GudangController::class, 'index'])->name('gudang');
-    Route::get('/gudang/aktivitas',      [AktivitasGudangController::class, 'index'])->name('gudang.aktivitas');
-    Route::get('/gudang/export',         [GudangController::class, 'export'])->name('gudang.export');
-    Route::get('/api/satuan/{kategori}', [SatuanController::class, 'byKategori'])->name('satuan.by.kategori');
-    Route::get('/gudang/{id}',           [GudangController::class, 'show'])->name('gudang.show');
+    Route::get('/gudang',                    [GudangController::class, 'index'])->name('gudang');
+    Route::get('/gudang/aktivitas',          [AktivitasGudangController::class, 'index'])->name('gudang.aktivitas');
+    Route::get('/gudang/aktivitas/export',   [AktivitasGudangController::class, 'export'])->name('gudang.aktivitas.export');
+    Route::get('/gudang/export',             [GudangController::class, 'export'])->name('gudang.export');
+    Route::get('/api/satuan/{kategori}',     [SatuanController::class, 'byKategori'])->name('satuan.by.kategori');
+    Route::get('/gudang/{id}',               [GudangController::class, 'show'])->name('gudang.show');
 });
 
 // Permintaan Barang

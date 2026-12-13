@@ -269,6 +269,43 @@
                 });
             });
         });
+
+        // Pengawas sesi idle 1 jam (sinkron dengan AdminMiddleware)
+        (function() {
+            const IDLE_LIMIT_MS = 60 * 60 * 1000;
+            let lastUserActivityAt = Date.now();
+            const markActive = () => { lastUserActivityAt = Date.now(); };
+            ['mousedown', 'keydown', 'scroll', 'touchstart', 'click'].forEach(evt => {
+                document.addEventListener(evt, markActive, { passive: true });
+            });
+            const checkSessionState = async () => {
+                try {
+                    const res = await fetch('{{ route('admin.csrf.token', ['bg' => 1]) }}', {
+                        credentials: 'same-origin',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'X-Background-Poll': '1'
+                        }
+                    });
+                    if (res.status === 401) {
+                        let data = null;
+                        try { data = await res.json(); } catch (e) {}
+                        window.location.href = (data && data.redirect) ? data.redirect : '{{ route('admin.login') }}';
+                    }
+                } catch (e) {}
+            };
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') {
+                    checkSessionState();
+                }
+            });
+            setInterval(() => {
+                if (Date.now() - lastUserActivityAt >= IDLE_LIMIT_MS) {
+                    checkSessionState();
+                }
+            }, 60000);
+        })();
     </script>
 </body>
 </html>

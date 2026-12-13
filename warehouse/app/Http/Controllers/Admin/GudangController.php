@@ -237,7 +237,12 @@ class GudangController extends Controller
             $barang->id,
             $barang->nama_barang,
             $totalStok,
-            $satuanUtama
+            $satuanUtama,
+            $barang->kode_barang,
+            $totalStok > 0 ? '#001' : null,
+            0.0,
+            $totalStok > 0 ? $barang->calculateTotalStokInUnit($satuanUtama) : 0.0,
+            'Barang Baru'
         );
 
         return redirect()->route('gudang')->with('success', 'Data barang berhasil ditambahkan!');
@@ -341,9 +346,11 @@ class GudangController extends Controller
             abort(403, 'Akses ditolak: Anda tidak memiliki wewenang untuk menghapus barang gudang general/lapangan.');
         }
 
-        $namaBarang = $barang->nama_barang;
-        $kodeBarang = $barang->kode_barang;
-        $jenisLabel = $barang->jenis_label;
+        $namaBarang  = $barang->nama_barang;
+        $kodeBarang  = $barang->kode_barang;
+        $jenisLabel  = $barang->jenis_label;
+        $highestUnit = $barang->highest_satuan ?: null;
+        $stokSebelum = $barang->calculateTotalStokInUnit($highestUnit);
 
         FilebaseStorage::delete($barang->gambar);
 
@@ -353,7 +360,14 @@ class GudangController extends Controller
             "Barang '{$namaBarang}' [{$jenisLabel}] (Kode: {$kodeBarang}) dihapus dari gudang oleh " . Auth::user()->name . " (" . Auth::user()->role_label . ").",
             AktivitasGudang::MUTASI_KELUAR,
             $barang->id,
-            $namaBarang
+            $namaBarang,
+            $stokSebelum,
+            $highestUnit,
+            $kodeBarang,
+            null,
+            $stokSebelum,
+            0.0,
+            'Hapus Barang'
         );
 
         $barang->delete();
@@ -401,7 +415,8 @@ class GudangController extends Controller
 
         $riwayatAktivitas = AktivitasGudang::where('barang_id', $barang->id)
             ->orderBy('created_at', 'desc')
-            ->take(10)
+            ->orderBy('id', 'desc')
+            ->take(25)
             ->get();
 
         return view('gudang.gudang_show', compact('barang', 'batchGroups', 'nextBatchNo', 'satuans', 'kondisiList', 'riwayatAktivitas'));

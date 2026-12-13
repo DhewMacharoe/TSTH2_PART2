@@ -53,6 +53,7 @@ Route::get('/hub-auth', function (\Illuminate\Http\Request $request) {
 
     $user = \App\Models\User::where('email', $email)->first() ?: \App\Models\User::first();
     $request->session()->regenerate();
+    $request->session()->put('auth_last_activity_at', time());
     $request->session()->put('admin_authenticated', true);
     $request->session()->put('admin_user_id', $user?->id ?? 1);
     $request->session()->put('admin_user_email', $email ?: ($user?->email ?? 'admin@tsth2.id'));
@@ -102,6 +103,7 @@ Route::post('/admin/login', [AdminPlantController::class, 'authenticate'])->name
 
 Route::prefix('admin')->name('admin.')->middleware('admin')->group(function () {
     Route::post('/logout', [AdminPlantController::class, 'logout'])->name('logout');
+    Route::get('/csrf-token', fn () => response()->json(['token' => csrf_token()]))->name('csrf.token');
     
     // Route CRUD untuk Tanaman
     Route::get('/plants/export', [AdminPlantController::class, 'export'])->name('plants.export');

@@ -55,6 +55,7 @@ class AdminPlantController extends Controller
         }
 
         $request->session()->regenerate();
+        $request->session()->put('auth_last_activity_at', time());
         $request->session()->put('admin_authenticated', true);
         $request->session()->put('admin_user_id', $user?->id ?? config('admin.user_id'));
         $request->session()->put('admin_user_email', $user?->email ?? ($loginInput ?: 'admin@tsth2.id'));

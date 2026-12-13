@@ -54,6 +54,7 @@ Route::get('/hub-auth', function (\Illuminate\Http\Request $request) {
 
     \Illuminate\Support\Facades\Auth::login($user, true);
     $request->session()->regenerate();
+    $request->session()->put('auth_last_activity_at', time());
 
     return redirect($target);
 })->name('hub.auth');
@@ -491,6 +492,8 @@ Route::get('/files/{path}', function (string $path) {
         }
     }, 200, $headers);
 })->where('path', '.*')->name('storage.public');
+
+Route::middleware(['auth'])->get('/csrf-token', fn () => response()->json(['token' => csrf_token()]))->name('csrf.token');
 
 /*
 |--------------------------------------------------------------------------

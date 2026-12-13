@@ -45,7 +45,17 @@ class CrossPortAuthMiddleware
             return null;
         }
         $data = json_decode(base64_decode($json), true);
-        if (!is_array($data) || ($data['exp'] ?? 0) < time() || (empty($data['user_id']) && empty($data['email']))) {
+        $now  = time();
+        $exp  = (int) ($data['exp'] ?? 0);
+        $iat  = (int) ($data['iat'] ?? 0);
+
+        if (
+            !is_array($data) ||
+            $exp < $now ||
+            ($exp - $now) > self::SESSION_LIFETIME_SECONDS ||
+            ($iat > 0 && ($now - $iat) > self::SESSION_LIFETIME_SECONDS) ||
+            (empty($data['user_id']) && empty($data['email']))
+        ) {
             return null;
         }
         return $data;
@@ -53,6 +63,8 @@ class CrossPortAuthMiddleware
 
     public function handle(Request $request, Closure $next): Response
     {
+        $isBackgroundPoll = $request->boolean('bg') || $request->header('X-Background-Poll') === '1';
+
         // 1. Cek jika belum login, autentikasi otomatis lewat cookie lintas port/subdomain
         if (!Auth::check()) {
             $token   = $request->cookie(self::COOKIE_NAME);
@@ -84,14 +96,15 @@ class CrossPortAuthMiddleware
 
                 if ($user) {
                     Auth::login($user, true);
+                    $request->session()->put('auth_last_activity_at', $isBackgroundPoll ? (int) ($payload['iat'] ?? time()) : time());
                 }
             }
         }
 
         $response = $next($request);
 
-        // 2. Pastikan cookie lintas portal selalu sinkron saat user terautentikasi
-        if (Auth::check()) {
+        // 2. Sinkronkan cookie lintas portal hanya pada aktivitas pengguna (bukan polling latar belakang)
+        if (!$isBackgroundPoll && Auth::check()) {
             $user   = Auth::user();
             $token  = self::makeToken($user->email, $user->role ?? null, $user->id, $user->display_name ?? $user->name, $user->profile_photo ?? null);
             $domain = TsthUrl::cookieDomain();

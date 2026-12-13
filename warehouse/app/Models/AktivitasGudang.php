@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
 
 class AktivitasGudang extends Model
 {
@@ -11,8 +13,84 @@ class AktivitasGudang extends Model
     protected $guarded = [];
 
     protected $casts = [
-        'jumlah' => 'float',
+        'jumlah'       => 'float',
+        'stok_sebelum' => 'float',
+        'stok_sesudah' => 'float',
     ];
+
+    protected static bool $ledgerSchemaChecked = false;
+    protected static ?array $ledgerColumnCache = null;
+
+    /**
+     * Pastikan kolom kartu stok (kode_barang, batch_no, referensi, stok_sebelum, stok_sesudah)
+     * tersedia bahkan di hosting yang belum menjalankan php artisan migrate / import SQL.
+     */
+    public static function ensureLedgerSchema(): void
+    {
+        if (self::$ledgerSchemaChecked) {
+            return;
+        }
+        self::$ledgerSchemaChecked = true;
+
+        try {
+            $schema = Schema::connection('mysql');
+            if (!$schema->hasTable('aktivitas_gudangs')) {
+                return;
+            }
+
+            $missing = [];
+            foreach (['kode_barang', 'batch_no', 'referensi', 'stok_sebelum', 'stok_sesudah'] as $col) {
+                if (!$schema->hasColumn('aktivitas_gudangs', $col)) {
+                    $missing[] = $col;
+                }
+            }
+
+            if (!empty($missing)) {
+                $schema->table('aktivitas_gudangs', function (Blueprint $table) use ($missing) {
+                    if (in_array('kode_barang', $missing, true)) {
+                        $table->string('kode_barang', 50)->nullable()->after('barang_id');
+                    }
+                    if (in_array('batch_no', $missing, true)) {
+                        $table->string('batch_no', 50)->nullable()->after('nama_barang');
+                    }
+                    if (in_array('referensi', $missing, true)) {
+                        $table->string('referensi', 100)->nullable()->after('satuan');
+                    }
+                    if (in_array('stok_sebelum', $missing, true)) {
+                        $table->decimal('stok_sebelum', 20, 6)->nullable()->after('referensi');
+                    }
+                    if (in_array('stok_sesudah', $missing, true)) {
+                        $table->decimal('stok_sesudah', 20, 6)->nullable()->after('stok_sebelum');
+                    }
+                });
+                self::$ledgerColumnCache = null;
+            }
+        } catch (\Throwable $e) {
+            // Abaikan jika hak DDL DB terbatas; insert tetap aman via supportedLedgerColumns()
+        }
+    }
+
+    public static function supportedLedgerColumns(): array
+    {
+        if (self::$ledgerColumnCache !== null) {
+            return self::$ledgerColumnCache;
+        }
+
+        $cols = ['kode_barang', 'batch_no', 'referensi', 'stok_sebelum', 'stok_sesudah'];
+        $map  = [];
+        try {
+            $schema = Schema::connection('mysql');
+            foreach ($cols as $col) {
+                $map[$col] = $schema->hasColumn('aktivitas_gudangs', $col);
+            }
+        } catch (\Throwable $e) {
+            foreach ($cols as $col) {
+                $map[$col] = false;
+            }
+        }
+
+        return self::$ledgerColumnCache = $map;
+    }
 
     const MUTASI_MASUK   = 'masuk';
     const MUTASI_KELUAR  = 'keluar';

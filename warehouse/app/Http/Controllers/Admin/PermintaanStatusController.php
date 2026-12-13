@@ -129,7 +129,12 @@ class PermintaanStatusController extends Controller
                     $locked->barang_id,
                     $barang?->nama_barang,
                     $locked->jumlah,
-                    $locked->satuan_diminta
+                    $locked->satuan_diminta,
+                    $barang?->kode_barang,
+                    null,
+                    null,
+                    null,
+                    "REQ #{$locked->id}"
                 );
 
                 return redirect()->route('permintaan.index')->with('success', 'Permintaan disetujui oleh ' . $user->name . ' (' . ($user->role_label ?? $user->role) . '). Jadwal pengambilan berhasil ditetapkan.');
@@ -160,7 +165,12 @@ class PermintaanStatusController extends Controller
                 $permintaan->barang_id,
                 $permintaan->barang?->nama_barang,
                 $permintaan->jumlah,
-                $permintaan->satuan_diminta
+                $permintaan->satuan_diminta,
+                $permintaan->barang?->kode_barang,
+                null,
+                null,
+                null,
+                "REQ #{$permintaan->id}"
             );
 
             return redirect()->route('permintaan.index')->with('success', 'Permintaan berhasil ditolak.');
@@ -189,7 +199,14 @@ class PermintaanStatusController extends Controller
                 "Permintaan #{$permintaan->id} dijadwalkan ulang oleh {$user->name} (" . ($user->role_label ?? $user->role) . "). Jadwal baru: " . $request->jadwal_pengambilan . '.',
                 AktivitasGudang::MUTASI_NETRAL,
                 $permintaan->barang_id,
-                $permintaan->barang?->nama_barang
+                $permintaan->barang?->nama_barang,
+                null,
+                null,
+                $permintaan->barang?->kode_barang,
+                null,
+                null,
+                null,
+                "REQ #{$permintaan->id}"
             );
 
             return redirect()->route('permintaan.index')->with('success', 'Jadwal pengambilan telah diperbarui.');
@@ -214,7 +231,14 @@ class PermintaanStatusController extends Controller
                 "Permintaan #{$permintaan->id} dibatalkan oleh {$user->name} (" . ($user->role_label ?? $user->role) . ").",
                 AktivitasGudang::MUTASI_NETRAL,
                 $permintaan->barang_id,
-                $permintaan->barang?->nama_barang
+                $permintaan->barang?->nama_barang,
+                null,
+                null,
+                $permintaan->barang?->kode_barang,
+                null,
+                null,
+                null,
+                "REQ #{$permintaan->id}"
             );
 
             return redirect()->route('permintaan.index')->with('success', 'Permintaan berhasil dibatalkan.');
@@ -270,7 +294,14 @@ class PermintaanStatusController extends Controller
                     "Permintaan #{$locked->id}: Bukti pengembalian '{$locked->barang?->nama_barang}' ditolak oleh {$user->name} (" . ($user->role_label ?? $user->role) . "). Alasan: {$alasan}. Pemohon diminta mengirim ulang bukti yang sesuai.",
                     AktivitasGudang::MUTASI_NETRAL,
                     $locked->barang_id,
-                    $locked->barang?->nama_barang
+                    $locked->barang?->nama_barang,
+                    null,
+                    null,
+                    $locked->barang?->kode_barang,
+                    null,
+                    null,
+                    null,
+                    "REQ #{$locked->id}"
                 );
 
                 return redirect()->route('permintaan.index')
@@ -290,7 +321,14 @@ class PermintaanStatusController extends Controller
                 "Permintaan #{$permintaan->id} ditutup/diselesaikan oleh {$user->name} (" . ($user->role_label ?? $user->role) . ").",
                 AktivitasGudang::MUTASI_NETRAL,
                 $permintaan->barang_id,
-                $permintaan->barang?->nama_barang
+                $permintaan->barang?->nama_barang,
+                null,
+                null,
+                $permintaan->barang?->kode_barang,
+                null,
+                null,
+                null,
+                "REQ #{$permintaan->id}"
             );
 
             return redirect()->route('permintaan.index')->with('success', 'Permintaan selesai. Forum diskusi akan berakhir dalam 3 hari.');
@@ -319,7 +357,14 @@ class PermintaanStatusController extends Controller
                 "Permintaan #{$permintaan->id} dibatalkan sendiri oleh pemohon " . Auth::user()->name . '.',
                 AktivitasGudang::MUTASI_NETRAL,
                 $permintaan->barang_id,
-                $permintaan->barang?->nama_barang
+                $permintaan->barang?->nama_barang,
+                null,
+                null,
+                $permintaan->barang?->kode_barang,
+                null,
+                null,
+                null,
+                "REQ #{$permintaan->id}"
             );
 
             return redirect()->route('permintaan.index')->with('success', 'Permintaan dibatalkan.');
@@ -413,7 +458,12 @@ class PermintaanStatusController extends Controller
                 $permintaan->barang_id,
                 $permintaan->barang?->nama_barang,
                 $isHabis ? 0 : $jumlahDikembalikan,
-                $isHabis ? $permintaan->satuan_diminta : $satuanDikembalikan
+                $isHabis ? $permintaan->satuan_diminta : $satuanDikembalikan,
+                $permintaan->barang?->kode_barang,
+                null,
+                null,
+                null,
+                "REQ #{$permintaan->id}"
             );
 
             return redirect()->route('permintaan.index')

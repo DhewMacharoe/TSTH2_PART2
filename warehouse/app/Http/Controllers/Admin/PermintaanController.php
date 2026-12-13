@@ -275,7 +275,12 @@ class PermintaanController extends Controller
                 $barang->id,
                 $barang->nama_barang,
                 $requestedQty,
-                $requestedSatuan
+                $requestedSatuan,
+                $barang->kode_barang,
+                null,
+                null,
+                null,
+                "REQ #{$permintaan->id}"
             );
 
             return [

@@ -77,7 +77,8 @@ class PermintaanFifoService
                 })
                 ->values();
 
-            // Pre-check ketersediaan stok SEBELUM memotong batch mana pun
+            // Pre-check ketersediaan stok & saldo awal barang dalam satuan permintaan sebelum FIFO deduction
+            $stokSebelumTotal = $barang->calculateTotalStokInUnit($requestedSatuan);
             $totalAvailable = 0.0;
             foreach ($batches as $batch) {
                 $totalAvailable += $batch->getAvailableStokBySatuan($requestedSatuan);
@@ -112,6 +113,13 @@ class PermintaanFifoService
                 throw new \RuntimeException('Gagal memotong seluruh jumlah permintaan dari batch.');
             }
 
+            $stokSesudahTotal = $barang->calculateTotalStokInUnit($requestedSatuan);
+            $batchNumbers = array_values(array_unique(array_filter(array_map(
+                fn ($a) => !empty($a['batch_no']) ? '#' . ltrim((string) $a['batch_no'], 'B') : null,
+                $allocations
+            ))));
+            $batchLabel = !empty($batchNumbers) ? implode(', ', $batchNumbers) : null;
+
             $updatePickup = [
                 'status'              => PermintaanBarang::STATUS_BARANG_DIAMBIL,
                 'foto_pengambilan'    => $fotoPath ?? $lockedPermintaan->foto_pengambilan,
@@ -134,7 +142,12 @@ class PermintaanFifoService
                 $barang->id,
                 $barang->nama_barang,
                 $requestedQty,
-                $requestedSatuan
+                $requestedSatuan,
+                $barang->kode_barang,
+                $batchLabel,
+                $stokSebelumTotal,
+                $stokSesudahTotal,
+                "REQ #{$lockedPermintaan->id}"
             );
 
             return redirect()->route('permintaan.index')
@@ -165,9 +178,13 @@ class PermintaanFifoService
             $returnUnit = strtolower(trim((string) ($lockedPermintaan->satuan_dikembalikan ?: $lockedPermintaan->satuan_diminta)));
             $kondisi    = $lockedPermintaan->kondisi_pengembalian ?? 'Bekas Pakai';
 
-            $convertedDetails = [];
+            $convertedDetails   = [];
+            $returnedBatchNums  = [];
+            $stokSebelumReturn  = null;
+            $stokSesudahReturn  = null;
 
             if (!$lockedPermintaan->is_habis_pakai_saat_lapor && $returnQty > 1e-7 && $barang) {
+                $stokSebelumReturn = $barang->calculateTotalStokInUnit($returnUnit);
                 $allocations = is_array($lockedPermintaan->batch_alokasi) ? $lockedPermintaan->batch_alokasi : [];
                 $remainingToReturnInReturnUnit = $returnQty;
 
@@ -207,7 +224,9 @@ class PermintaanFifoService
 
                         $added = $batch->incrementStokBySatuan($returnUnit, $kondisi, $portionInReturnUnit, $batchUnit);
                         if (($added['qty'] ?? 0) > 1e-7) {
-                            $convertedDetails[] = StockFormatter::formatDecimal($added['qty']) . ' ' . strtoupper($added['unit']) . ' (Batch #' . (int) ltrim((string) $batch->batch_no, 'B') . ')';
+                            $bNum = (int) ltrim((string) $batch->batch_no, 'B');
+                            $returnedBatchNums[] = '#' . ltrim((string) $batch->batch_no, 'B');
+                            $convertedDetails[] = StockFormatter::formatDecimal($added['qty']) . ' ' . strtoupper($added['unit']) . ' (Batch #' . $bNum . ')';
                         }
 
                         $remainingToReturnInReturnUnit = round(max(0.0, $remainingToReturnInReturnUnit - $portionInReturnUnit), 6);
@@ -227,11 +246,16 @@ class PermintaanFifoService
                         $batchUnit  = !empty($details) ? ($details[0]['satuan'] ?? $returnUnit) : ($fallbackBatch->satuan ?: $returnUnit);
                         $added      = $fallbackBatch->incrementStokBySatuan($returnUnit, $kondisi, $remainingToReturnInReturnUnit, $batchUnit);
                         if (($added['qty'] ?? 0) > 1e-7) {
+                            $returnedBatchNums[] = '#' . ltrim((string) $fallbackBatch->batch_no, 'B');
                             $convertedDetails[] = StockFormatter::formatDecimal($added['qty']) . ' ' . strtoupper($added['unit']);
                         }
                     }
                 }
+
+                $stokSesudahReturn = $barang->calculateTotalStokInUnit($returnUnit);
             }
+
+            $batchReturnLabel = !empty($returnedBatchNums) ? implode(', ', array_values(array_unique($returnedBatchNums))) : null;
 
             $uid = $verifierId ?? Auth::id();
             $updateReturnVerify = [
@@ -261,7 +285,12 @@ class PermintaanFifoService
                     $lockedPermintaan->barang_id,
                     $barang?->nama_barang,
                     $returnQty,
-                    $returnUnit
+                    $returnUnit,
+                    $barang?->kode_barang,
+                    $batchReturnLabel,
+                    $stokSebelumReturn,
+                    $stokSesudahReturn,
+                    "REQ #{$lockedPermintaan->id}"
                 );
             } else {
                 AktivitasLogger::catat(
@@ -272,7 +301,12 @@ class PermintaanFifoService
                     $lockedPermintaan->barang_id,
                     $barang?->nama_barang,
                     0,
-                    $returnUnit
+                    $returnUnit,
+                    $barang?->kode_barang,
+                    null,
+                    null,
+                    null,
+                    "REQ #{$lockedPermintaan->id}"
                 );
             }
 

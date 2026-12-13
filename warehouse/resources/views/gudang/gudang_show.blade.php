@@ -286,50 +286,98 @@
         </div>
     @endforelse
 
-    {{-- ═══ RIWAYAT AKTIVITAS ═══ --}}
-    @if($riwayatAktivitas->isNotEmpty())
+    {{-- ═══ KARTU STOK & RIWAYAT MUTASI BARANG ═══ --}}
     <div class="mb-6">
-        <h3 class="text-xl font-bold text-gray-900 mb-3">Riwayat Aktivitas Barang</h3>
-        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-            <div class="divide-y divide-gray-50">
-                @foreach($riwayatAktivitas as $log)
-                <div class="px-6 py-4 flex items-start gap-4 {{ $log->tipe_mutasi === 'masuk' ? 'border-l-4 border-l-emerald-500 bg-emerald-50/15' : ($log->tipe_mutasi === 'keluar' ? 'border-l-4 border-l-rose-500 bg-rose-50/15' : '') }}">
-                    <div class="mt-0.5 w-8 h-8 rounded-full flex items-center justify-center shrink-0
-                        @if($log->tipe_mutasi === 'masuk') bg-emerald-100 text-emerald-700
-                        @elseif($log->tipe_mutasi === 'keluar') bg-rose-100 text-rose-700
-                        @elseif(in_array($log->aksi, ['approve'])) bg-blue-50 text-blue-600
-                        @elseif($log->aksi === 'eskalasi') bg-orange-50 text-orange-600
-                        @else bg-gray-100 text-gray-500 @endif">
-                        <span class="material-symbols-rounded text-sm">
-                            @if($log->tipe_mutasi === 'masuk') arrow_downward
-                            @elseif($log->tipe_mutasi === 'keluar') arrow_upward
-                            @elseif($log->aksi === 'edit') edit
-                            @elseif($log->aksi === 'approve') check_circle
-                            @elseif($log->aksi === 'eskalasi') swap_horiz
-                            @else history @endif
-                        </span>
-                    </div>
-                    <div class="flex-1 min-w-0">
-                        <p class="text-sm text-gray-800 font-medium">{{ $log->keterangan }}</p>
-                        <div class="flex items-center gap-3 mt-1 text-xs text-gray-400">
-                            <span class="font-semibold text-gray-600">{{ $log->user_name ?? 'Sistem' }}</span>
-                            @if($log->user_role)
-                                <span class="px-1.5 py-0.5 bg-gray-100 rounded text-gray-500 font-medium">{{ ucfirst(str_replace('_',' ',$log->user_role)) }}</span>
-                            @endif
-                            <span>{{ $log->created_at->format('d M Y, H:i') }}</span>
-                        </div>
-                    </div>
-                    @if((float)$log->jumlah > 0 && in_array($log->tipe_mutasi, ['masuk', 'keluar']))
-                    <div class="shrink-0 text-xs font-black font-mono px-2.5 py-1 rounded-lg border {{ $log->tipe_mutasi === 'masuk' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200' }}">
-                        {{ $log->tipe_mutasi === 'masuk' ? '+' : '-' }}{{ \App\Services\StockFormatter::formatDecimal($log->jumlah) }} {{ strtoupper($log->satuan ?? 'unit') }}
-                    </div>
-                    @endif
-                </div>
-                @endforeach
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+            <div>
+                <h3 class="text-xl font-bold text-gray-900">Kartu Stok &amp; Riwayat Mutasi (#{{ $barang->kode_barang }})</h3>
+                <p class="text-xs text-gray-500">Menampilkan riwayat perubahan stok masuk (+), keluar (-), serta saldo sebelum &amp; sesudah</p>
+            </div>
+            <div class="flex items-center gap-2">
+                <a href="{{ route('gudang.aktivitas', ['mode' => 'mutasi', 'barang_id' => $barang->id]) }}"
+                   class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white border border-gray-200 hover:bg-gray-50 text-gray-800 rounded-xl text-xs font-bold shadow-xs transition-all">
+                    <span class="material-symbols-rounded" style="font-size:16px;">receipt_long</span>
+                    <span>Buku Besar Barang Ini</span>
+                </a>
+                <a href="{{ route('gudang.aktivitas.export', ['mode' => 'mutasi', 'barang_id' => $barang->id]) }}"
+                   class="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 text-emerald-800 rounded-xl text-xs font-bold shadow-xs transition-all">
+                    <span class="material-symbols-rounded" style="font-size:16px;">download</span>
+                    <span>CSV Mutasi</span>
+                </a>
             </div>
         </div>
+        @if($riwayatAktivitas->isNotEmpty())
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-sm">
+                    <thead>
+                        <tr class="bg-gray-50 border-b border-gray-100 text-[11px] font-black uppercase text-gray-400 tracking-wider">
+                            <th class="py-3 px-5">Waktu &amp; Ref</th>
+                            <th class="py-3 px-5">Batch</th>
+                            <th class="py-3 px-5">Mutasi (+/-)</th>
+                            <th class="py-3 px-5">Saldo (Sebelum &rarr; Sesudah)</th>
+                            <th class="py-3 px-5">Pelaku &amp; Keterangan</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-gray-100">
+                        @foreach($riwayatAktivitas as $log)
+                        <tr class="{{ $log->tipe_mutasi === 'masuk' ? 'border-l-4 border-l-emerald-500 bg-emerald-50/15' : ($log->tipe_mutasi === 'keluar' ? 'border-l-4 border-l-rose-500 bg-rose-50/15' : '') }}">
+                            <td class="py-3.5 px-5 whitespace-nowrap align-top">
+                                <div class="text-xs font-bold text-gray-900">{{ $log->created_at->format('d M Y, H:i') }}</div>
+                                @if(!empty($log->referensi))
+                                    <span class="inline-block mt-1 text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">{{ $log->referensi }}</span>
+                                @endif
+                            </td>
+                            <td class="py-3.5 px-5 whitespace-nowrap align-top">
+                                @if(!empty($log->batch_no))
+                                    <span class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">Batch {{ ltrim((string) $log->batch_no, '#') }}</span>
+                                @else
+                                    <span class="text-xs text-gray-300">-</span>
+                                @endif
+                            </td>
+                            <td class="py-3.5 px-5 whitespace-nowrap align-top">
+                                @if((float)$log->jumlah > 0 && in_array($log->tipe_mutasi, ['masuk', 'keluar']))
+                                    <span class="inline-flex items-center gap-0.5 text-xs font-black font-mono px-2.5 py-1 rounded-lg border {{ $log->tipe_mutasi === 'masuk' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200' }}">
+                                        {{ $log->tipe_mutasi === 'masuk' ? '+' : '-' }}{{ \App\Services\StockFormatter::formatDecimal($log->jumlah) }} {{ strtoupper($log->satuan ?? 'unit') }}
+                                    </span>
+                                @else
+                                    <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-gray-100 text-gray-500">{{ $log->aksi_label }}</span>
+                                @endif
+                            </td>
+                            <td class="py-3.5 px-5 whitespace-nowrap align-top">
+                                @if($log->stok_sebelum !== null && $log->stok_sesudah !== null)
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-50 border border-slate-200 font-mono text-xs">
+                                        <span class="text-gray-500">{{ \App\Services\StockFormatter::formatDecimal($log->stok_sebelum) }}</span>
+                                        <span class="text-gray-400">&rarr;</span>
+                                        <span class="font-black {{ $log->tipe_mutasi === 'masuk' ? 'text-emerald-700' : ($log->tipe_mutasi === 'keluar' ? 'text-rose-700' : 'text-gray-900') }}">
+                                            {{ \App\Services\StockFormatter::formatDecimal($log->stok_sesudah) }}
+                                        </span>
+                                        @if($log->satuan)
+                                            <span class="text-[10px] font-bold text-gray-500 uppercase">{{ $log->satuan }}</span>
+                                        @endif
+                                    </span>
+                                @else
+                                    <span class="text-xs text-gray-300 font-mono">—</span>
+                                @endif
+                            </td>
+                            <td class="py-3.5 px-5 align-top">
+                                <p class="text-xs text-gray-800 font-medium leading-relaxed">{{ $log->keterangan }}</p>
+                                <div class="text-[11px] text-gray-400 mt-1">
+                                    Oleh <strong class="text-gray-600">{{ $log->user_name ?? 'Sistem' }}</strong>
+                                </div>
+                            </td>
+                        </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        @else
+        <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 text-center text-gray-400 text-sm">
+            Belum ada catatan mutasi untuk barang ini.
+        </div>
+        @endif
     </div>
-    @endif
 
     <!-- Modals -->
     @if($canManageThisItem)

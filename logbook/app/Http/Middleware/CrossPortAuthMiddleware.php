@@ -83,6 +83,8 @@ class CrossPortAuthMiddleware
 
     public function handle(Request $request, Closure $next): Response
     {
+        $isBackgroundPoll = $request->boolean('bg') || $request->header('X-Background-Poll') === '1';
+
         // 1. Autentikasi otomatis melalui cookie lintas portal.
         if (!Auth::check()) {
             $token = $request->cookie(self::COOKIE_NAME);
@@ -122,8 +124,8 @@ class CrossPortAuthMiddleware
 
         $response = $next($request);
 
-        // 2. Perbarui cookie SSO jika pengguna sudah login.
-        if (Auth::check()) {
+        // 2. Perbarui cookie SSO hanya pada aktivitas pengguna (bukan polling latar belakang).
+        if (!$isBackgroundPoll && Auth::check()) {
             $user = Auth::user();
 
             $token = self::makeToken(

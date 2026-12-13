@@ -1252,12 +1252,25 @@
 
         async function loadChats(permintaanId, silent = false) {
             try {
-                const response = await fetch(`/permintaan/${permintaanId}/chat?_t=${Date.now()}`, {
-                    headers: {
-                        'X-Requested-With': 'XMLHttpRequest',
-                        'Accept': 'application/json'
-                    }
+                const bgQuery = silent ? '&bg=1' : '';
+                const headers = {
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'application/json'
+                };
+                if (silent) {
+                    headers['X-Background-Poll'] = '1';
+                }
+                const response = await fetch(`/permintaan/${permintaanId}/chat?_t=${Date.now()}${bgQuery}`, {
+                    headers
                 });
+
+                if (response.status === 401) {
+                    clearInterval(chatPollingInterval);
+                    let data = null;
+                    try { data = await response.json(); } catch (e) {}
+                    window.location.href = (data && data.redirect) ? data.redirect : '/login';
+                    return;
+                }
 
                 if (response.status === 403) {
                     const data = await response.json();
