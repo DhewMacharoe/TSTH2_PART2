@@ -1,19 +1,26 @@
 @once
 <style id="tsth2-unified-scale">
-    /* ── 1. Skala Viewport Adaptif Proporsional Tanpa Pergeseran Rasio Lintas Laptop ── */
+    /* ── 1. Skala Viewport Adaptif Proporsional (Dashboard/Admin vs Portal Publik) ── */
     html {
         font-size: 15px;
         -webkit-text-size-adjust: 100%;
     }
     @media (max-width: 1023px) {
-        html {
+        html:has(.tsth-main-wrapper, .main-wrapper, #mainWrapper, aside#sidebar) {
             font-size: 13.5px;
+        }
+        html:not(:has(.tsth-main-wrapper, .main-wrapper, #mainWrapper, aside#sidebar)) {
+            font-size: 15px;
         }
     }
     @media (min-width: 1024px) {
-        /* Proporsional linear 0.805vw (~124.2rem lebar virtual konstan dari 1335px sampai 2110px) */
-        html {
+        /* Dashboard & Admin: skala linear 0.805vw agar seragam persis Logbook di semua laptop */
+        html:has(.tsth-main-wrapper, .main-wrapper, #mainWrapper, aside#sidebar) {
             font-size: clamp(10.75px, 0.805vw, 17px);
+        }
+        /* Portal Publik (Pengunjung & Katalog): jaga skala nyaman & proporsional di semua ukuran layar */
+        html:not(:has(.tsth-main-wrapper, .main-wrapper, #mainWrapper, aside#sidebar)) {
+            font-size: clamp(15px, 1vw, 17.5px);
         }
     }
 
@@ -224,7 +231,7 @@
     .top-header-container,
     .header-container,
     .container {
-        max-width: min(80rem, 94vw) !important;
+        max-width: min(86rem, 92vw) !important;
     }
 
     @media (min-width: 1025px) and (max-width: 1279px) {
