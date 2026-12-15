@@ -7,7 +7,7 @@ use Illuminate\Notifications\DatabaseNotification as BaseDatabaseNotification;
 class DatabaseNotification extends BaseDatabaseNotification
 {
     /**
-     * Tabel notifications tetap berada di database personal aplikasi (mysql).
+     * Tabel notifications dipusatkan di mysql_auth agar tersinkron di semua portal untuk akun yang sama.
      */
-    protected $connection = 'mysql';
+    protected $connection = 'mysql_auth';
 }

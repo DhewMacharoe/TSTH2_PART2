@@ -142,19 +142,7 @@
         @php
             $urlGudang = rtrim(config('app.url_gudang', env('URL_GUDANG', 'http://localhost:8002')), '/');
             $urlPengunjung = rtrim(config('app.url_pengunjung', env('URL_PENGUNJUNG', 'http://localhost:8000')), '/');
-            $pendingPermintaan = 0;
-            try {
-                if (\Illuminate\Support\Facades\Schema::hasTable('permintaan_barangs')) {
-                    if (Auth::user()->role === 'pimpinan') {
-                        $pendingPermintaan = \Illuminate\Support\Facades\DB::table('permintaan_barangs')->where('status', 'Menunggu Approval')->count();
-                    } else {
-                        $pendingPermintaan = \Illuminate\Support\Facades\DB::table('permintaan_barangs')
-                            ->where('user_id', Auth::id())
-                            ->whereIn('status', ['Menunggu Pengambilan', 'Pending (Jadwal Ulang)'])
-                            ->count();
-                    }
-                }
-            } catch (\Exception $e) {}
+            $pendingPermintaan = \App\Services\UnifiedNotificationService::getWarehousePendingBadgeCount(Auth::user());
         @endphp
 
         <!-- Navigation Links (Logbook Prioritas Utama untuk Pimpinan & Karyawan) -->

@@ -58,7 +58,7 @@ class User extends Authenticatable
     }
 
     /**
-     * Notifikasi disimpan di database personal aplikasi (mysql), bukan mysql_auth.
+     * Notifikasi dipusatkan di mysql_auth agar tersinkron lintas portal untuk akun yang sama.
      */
     public function notifications()
     {

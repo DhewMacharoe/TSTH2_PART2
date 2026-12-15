@@ -442,11 +442,13 @@ Route::middleware(['auth'])->group(function () {
 
     /*
     |--------------------------------------------------------------------------
-    | NOTIFICATIONS
+    | NOTIFICATIONS (TERHUBUNG LINTAS PORTAL)
     |--------------------------------------------------------------------------
     */
-    Route::post('/notifications/{id}/read', [NotificationController::class, 'markAsRead'])->name('notifications.read');
+    Route::get('/notifications/summary', [NotificationController::class, 'summary'])->name('notifications.summary');
+    Route::post('/notifications/read-key', [NotificationController::class, 'markKeyAsRead'])->name('notifications.read-key');
     Route::post('/notifications/read-all', [NotificationController::class, 'markAllAsRead'])->name('notifications.read-all');
+    Route::post('/notifications/{id}/read', [NotificationController::class, 'markAsRead'])->name('notifications.read');
 });
 
 /*

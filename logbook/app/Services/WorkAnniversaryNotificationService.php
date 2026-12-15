@@ -22,7 +22,7 @@ class WorkAnniversaryNotificationService
             return 0;
         }
 
-        if (!$authSchema->hasColumn('users', 'join_date')) {
+        if (DB::connection('mysql_auth')->transactionLevel() === 0 && !$authSchema->hasColumn('users', 'join_date')) {
             $authSchema->table('users', function (Blueprint $table) use ($authSchema) {
                 if ($authSchema->hasColumn('users', 'join_year')) {
                     $table->date('join_date')->nullable()->after('join_year');
@@ -32,8 +32,8 @@ class WorkAnniversaryNotificationService
             });
         }
 
-        $appSchema = Schema::connection('mysql');
-        if (!$appSchema->hasTable('notifications')) {
+        $appSchema = Schema::connection('mysql_auth');
+        if (DB::connection('mysql_auth')->transactionLevel() === 0 && !$appSchema->hasTable('notifications')) {
             $appSchema->create('notifications', function (Blueprint $table) {
                 $table->uuid('id')->primary();
                 $table->string('type');
@@ -67,7 +67,7 @@ class WorkAnniversaryNotificationService
         }
 
         $existingMap = [];
-        $existingRows = DB::connection('mysql')
+        $existingRows = DB::connection('mysql_auth')
             ->table('notifications')
             ->where('notifiable_type', User::class)
             ->where('type', WorkAnniversaryNotification::class)

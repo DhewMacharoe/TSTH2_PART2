@@ -27,6 +27,22 @@ class AppServiceProvider extends ServiceProvider
     {
         Paginator::useTailwind();
 
+        // Sinkronkan notifikasi permintaan & stok ke mysql_auth tiap kali mutasi selesai di-commit
+        $syncNotifAfterCommit = static function () {
+            try {
+                \Illuminate\Support\Facades\DB::afterCommit(static function () {
+                    \App\Services\UnifiedNotificationService::syncWarehouseAlertsToAuth(true);
+                });
+            } catch (\Throwable $e) {
+            }
+        };
+        \App\Models\PermintaanBarang::saved($syncNotifAfterCommit);
+        \App\Models\PermintaanBarang::deleted($syncNotifAfterCommit);
+        \App\Models\BarangBatch::saved($syncNotifAfterCommit);
+        \App\Models\BarangBatch::deleted($syncNotifAfterCommit);
+        \App\Models\Barang::saved($syncNotifAfterCommit);
+        \App\Models\Barang::deleted($syncNotifAfterCommit);
+
         // Global View Composer: bagikan konten untuk navbar, footer, dan layout umum
         View::composer('*', function ($view) {
             try {

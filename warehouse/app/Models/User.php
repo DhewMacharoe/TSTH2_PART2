@@ -19,6 +19,14 @@ class User extends Authenticatable
     protected $connection = 'mysql_auth';
 
     /**
+     * Notifikasi dipusatkan di mysql_auth agar tersinkron lintas portal untuk akun yang sama.
+     */
+    public function notifications()
+    {
+        return $this->morphMany(DatabaseNotification::class, 'notifiable')->latest();
+    }
+
+    /**
      * The attributes that are mass assignable.
      *
      * @var list<string>

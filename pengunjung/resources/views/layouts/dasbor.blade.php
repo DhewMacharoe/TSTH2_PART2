@@ -77,20 +77,8 @@
         @php
             $urlLogbook = rtrim(config('app.url_logbook', env('URL_LOGBOOK', 'http://localhost:8001')), '/');
             $urlGudang = rtrim(config('app.url_gudang', env('URL_GUDANG', 'http://localhost:8002')), '/');
-            $pendingRequests = 0;
             $user = auth()->user();
-            if ($user->isPicGudang()) {
-                $pendingRequests = \App\Models\PermintaanBarang::where('jenis_barang', 'lapangan')
-                    ->whereIn('status', ['Menunggu Approval', 'Menunggu Pengambilan', 'Menunggu Verifikasi Pengembalian', 'Pending (Jadwal Ulang)'])->count();
-            } elseif ($user->isPicLab()) {
-                $pendingRequests = \App\Models\PermintaanBarang::where('jenis_barang', 'lab')
-                    ->whereIn('status', ['Menunggu Approval', 'Menunggu Pengambilan', 'Menunggu Verifikasi Pengembalian', 'Pending (Jadwal Ulang)'])->count();
-            } elseif ($user->role === 'pimpinan') {
-                $pendingRequests = \App\Models\PermintaanBarang::where('status', 'Menunggu Approval')->count();
-            } else {
-                $pendingRequests = \App\Models\PermintaanBarang::where('user_id', $user->id)
-                    ->whereIn('status', ['Menunggu Pengambilan', 'Pending (Jadwal Ulang)'])->count();
-            }
+            $pendingRequests = \App\Services\UnifiedNotificationService::getWarehousePendingBadgeCount($user);
         @endphp
 
         <!-- Navigation -->

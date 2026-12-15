@@ -16,6 +16,7 @@ use App\Http\Controllers\Admin\WebController;
 use App\Http\Controllers\Admin\WebCrudController;
 use App\Http\Controllers\Pengunjung\BeritaController;
 use App\Http\Controllers\Pengunjung\PublicController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\PlantController;
 use Illuminate\Support\Facades\Route;
 
@@ -223,11 +224,16 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/catatan', [DasborController::class, 'logbook'])->name('catatan');
 });
 
-// Profil Akun
+// Profil Akun & Notifikasi Terhubung Lintas Portal
 Route::middleware('auth')->group(function () {
     Route::get('/profil',    [ProfilController::class, 'edit'])->name('profil.edit');
     Route::patch('/profil',  [ProfilController::class, 'update'])->name('profil.update');
     Route::delete('/profil', [ProfilController::class, 'destroy'])->name('profil.destroy');
+
+    Route::get('/notifications/summary',     [NotificationController::class, 'summary'])->name('notifications.summary');
+    Route::post('/notifications/read-key',   [NotificationController::class, 'markKeyAsRead'])->name('notifications.read-key');
+    Route::post('/notifications/read-all',   [NotificationController::class, 'markAllAsRead'])->name('notifications.read-all');
+    Route::post('/notifications/{id}/read',  [NotificationController::class, 'markAsRead'])->name('notifications.read');
 });
 
 require __DIR__.'/auth.php';

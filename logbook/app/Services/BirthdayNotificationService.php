@@ -22,8 +22,8 @@ class BirthdayNotificationService
             return 0;
         }
 
-        if (!Schema::connection('mysql')->hasTable('notifications')) {
-            Schema::connection('mysql')->create('notifications', function ($table) {
+        if (DB::connection('mysql_auth')->transactionLevel() === 0 && !Schema::connection('mysql_auth')->hasTable('notifications')) {
+            Schema::connection('mysql_auth')->create('notifications', function ($table) {
                 $table->uuid('id')->primary();
                 $table->string('type');
                 $table->morphs('notifiable');
@@ -64,7 +64,7 @@ class BirthdayNotificationService
 
         // Load existing birthday notifications for current year once (avoids substring LIKE collisions e.g. id 1 vs 10)
         $existingMap = [];
-        $existingRows = DB::connection('mysql')
+        $existingRows = DB::connection('mysql_auth')
             ->table('notifications')
             ->where('notifiable_type', User::class)
             ->where('type', BirthdayNotification::class)
