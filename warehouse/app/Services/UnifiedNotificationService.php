@@ -14,6 +14,7 @@ use Illuminate\Support\Str;
 class UnifiedNotificationService
 {
     private static bool $schemaReady = false;
+    private static bool $legacySynced = false;
 
     /**
      * Pastikan seluruh tabel sinkronisasi notifikasi tersedia di mysql_auth
@@ -81,7 +82,14 @@ class UnifiedNotificationService
                 });
             }
 
-            self::$schemaReady = true;
+            if (
+                $schema->hasTable('notifications') &&
+                $schema->hasTable('portal_notification_reads') &&
+                $schema->hasTable('shared_warehouse_requests') &&
+                $schema->hasTable('shared_warehouse_stock_summary')
+            ) {
+                self::$schemaReady = true;
+            }
             self::syncLegacyMysqlNotifications();
         } catch (\Throwable $e) {
             // Jangan gagalkan halaman bila DB auth sedang sibuk
@@ -94,21 +102,24 @@ class UnifiedNotificationService
      */
     private static function syncLegacyMysqlNotifications(): void
     {
+        if (self::$legacySynced) {
+            return;
+        }
+
         try {
             $localDb = (string) config('database.connections.mysql.database', '');
             $authDb  = (string) config('database.connections.mysql_auth.database', '');
             if ($localDb !== '' && $localDb === $authDb) {
-                return;
-            }
-
-            if (app()->bound('session') && session()->get('_tsth2_legacy_notif_synced') === $localDb) {
+                self::$legacySynced = true;
                 return;
             }
 
             if (!Schema::connection('mysql')->hasTable('notifications')) {
-                if (app()->bound('session')) {
-                    session()->put('_tsth2_legacy_notif_synced', $localDb);
-                }
+                self::$legacySynced = true;
+                return;
+            }
+
+            if (!Schema::connection('mysql_auth')->hasTable('notifications')) {
                 return;
             }
 
@@ -149,9 +160,7 @@ class UnifiedNotificationService
                 }
             }
 
-            if (app()->bound('session')) {
-                session()->put('_tsth2_legacy_notif_synced', $localDb);
-            }
+            self::$legacySynced = true;
             return;
         } catch (\Throwable $e) {
         }

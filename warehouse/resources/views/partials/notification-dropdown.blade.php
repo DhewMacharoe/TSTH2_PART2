@@ -161,9 +161,8 @@
         <span class="material-symbols-rounded" style="font-size:20px;">notifications</span>
         <span x-show="totalUnread > 0"
               x-text="totalUnread > 9 ? '9+' : totalUnread"
-              style="display:none;"
-              class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-[10px] font-extrabold rounded-full flex items-center justify-center shadow-md">
-        </span>
+              style="{{ ((int) $notifSummary['total_unread']) > 0 ? '' : 'display:none;' }}"
+              class="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 bg-red-500 text-white text-[10px] font-extrabold rounded-full flex items-center justify-center shadow-md">{{ ((int) $notifSummary['total_unread']) > 9 ? '9+' : ((int) $notifSummary['total_unread'] ?: '') }}</span>
     </button>
 
     {{-- Dropdown Popover --}}
