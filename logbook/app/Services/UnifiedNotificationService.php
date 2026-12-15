@@ -15,6 +15,7 @@ class UnifiedNotificationService
 {
     private static bool $schemaReady = false;
     private static bool $legacySynced = false;
+    private static array $diagErrors = [];
 
     /**
      * Pastikan seluruh tabel sinkronisasi notifikasi tersedia di mysql_auth
@@ -92,7 +93,7 @@ class UnifiedNotificationService
             }
             self::syncLegacyMysqlNotifications();
         } catch (\Throwable $e) {
-            // Jangan gagalkan halaman bila DB auth sedang sibuk
+            self::$diagErrors[] = 'schema:' . $e->getMessage();
         }
     }
 
@@ -163,6 +164,7 @@ class UnifiedNotificationService
             self::$legacySynced = true;
             return;
         } catch (\Throwable $e) {
+            self::$diagErrors[] = 'legacy:' . $e->getMessage();
         }
     }
 
@@ -342,6 +344,49 @@ class UnifiedNotificationService
             'db_notifications'       => $dbNotifications,
             'warehouse_items'        => $warehouseItems,
             'read_keys'              => $readKeys,
+            'diag'                   => self::collectDiagnostics($user),
+        ];
+    }
+
+    private static function collectDiagnostics(User $user): array
+    {
+        $authUnread = null;
+        $authTotal  = null;
+        $localUnread = null;
+
+        try {
+            $authTotal = DB::connection('mysql_auth')
+                ->table('notifications')
+                ->where('notifiable_id', $user->id)
+                ->count();
+            $authUnread = DB::connection('mysql_auth')
+                ->table('notifications')
+                ->where('notifiable_id', $user->id)
+                ->whereNull('read_at')
+                ->count();
+        } catch (\Throwable $e) {
+            self::$diagErrors[] = 'diag_auth:' . $e->getMessage();
+        }
+
+        try {
+            if (Schema::connection('mysql')->hasTable('notifications')) {
+                $localUnread = DB::connection('mysql')
+                    ->table('notifications')
+                    ->where('notifiable_id', $user->id)
+                    ->whereNull('read_at')
+                    ->count();
+            }
+        } catch (\Throwable $e) {
+        }
+
+        return [
+            'user_id'      => $user->id,
+            'auth_db'      => (string) config('database.connections.mysql_auth.database', ''),
+            'local_db'     => (string) config('database.connections.mysql.database', ''),
+            'auth_total'   => $authTotal,
+            'auth_unread'  => $authUnread,
+            'local_unread' => $localUnread,
+            'errors'       => array_values(array_unique(self::$diagErrors)),
         ];
     }
 
@@ -381,9 +426,14 @@ class UnifiedNotificationService
                     $empIds[] = (int) $d['employee_id'];
                 }
             }
-            $empUsers = !empty($empIds)
-                ? User::whereIn('id', array_values(array_unique($empIds)))->get()->keyBy('id')
-                : collect();
+            $empUsers = collect();
+            if (!empty($empIds)) {
+                try {
+                    $empUsers = User::whereIn('id', array_values(array_unique($empIds)))->get()->keyBy('id');
+                } catch (\Throwable $e) {
+                    self::$diagErrors[] = 'emp_users:' . $e->getMessage();
+                }
+            }
 
             foreach ($rows as $row) {
                 $data = is_string($row->data) ? json_decode($row->data, true) : (array) $row->data;
@@ -402,16 +452,20 @@ class UnifiedNotificationService
                 $dateStr = $isAnniv ? ($data['join_date'] ?? '') : ($data['birth_date'] ?? '');
 
                 $photoUrl = null;
-                if ($empId > 0 && $empUsers->has($empId)) {
-                    $photoUrl = $empUsers->get($empId)->profile_photo_url;
-                }
-                if (!$photoUrl && !empty($data['employee_photo'])) {
-                    $rawPhoto = ltrim((string) $data['employee_photo'], '/');
-                    if (str_starts_with($rawPhoto, 'http://') || str_starts_with($rawPhoto, 'https://')) {
-                        $photoUrl = $rawPhoto;
-                    } elseif ($empId > 0) {
-                        $photoUrl = TsthUrl::pengunjung('/user-avatar/' . $empId);
+                try {
+                    if ($empId > 0 && $empUsers->has($empId)) {
+                        $photoUrl = $empUsers->get($empId)->profile_photo_url;
                     }
+                    if (!$photoUrl && !empty($data['employee_photo'])) {
+                        $rawPhoto = ltrim((string) $data['employee_photo'], '/');
+                        if (str_starts_with($rawPhoto, 'http://') || str_starts_with($rawPhoto, 'https://')) {
+                            $photoUrl = $rawPhoto;
+                        } elseif ($empId > 0) {
+                            $photoUrl = TsthUrl::pengunjung('/user-avatar/' . $empId);
+                        }
+                    }
+                } catch (\Throwable $e) {
+                    $photoUrl = null;
                 }
 
                 $createdAt = Carbon::parse($row->created_at);
@@ -436,6 +490,7 @@ class UnifiedNotificationService
                 ];
             }
         } catch (\Throwable $e) {
+            self::$diagErrors[] = 'fetch_db:' . $e->getMessage();
         }
 
         return $items;
