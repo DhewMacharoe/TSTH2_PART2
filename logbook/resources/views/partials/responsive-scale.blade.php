@@ -184,6 +184,17 @@
         line-height: 1.35 !important;
     }
 
+    /* Pastikan ikon Material Symbols mengikuti kelas ukuran utilitasnya & tidak tumpang tindih */
+    .material-symbols-rounded.text-xs { font-size: 0.875rem !important; line-height: 1 !important; }
+    .material-symbols-rounded.text-sm { font-size: 1rem !important; line-height: 1 !important; }
+    .material-symbols-rounded.text-base { font-size: 1.125rem !important; line-height: 1 !important; }
+    .material-symbols-rounded.text-lg { font-size: 1.25rem !important; line-height: 1 !important; }
+    .material-symbols-rounded.text-xl { font-size: 1.375rem !important; line-height: 1 !important; }
+    .material-symbols-rounded.text-2xl { font-size: 1.5rem !important; line-height: 1 !important; }
+    .material-symbols-rounded.text-3xl { font-size: 1.875rem !important; line-height: 1 !important; }
+    .material-symbols-rounded[class*="text-[11px]"],
+    .material-symbols-rounded[class*="text-[10px]"] { font-size: 0.78rem !important; line-height: 1 !important; }
+
     main > .max-w-7xl,
     main > .tsth-container {
         max-width: var(--tsth-container-max) !important;

@@ -280,75 +280,79 @@
                                 </span>
                             </td>
                             <td
-                                class="flex flex-col md:table-cell px-0 md:px-5 py-2 md:py-4 border-b border-gray-50 md:border-none whitespace-normal min-w-[180px]">
-                                @if ($req->catatan_pic)
-                                    <div class="mb-2 p-2 bg-blue-50 border border-blue-100 rounded-lg">
-                                        <span class="text-xs font-bold text-blue-700 flex items-center gap-1"><span class="material-symbols-rounded text-xs">assignment</span> Catatan PIC:</span>
-                                        <span class="text-xs text-blue-800">{{ Str::limit($req->catatan_pic, 80) }}</span>
-                                    </div>
-                                @elseif($req->catatan)
-                                    <div class="mb-2 p-2 bg-amber-50 border border-amber-100 rounded-lg">
-                                        <span class="text-xs font-bold text-amber-700 flex items-center gap-1"><span class="material-symbols-rounded text-xs">edit_note</span> Catatan:</span>
-                                        <span class="text-xs text-amber-800">{{ Str::limit($req->catatan, 80) }}</span>
-                                    </div>
-                                @endif
-                                {{-- Info: disetujui oleh siapa --}}
-                                @if($req->approvedBy)
-                                    <div class="mb-1 text-xs text-gray-500 flex items-center gap-1">
-                                        <span class="material-symbols-rounded text-xs text-emerald-500">how_to_reg</span>
-                                        <span>Disetujui: <strong class="text-gray-700">{{ $req->approvedBy->name }}</strong></span>
-                                        @if($req->approved_at)
-                                            <span class="text-gray-400">{{ \Carbon\Carbon::parse($req->approved_at)->format('d/m/y') }}</span>
-                                        @endif
-                                    </div>
-                                @endif
-                                {{-- Info: target approval jika masih menunggu --}}
-                                @if($req->status === 'Menunggu Approval' && $req->target_approval)
-                                    <div class="mb-1 text-xs font-bold flex items-center gap-1
-                                        @if($req->target_approval === 'kepala_divisi') text-blue-600
-                                        @elseif($req->target_approval === 'kepala_departemen') text-orange-600
-                                        @else text-gray-500 @endif">
-                                        <span class="material-symbols-rounded text-xs">send</span>
-                                        {{ $req->target_approval === 'kepala_divisi' ? 'Menunggu Ka.Div Operasional' : ($req->target_approval === 'kepala_departemen' ? '⚡ Eskalasi → Ka.Dept GA' : ucfirst(str_replace('_',' ',$req->target_approval))) }}
-                                    </div>
-                                @endif
-                                {{-- Info: diverifikasi oleh siapa --}}
-                                @if($req->verifiedBy)
-                                    <div class="mb-1 text-xs text-gray-500 flex items-center gap-1">
-                                        <span class="material-symbols-rounded text-xs text-indigo-500">verified</span>
-                                        <span>Diverifikasi: <strong class="text-gray-700">{{ $req->verifiedBy->name }}</strong></span>
-                                    </div>
-                                @endif
-                                @if ($isAlreadyTaken)
-                                    {{-- Show actual pickup time instead of schedule --}}
-                                    <div class="p-2 bg-blue-50 border border-blue-100 rounded-lg mb-2">
-                                        <span class="text-xs font-bold text-blue-700 flex items-center gap-1"><span class="material-symbols-rounded text-xs">check_circle</span> Diambil Pada:</span>
-                                        <span class="text-xs text-blue-800 font-medium">{{ ($req->tanggal_pengambilan ?? $req->updated_at)->format('d M Y, H:i') }}</span>
-                                    </div>
-                                @elseif ($req->jadwal_pengambilan)
-                                    @php
-                                        $isJadwalLewat = $req->jadwal_pengambilan->endOfDay()->isPast();
-                                    @endphp
-                                    <div class="p-2 {{ $isJadwalLewat ? 'bg-red-50 border-red-200' : 'bg-emerald-50 border-emerald-100' }} border rounded-lg mb-2">
-                                        <span class="text-xs font-bold {{ $isJadwalLewat ? 'text-red-700' : 'text-emerald-700' }} flex items-center gap-1"><span class="material-symbols-rounded text-xs">schedule</span> Jadwal Pengambilan:</span>
-                                        <span class="text-xs {{ $isJadwalLewat ? 'text-red-800 line-through' : 'text-emerald-800' }} font-medium">{{ $req->jadwal_pengambilan->format('d M Y, H:i') }}</span>
-                                        @if($isJadwalLewat)
-                                            <span class="text-[10px] text-red-600 font-bold flex items-center gap-0.5 mt-0.5"><span class="material-symbols-rounded text-[11px]">warning</span> Jadwal Terlewat!</span>
-                                        @endif
-                                    </div>
-                                @endif
-                                <div class="flex gap-2 flex-wrap mt-1">
-                                    @if ($req->foto_pengambilan)
-                                        <a href="{{ asset('storage/' . $req->foto_pengambilan) }}" target="_blank"
-                                            class="inline-flex items-center gap-1 px-2 py-1 bg-gray-100 hover:bg-gray-200 text-xs font-bold text-gray-600 rounded-lg transition-colors">
-                                            <span class="material-symbols-rounded text-xs">photo_camera</span> Foto Ambil
-                                        </a>
+                                class="flex flex-col md:table-cell px-0 md:px-5 py-2 md:py-4 border-b border-gray-50 md:border-none whitespace-normal min-w-[200px]">
+                                <div class="space-y-1.5 text-xs leading-relaxed">
+                                    @if ($req->catatan_pic)
+                                        <div class="pl-2.5 border-l-2 border-blue-400 text-gray-700">
+                                            <span class="font-semibold text-blue-700">Catatan PIC:</span>
+                                            <span>{{ Str::limit($req->catatan_pic, 80) }}</span>
+                                        </div>
+                                    @elseif($req->catatan)
+                                        <div class="pl-2.5 border-l-2 border-amber-400 text-gray-700">
+                                            <span class="font-semibold text-amber-700">Catatan:</span>
+                                            <span>{{ Str::limit($req->catatan, 80) }}</span>
+                                        </div>
                                     @endif
-                                    @if ($req->foto_pengembalian)
-                                        <a href="{{ asset('storage/' . $req->foto_pengembalian) }}" target="_blank"
-                                            class="inline-flex items-center gap-1 px-2 py-1 bg-gray-100 hover:bg-gray-200 text-xs font-bold text-gray-600 rounded-lg transition-colors">
-                                            <span class="material-symbols-rounded text-xs">photo_camera</span> Foto Kembali
-                                        </a>
+
+                                    <div class="space-y-1 text-gray-500">
+                                        @if($req->approvedBy)
+                                            <div class="flex items-center gap-1.5">
+                                                <span class="material-symbols-rounded text-xs text-emerald-600">how_to_reg</span>
+                                                <span>Disetujui <strong class="text-gray-700">{{ $req->approvedBy->name }}</strong>@if($req->approved_at) <span class="text-gray-400">· {{ \Carbon\Carbon::parse($req->approved_at)->format('d/m/y') }}</span>@endif</span>
+                                            </div>
+                                        @endif
+
+                                        @if($req->status === 'Menunggu Approval' && $req->target_approval)
+                                            <div class="font-semibold flex items-center gap-1.5
+                                                @if($req->target_approval === 'kepala_divisi') text-blue-600
+                                                @elseif($req->target_approval === 'kepala_departemen') text-orange-600
+                                                @else text-gray-500 @endif">
+                                                <span class="material-symbols-rounded text-xs">send</span>
+                                                <span>{{ $req->target_approval === 'kepala_divisi' ? 'Menunggu Ka.Div Operasional' : ($req->target_approval === 'kepala_departemen' ? 'Eskalasi → Ka.Dept GA' : ucfirst(str_replace('_',' ',$req->target_approval))) }}</span>
+                                            </div>
+                                        @endif
+
+                                        @if($req->verifiedBy)
+                                            <div class="flex items-center gap-1.5">
+                                                <span class="material-symbols-rounded text-xs text-indigo-600">verified</span>
+                                                <span>Verifikasi <strong class="text-gray-700">{{ $req->verifiedBy->name }}</strong></span>
+                                            </div>
+                                        @endif
+
+                                        @if ($isAlreadyTaken)
+                                            <div class="flex items-center gap-1.5 text-blue-700">
+                                                <span class="material-symbols-rounded text-xs text-blue-600">check_circle</span>
+                                                <span>Diambil <strong class="font-semibold">{{ ($req->tanggal_pengambilan ?? $req->updated_at)->format('d M Y, H:i') }}</strong></span>
+                                            </div>
+                                        @elseif ($req->jadwal_pengambilan)
+                                            @php
+                                                $isJadwalLewat = $req->jadwal_pengambilan->endOfDay()->isPast();
+                                            @endphp
+                                            <div class="flex items-center gap-1.5 flex-wrap {{ $isJadwalLewat ? 'text-red-700' : 'text-emerald-700' }}">
+                                                <span class="material-symbols-rounded text-xs">schedule</span>
+                                                <span class="{{ $isJadwalLewat ? 'line-through text-red-600' : 'font-medium' }}">Jadwal {{ $req->jadwal_pengambilan->format('d M Y, H:i') }}</span>
+                                                @if($isJadwalLewat)
+                                                    <span class="px-1.5 py-0.5 rounded bg-red-50 border border-red-200 text-red-700 text-[10px] font-bold">Terlewat</span>
+                                                @endif
+                                            </div>
+                                        @endif
+                                    </div>
+
+                                    @if ($req->foto_pengambilan || $req->foto_pengembalian)
+                                        <div class="flex gap-1.5 flex-wrap pt-0.5">
+                                            @if ($req->foto_pengambilan)
+                                                <a href="{{ asset('storage/' . $req->foto_pengambilan) }}" target="_blank"
+                                                    class="inline-flex items-center gap-1 px-2 py-0.5 bg-white border border-gray-200 hover:bg-gray-50 text-[11px] font-semibold text-gray-600 rounded-md transition-colors">
+                                                    <span class="material-symbols-rounded text-xs text-gray-500">photo_camera</span> Foto Ambil
+                                                </a>
+                                            @endif
+                                            @if ($req->foto_pengembalian)
+                                                <a href="{{ asset('storage/' . $req->foto_pengembalian) }}" target="_blank"
+                                                    class="inline-flex items-center gap-1 px-2 py-0.5 bg-white border border-gray-200 hover:bg-gray-50 text-[11px] font-semibold text-gray-600 rounded-md transition-colors">
+                                                    <span class="material-symbols-rounded text-xs text-gray-500">photo_camera</span> Foto Kembali
+                                                </a>
+                                            @endif
+                                        </div>
                                     @endif
                                 </div>
                             </td>
