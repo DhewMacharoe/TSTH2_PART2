@@ -210,28 +210,43 @@
         margin-right: auto;
     }
 
-    /* ── 6. Portal Publik: Navbar & Kontainer Proporsional ── */
-    .tsth2-navbar-wrapper .top-header-bar {
-        height: 2.35rem !important;
-    }
-    .tsth2-navbar-wrapper .logo-container img,
-    .tsth2-navbar-wrapper .logo-container:hover img {
-        height: 2.65rem !important;
-    }
-    .tsth2-navbar-wrapper .logo-text {
-        font-size: 1.2rem !important;
-    }
-    .tsth2-navbar-wrapper .logo-subtext {
-        font-size: 0.72rem !important;
-    }
-    .tsth2-navbar-wrapper .nav-link,
-    .tsth2-navbar-wrapper .nav-dropdown-btn-clean {
-        font-size: 0.9rem !important;
+    /* ── 6. Portal Publik: Navbar & Kontainer Proporsional (Tidak Kekecilan) ── */
+    @media (min-width: 641px) {
+        .tsth2-navbar-wrapper .top-header-bar {
+            height: 2.65rem !important;
+            font-size: 0.85rem !important;
+        }
+        .tsth2-navbar-wrapper .main-header,
+        .tsth2-navbar-wrapper .main-header.scrolled {
+            padding: 0.85rem 0 !important;
+        }
+        .tsth2-navbar-wrapper .logo-container img,
+        .tsth2-navbar-wrapper .logo-container:hover img {
+            height: 3.1rem !important;
+        }
+        .tsth2-navbar-wrapper .logo-text {
+            font-size: 1.38rem !important;
+        }
+        .tsth2-navbar-wrapper .logo-subtext {
+            font-size: 0.78rem !important;
+        }
+        .tsth2-navbar-wrapper .nav-menu {
+            gap: 1.55rem !important;
+        }
+        .tsth2-navbar-wrapper .nav-link,
+        .tsth2-navbar-wrapper .nav-dropdown-btn-clean {
+            font-size: 0.98rem !important;
+            padding: 0.5rem 0.3rem !important;
+        }
+        .tsth2-navbar-wrapper .btn-register-pill {
+            font-size: 0.94rem !important;
+            padding: 0.62rem 1.45rem !important;
+        }
     }
     .top-header-container,
     .header-container,
     .container {
-        max-width: min(86rem, 92vw) !important;
+        max-width: min(88rem, 94vw) !important;
     }
 
     @media (min-width: 1025px) and (max-width: 1279px) {
