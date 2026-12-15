@@ -15,7 +15,6 @@
     <!-- Material Symbols -->
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
-    @include('partials.responsive-scale')
     <style>
         body { font-family: 'Inter', sans-serif; overflow-x: hidden; }
         h1, h2, h3, h4, h5, h6 { font-family: 'Outfit', sans-serif; }
@@ -33,6 +32,7 @@
         .nav-icon { font-size: 20px; font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
         .mobile-nav-icon { font-size: 22px; font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
     </style>
+    @include('partials.responsive-scale')
 </head>
 <body class="text-gray-800 antialiased min-h-screen flex bg-gray-50 overflow-x-hidden">
     <!-- Mobile Backdrop Overlay -->

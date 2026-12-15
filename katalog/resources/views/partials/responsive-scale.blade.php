@@ -1,32 +1,25 @@
 @once
 <style id="tsth2-unified-scale">
-    /* ── Skala Viewport Adaptif Seragam (Lintas Jenis & Resolusi Layar Laptop) ── */
+    /* ── Skala Viewport Adaptif Seragam (Menyamai Proporsi Rapi Logbook di Semua Laptop) ── */
     html {
-        font-size: 16px;
+        font-size: 15.5px;
         -webkit-text-size-adjust: 100%;
     }
     @media (max-width: 1023px) {
-        html { font-size: 14.5px; }
+        html {
+            font-size: 14px;
+        }
     }
-    @media (min-width: 1024px) and (max-width: 1279px) {
-        html { font-size: 13px; }
-    }
-    @media (min-width: 1280px) and (max-width: 1399px) {
-        html { font-size: 13.75px; }
-    }
-    @media (min-width: 1400px) and (max-width: 1599px) {
-        html { font-size: 14.5px; }
-    }
-    @media (min-width: 1600px) and (max-width: 1919px) {
-        html { font-size: 15.25px; }
-    }
-    @media (min-width: 1920px) {
-        html { font-size: clamp(15.5px, 0.82vw, 17.5px); }
+    @media (min-width: 1024px) {
+        /* Menjaga lebar virtual konstan (~119rem-124rem) di laptop 1280px, 1366px, 1440px, 1536px (125% DPI), hingga 1920px+ */
+        html {
+            font-size: clamp(11.5px, 0.82vw, 15.5px);
+        }
     }
 
     :root {
-        --tsth-sidebar-w: clamp(14.75rem, 16vw, 17rem);
-        --tsth-container-max: min(86rem, 100%);
+        --tsth-sidebar-w: clamp(14.5rem, 14.2vw, 16.5rem);
+        --tsth-container-max: min(78rem, 96%);
     }
 
     html, body {
@@ -45,6 +38,33 @@
         }
     }
 
+    /* Seragamkan proporsi sidebar, logo header, link menu, dan topbar di 4 portal persis Logbook */
+    aside#sidebar > div:first-child {
+        height: 5rem !important;
+        padding-left: 1.25rem !important;
+        padding-right: 1.25rem !important;
+    }
+    aside#sidebar nav {
+        padding: 1.25rem 0.9rem !important;
+    }
+    aside#sidebar nav a {
+        font-size: 0.875rem !important;
+        line-height: 1.25rem !important;
+        padding: 0.68rem 0.95rem !important;
+    }
+    aside#sidebar nav > p {
+        font-size: 0.6875rem !important;
+    }
+    aside#sidebar .material-symbols-rounded {
+        font-size: 1.25rem !important;
+    }
+
+    .tsth-main-wrapper > header,
+    .main-wrapper > header,
+    #mainWrapper > header {
+        height: 4.5rem !important;
+    }
+
     main > .max-w-7xl,
     main > .tsth-container {
         max-width: var(--tsth-container-max) !important;
@@ -53,10 +73,18 @@
         margin-right: auto;
     }
 
+    /* Portal Publik: seragamkan tinggi navbar & kontainer proporsional terhadap rem */
+    .tsth2-navbar-wrapper .top-header-bar {
+        height: 2.35rem !important;
+    }
+    .tsth2-navbar-wrapper .logo-container img,
+    .tsth2-navbar-wrapper .logo-container:hover img {
+        height: 2.65rem !important;
+    }
     .top-header-container,
     .header-container,
     .container {
-        max-width: min(82rem, 94vw) !important;
+        max-width: min(80rem, 94vw) !important;
     }
 
     @media (min-width: 1025px) and (max-width: 1279px) {
