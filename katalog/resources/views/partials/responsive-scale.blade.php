@@ -1,6 +1,6 @@
 @once
 <style id="tsth2-unified-scale">
-    /* ── Skala Viewport Adaptif Seragam (Menyamai Proporsi Rapi Logbook di Semua Laptop) ── */
+    /* ── 1. Skala Viewport Adaptif Seragam Lintas Jenis Laptop ── */
     html {
         font-size: 15.5px;
         -webkit-text-size-adjust: 100%;
@@ -38,11 +38,35 @@
         }
     }
 
-    /* Seragamkan proporsi sidebar, logo header, link menu, dan topbar di 4 portal persis Logbook */
+    /* ── 2. Konsistensi Font Family di Semua Dashboard & Admin 4 Portal ── */
+    aside#sidebar,
+    .tsth-main-wrapper,
+    .main-wrapper,
+    #mainWrapper {
+        font-family: 'Inter', sans-serif !important;
+    }
+    aside#sidebar h1, aside#sidebar h2, aside#sidebar h3,
+    .tsth-main-wrapper h1, .tsth-main-wrapper h2, .tsth-main-wrapper h3, .tsth-main-wrapper h4,
+    .main-wrapper h1, .main-wrapper h2, .main-wrapper h3, .main-wrapper h4,
+    #mainWrapper h1, #mainWrapper h2, #mainWrapper h3, #mainWrapper h4 {
+        font-family: 'Outfit', sans-serif !important;
+    }
+
+    /* ── 3. Sidebar Persis Logbook di 4 Portal ── */
     aside#sidebar > div:first-child {
         height: 5rem !important;
         padding-left: 1.25rem !important;
         padding-right: 1.25rem !important;
+    }
+    aside#sidebar h1 {
+        font-size: 1.125rem !important;
+        line-height: 1.25 !important;
+        font-weight: 800 !important;
+    }
+    aside#sidebar > div:first-child p {
+        font-size: 0.65rem !important;
+        line-height: 1.2 !important;
+        letter-spacing: 0.05em !important;
     }
     aside#sidebar nav {
         padding: 1.25rem 0.9rem !important;
@@ -54,15 +78,104 @@
     }
     aside#sidebar nav > p {
         font-size: 0.6875rem !important;
+        line-height: 1.2 !important;
+        letter-spacing: 0.06em !important;
     }
     aside#sidebar .material-symbols-rounded {
         font-size: 1.25rem !important;
     }
 
+    /* ── 4. Topbar & Footer Seragam Persis Logbook ── */
     .tsth-main-wrapper > header,
     .main-wrapper > header,
     #mainWrapper > header {
         height: 4.5rem !important;
+    }
+    .tsth-main-wrapper > header h2,
+    .main-wrapper > header h2,
+    #mainWrapper > header h2 {
+        font-size: 1.125rem !important;
+        line-height: 1.3 !important;
+        font-weight: 700 !important;
+    }
+    .tsth-main-wrapper > header p,
+    .main-wrapper > header p,
+    #mainWrapper > header p {
+        font-size: 0.75rem !important;
+        line-height: 1.2 !important;
+    }
+    .tsth-main-wrapper > header .text-sm,
+    .main-wrapper > header .text-sm,
+    #mainWrapper > header div[style*="font-weight: 700"] {
+        font-size: 0.875rem !important;
+    }
+    .tsth-main-wrapper > footer,
+    .main-wrapper > footer,
+    #mainWrapper > footer {
+        font-size: 0.8125rem !important;
+    }
+
+    /* ── 5. Skala Tipografi Konten Halaman Seragam Persis Logbook (Menetralkan text-3xl & @layer base) ── */
+    :where(.tsth-main-wrapper, .main-wrapper, #mainWrapper) main {
+        font-size: 0.875rem;
+    }
+    :where(.tsth-main-wrapper, .main-wrapper, #mainWrapper) main p {
+        font-size: 0.875rem;
+        line-height: 1.5;
+    }
+    :where(.tsth-main-wrapper, .main-wrapper, #mainWrapper) main table,
+    :where(.tsth-main-wrapper, .main-wrapper, #mainWrapper) main td {
+        font-size: 0.875rem;
+    }
+    :where(.tsth-main-wrapper, .main-wrapper, #mainWrapper) main th {
+        font-size: 0.75rem;
+        font-weight: 700;
+    }
+    :where(.tsth-main-wrapper, .main-wrapper, #mainWrapper) main :is(button, input, select, textarea) {
+        font-family: inherit;
+        font-size: 0.875rem;
+    }
+
+    .tsth-main-wrapper main h1,
+    .main-wrapper main h1,
+    #mainWrapper main h1,
+    .main-wrapper > div.border-b h2,
+    .tsth-main-wrapper > div.border-b h2 {
+        font-size: 1.25rem !important;
+        line-height: 1.3 !important;
+        font-weight: 700 !important;
+    }
+    .tsth-main-wrapper main h1 + p,
+    .main-wrapper main h1 + p,
+    #mainWrapper main h1 + p {
+        font-size: 0.875rem !important;
+        line-height: 1.45 !important;
+    }
+    .tsth-main-wrapper main h2:not(.text-xs):not(.text-sm):not(.text-base),
+    .main-wrapper main h2:not(.text-xs):not(.text-sm):not(.text-base),
+    #mainWrapper main h2:not(.text-xs):not(.text-sm):not(.text-base) {
+        font-size: 1.0625rem !important;
+        line-height: 1.35 !important;
+    }
+    .tsth-main-wrapper main h3:not(.text-3xl):not(.text-2xl):not(.text-xs):not(.text-sm),
+    .main-wrapper main h3:not(.text-3xl):not(.text-2xl):not(.text-xs):not(.text-sm),
+    #mainWrapper main h3:not(.text-3xl):not(.text-2xl):not(.text-xs):not(.text-sm) {
+        font-size: 1rem !important;
+        line-height: 1.35 !important;
+    }
+    .tsth-main-wrapper main .text-3xl:not(h1),
+    .main-wrapper main .text-3xl:not(h1),
+    #mainWrapper main .text-3xl:not(h1) {
+        font-size: 1.5rem !important;
+        line-height: 1.2 !important;
+    }
+
+    /* Normalisasi badge/label px ke rem agar ikut skala viewport */
+    :where(aside#sidebar, .tsth-main-wrapper, .main-wrapper, #mainWrapper) [class*="text-[10px]"] {
+        font-size: 0.65rem !important;
+    }
+    :where(aside#sidebar, .tsth-main-wrapper, .main-wrapper, #mainWrapper) [class*="text-[11px]"] {
+        font-size: 0.7rem !important;
     }
 
     main > .max-w-7xl,
@@ -73,13 +186,23 @@
         margin-right: auto;
     }
 
-    /* Portal Publik: seragamkan tinggi navbar & kontainer proporsional terhadap rem */
+    /* ── 6. Portal Publik: Navbar & Kontainer Proporsional ── */
     .tsth2-navbar-wrapper .top-header-bar {
         height: 2.35rem !important;
     }
     .tsth2-navbar-wrapper .logo-container img,
     .tsth2-navbar-wrapper .logo-container:hover img {
         height: 2.65rem !important;
+    }
+    .tsth2-navbar-wrapper .logo-text {
+        font-size: 1.2rem !important;
+    }
+    .tsth2-navbar-wrapper .logo-subtext {
+        font-size: 0.72rem !important;
+    }
+    .tsth2-navbar-wrapper .nav-link,
+    .tsth2-navbar-wrapper .nav-dropdown-btn-clean {
+        font-size: 0.9rem !important;
     }
     .top-header-container,
     .header-container,
