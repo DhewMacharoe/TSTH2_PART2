@@ -19,6 +19,7 @@
     <style>
         body { font-family: 'DM Sans', sans-serif; }
     </style>
+    @include('partials.responsive-scale')
 </head>
 <body class="bg-gray-50 text-gray-800">
 
@@ -27,7 +28,7 @@
 
     {{-- Konten halaman --}}
     <main class="catalog-page min-h-screen py-8 sm:py-10">
-        <div class="mx-auto max-w-[1180px] px-4 sm:px-7 lg:px-10">
+        <div class="mx-auto max-w-[min(82rem,94vw)] px-4 sm:px-7 lg:px-10">
             @yield('content')
         </div>
     </main>

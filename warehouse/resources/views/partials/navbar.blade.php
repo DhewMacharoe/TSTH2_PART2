@@ -2,6 +2,8 @@
     $currentLocale = app()->getLocale();
 @endphp
 
+@include('partials.responsive-scale')
+
 <style>
     /* Prevent overflow-x and guarantee scrollbar stability */
     html {

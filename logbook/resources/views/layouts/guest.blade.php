@@ -40,6 +40,7 @@
         'resources/css/app.css',
         'resources/js/app.js'
     ])
+    @include('partials.responsive-scale')
 
     <style>
         *, *::before, *::after {

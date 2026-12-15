@@ -99,6 +99,7 @@
         .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.4); }
         .material-symbols-rounded { font-size: 22px; font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; flex-shrink: 0; }
     </style>
+    @include('partials.responsive-scale')
 </head>
 <body class="text-gray-800 antialiased min-h-screen flex bg-gray-50 overflow-x-hidden">
     <!-- Mobile Backdrop Overlay -->

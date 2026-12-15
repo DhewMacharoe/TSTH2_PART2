@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Lupa Sandi - TSTH2</title>
     @include('partials.pwa-head')
+    @include('partials.responsive-scale')
     <style>
         * { box-sizing: border-box; }
         body { 

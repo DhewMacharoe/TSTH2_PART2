@@ -15,6 +15,7 @@
     <!-- Material Symbols -->
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @include('partials.responsive-scale')
     <style>
         body { font-family: 'Inter', sans-serif; overflow-x: hidden; }
         h1, h2, h3, h4, h5, h6 { font-family: 'Outfit', sans-serif; }
@@ -301,7 +302,7 @@
     </aside>
 
     <!-- Main Konten Wrapper -->
-    <div class="flex-1 flex flex-col lg:ml-72 min-h-screen transition-all duration-300 min-w-0 pb-16 lg:pb-0">
+    <div class="tsth-main-wrapper flex-1 flex flex-col lg:ml-72 min-h-screen transition-all duration-300 min-w-0 pb-16 lg:pb-0">
         
         <!-- Topbar -->
         <header class="h-20 bg-white shadow-sm flex items-center justify-between px-4 lg:px-8 z-40 sticky top-0">

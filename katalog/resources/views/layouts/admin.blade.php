@@ -26,8 +26,9 @@
         .material-symbols-rounded { font-size: 20px; font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; flex-shrink: 0; }
         .custom-scrollbar::-webkit-scrollbar { width: 6px; }
         .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
-        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 10px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.2); border-radius: 10px; }
     </style>
+    @include('partials.responsive-scale')
 </head>
 <body class="text-gray-800 antialiased min-h-screen flex bg-gray-50 overflow-x-hidden">
 
@@ -224,7 +225,7 @@
                 if (closeBtn) closeBtn.style.display = 'block';
             } else {
                 sidebar.style.transform = 'translateX(0)';
-                mainWrapper.style.marginLeft = '18rem';
+                mainWrapper.style.marginLeft = '';
                 if (mobileBtn) mobileBtn.style.display = 'none';
                 if (closeBtn) closeBtn.style.display = 'none';
             }
