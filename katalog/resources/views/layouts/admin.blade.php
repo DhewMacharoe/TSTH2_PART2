@@ -130,27 +130,6 @@
                 $katalogInitial = strtoupper(substr($katalogName, 0, 1)) ?: 'K';
             @endphp
             <div style="display: flex; align-items: center; gap: 0.75rem;">
-                {{-- Portal Switcher Lintas Modul TSTH2 Hub --}}
-                <div style="position: relative;">
-                    <button type="button" onclick="const m=document.getElementById('katalogHubMenu'); m.style.display=(m.style.display==='block'?'none':'block');"
-                        style="display: inline-flex; align-items: center; gap: 6px; padding: 0.45rem 0.75rem; border-radius: 0.75rem; background: #f3f4f6; border: 1px solid #e5e7eb; font-size: 0.75rem; font-weight: 700; color: #1f2937; cursor: pointer;">
-                        <span class="material-symbols-rounded" style="font-size: 18px; color: #054439;">apps</span>
-                        <span>TSTH2 Hub</span>
-                    </button>
-                    <div id="katalogHubMenu" style="display: none; position: absolute; right: 0; top: calc(100% + 0.5rem); width: 15.5rem; background: #ffffff; border: 1px solid #e5e7eb; border-radius: 0.9rem; box-shadow: 0 16px 32px rgba(0,0,0,0.12); padding: 0.5rem; z-index: 80;">
-                        <div style="padding: 0.4rem 0.6rem; border-bottom: 1px solid #f1f5f9; font-size: 11px; font-weight: 800; color: #054439;">Ekosistem TSTH2 Hub</div>
-                        @php $kRole = session('admin_user_role', auth()->user()->role ?? 'admin_katalog'); @endphp
-                        <a href="{{ route('sso.jump', ['portal' => 'pengunjung', 'target' => in_array($kRole, ['web_admin', 'admin'], true) ? '/web-management/home' : '/']) }}" style="display: flex; align-items: center; gap: 8px; padding: 0.5rem 0.6rem; border-radius: 0.5rem; font-size: 0.78rem; font-weight: 600; color: #374151; text-decoration: none;">Portal Web Utama</a>
-                        @if(!in_array($kRole, ['admin_katalog', 'pic_gudang', 'pic_lab'], true))
-                            <a href="{{ route('sso.jump', ['portal' => 'logbook', 'target' => $kRole === 'admin' ? '/admin/dashboard' : ($kRole === 'web_admin' ? '/admin/users' : '/dashboard')]) }}" style="display: flex; align-items: center; gap: 8px; padding: 0.5rem 0.6rem; border-radius: 0.5rem; font-size: 0.78rem; font-weight: 600; color: #374151; text-decoration: none;">{{ in_array($kRole, ['web_admin', 'admin'], true) ? 'Manajemen User & Logbook' : 'Logbook & Kinerja' }}</a>
-                        @endif
-                        @if(!in_array($kRole, ['web_admin', 'admin', 'admin_katalog'], true))
-                            <a href="{{ route('sso.jump', ['portal' => 'warehouse', 'target' => '/gudang']) }}" style="display: flex; align-items: center; gap: 8px; padding: 0.5rem 0.6rem; border-radius: 0.5rem; font-size: 0.78rem; font-weight: 600; color: #374151; text-decoration: none;">Warehouse &amp; Lab</a>
-                        @endif
-                        <a href="{{ route('sso.jump', ['portal' => 'logbook', 'target' => '/profile/show']) }}" style="display: flex; align-items: center; gap: 8px; padding: 0.5rem 0.6rem; border-radius: 0.5rem; font-size: 0.78rem; font-weight: 700; color: #054439; text-decoration: none; border-top: 1px solid #f1f5f9; margin-top: 0.25rem; padding-top: 0.55rem;">Profil &amp; Foto Saya</a>
-                    </div>
-                </div>
-
                 {{-- User Profile --}}
                 <div style="display: flex; align-items: center; gap: 0.75rem; padding: 0.35rem 0.75rem; border-radius: 0.75rem; background: #f9fafb; border: 1px solid #e5e7eb;">
                     @if($katalogPhotoUrl)

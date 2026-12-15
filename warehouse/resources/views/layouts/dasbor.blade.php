@@ -307,9 +307,6 @@
             </div>
 
             <div class="flex items-center gap-2 sm:gap-3">
-                {{-- Portal Switcher TSTH2 Hub (Kesetaraan Lintas Modul) --}}
-                @include('partials.hub-portal-switcher', ['activePortal' => 'warehouse'])
-
                 {{-- Notification Dropdown Popover (Tidak Redirect Langsung) --}}
                 @include('partials.notification-dropdown')
 
