@@ -1,7 +1,6 @@
 // Service Worker TSTH2 PWA
-const CACHE_NAME = 'tsth2-cache-v3';
+const CACHE_NAME = 'tsth2-cache-v4';
 const STATIC_ASSETS = [
-    '/',
     '/manifest.json',
     '/assets/logo.png',
     '/assets/icon-192.png',
@@ -18,9 +17,8 @@ self.addEventListener('install', event => {
     event.waitUntil(
         caches.open(CACHE_NAME)
             .then(cache => {
-                // Gunakan Promise.allSettled agar jika salah satu aset gagal, install SW tetap sukses
                 return Promise.allSettled(
-                    STATIC_ASSETS.map(url => 
+                    STATIC_ASSETS.map(url =>
                         cache.add(url).catch(err => {
                             console.warn('Gagal caching aset:', url, err);
                         })
@@ -45,45 +43,48 @@ self.addEventListener('activate', event => {
 
 // Fetch Event
 self.addEventListener('fetch', event => {
-    // Only handle GET requests
+    // Hanya tangani GET
     if (event.request.method !== 'GET') return;
 
+    const url = new URL(event.request.url);
     const acceptHeader = event.request.headers.get('accept') || '';
-    const isHtmlOrApi = acceptHeader.includes('text/html') || event.request.url.includes('/api/');
 
-    // Handle HTML & API requests (Network First, Fallback to Cache)
-    if (isHtmlOrApi) {
-        event.respondWith(
-            fetch(event.request)
-                .then(response => {
-                    if (response && response.status === 200) {
-                        const responseClone = response.clone();
-                        caches.open(CACHE_NAME).then(cache => {
-                            cache.put(event.request, responseClone);
-                        });
-                    }
-                    return response;
-                })
-                .catch(() => caches.match(event.request).then(cached => cached || caches.match('/')))
-        );
-    } 
-    // Handle Static Assets (Stale-While-Revalidate / Cache First)
-    else {
-        event.respondWith(
-            caches.match(event.request).then(response => {
-                return response || fetch(event.request).then(fetchResponse => {
-                    if (fetchResponse && fetchResponse.status === 200 && (event.request.url.startsWith(self.location.origin) || event.request.url.includes('fonts.bunny.net'))) {
-                        const responseClone = fetchResponse.clone();
-                        caches.open(CACHE_NAME).then(cache => {
-                            cache.put(event.request, responseClone);
-                        });
-                    }
-                    return fetchResponse;
-                }).catch(() => {
-                    // Fallback jika offline dan aset tidak ada
-                    return null;
-                });
-            })
-        );
+    // Endpoint dinamis / JSON / notifikasi / CSRF / poll tidak boleh di-cache SW
+    if (
+        url.pathname.startsWith('/notifications') ||
+        url.pathname.startsWith('/csrf-token') ||
+        url.pathname.startsWith('/api/') ||
+        url.searchParams.has('bg') ||
+        url.searchParams.has('_ts') ||
+        acceptHeader.includes('application/json') ||
+        event.request.headers.get('X-Background-Poll') ||
+        event.request.headers.get('X-Requested-With') === 'XMLHttpRequest'
+    ) {
+        return;
     }
+
+    // Request HTML selalu Network-Only / Network-First agar data & sesi SSR tidak basi
+    if (acceptHeader.includes('text/html')) {
+        return;
+    }
+
+    // Hanya cache aset statis murni
+    const isStaticAsset = /\.(css|js|png|jpg|jpeg|gif|svg|webp|ico|woff2?|ttf)(\?.*)?$/i.test(url.pathname) && url.pathname !== '/sw.js';
+    if (!isStaticAsset) {
+        return;
+    }
+
+    event.respondWith(
+        caches.match(event.request).then(response => {
+            return response || fetch(event.request).then(fetchResponse => {
+                if (fetchResponse && fetchResponse.status === 200 && (event.request.url.startsWith(self.location.origin) || event.request.url.includes('fonts.bunny.net'))) {
+                    const responseClone = fetchResponse.clone();
+                    caches.open(CACHE_NAME).then(cache => {
+                        cache.put(event.request, responseClone);
+                    });
+                }
+                return fetchResponse;
+            }).catch(() => null);
+        })
+    );
 });

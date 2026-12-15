@@ -17,7 +17,10 @@ class NotificationController extends Controller
 
         $summary = UnifiedNotificationService::getSummaryForUser($user, false);
 
-        return response()->json(array_merge(['success' => true], $summary));
+        return response()
+            ->json(array_merge(['success' => true], $summary))
+            ->header('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0')
+            ->header('Pragma', 'no-cache');
     }
 
     public function markAsRead(Request $request, string $id)

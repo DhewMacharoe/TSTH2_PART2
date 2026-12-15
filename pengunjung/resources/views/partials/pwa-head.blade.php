@@ -25,7 +25,7 @@
 <script>
     if ('serviceWorker' in navigator) {
         window.addEventListener('load', function() {
-            navigator.serviceWorker.register('{{ asset("sw.js") }}', { scope: '{{ url("/") }}/' })
+            navigator.serviceWorker.register('{{ asset("sw.js") }}?v=4', { scope: '{{ url("/") }}/' })
                 .then(function(reg) {
                     console.log('PWA Service Worker registered successfully: ', reg.scope);
                 })
