@@ -1,24 +1,24 @@
 @once
 <style id="tsth2-unified-scale">
-    /* ── 1. Skala Viewport Adaptif Seragam Lintas Jenis Laptop ── */
+    /* ── 1. Skala Viewport Adaptif Proporsional Tanpa Pergeseran Rasio Lintas Laptop ── */
     html {
-        font-size: 15.5px;
+        font-size: 15px;
         -webkit-text-size-adjust: 100%;
     }
     @media (max-width: 1023px) {
         html {
-            font-size: 14px;
+            font-size: 13.5px;
         }
     }
     @media (min-width: 1024px) {
-        /* Menjaga lebar virtual konstan (~119rem-124rem) di laptop 1280px, 1366px, 1440px, 1536px (125% DPI), hingga 1920px+ */
+        /* Proporsional linear 0.805vw (~124.2rem lebar virtual konstan dari 1335px sampai 2110px) */
         html {
-            font-size: clamp(11.5px, 0.82vw, 15.5px);
+            font-size: clamp(10.75px, 0.805vw, 17px);
         }
     }
 
     :root {
-        --tsth-sidebar-w: clamp(14.5rem, 14.2vw, 16.5rem);
+        --tsth-sidebar-w: 15.25rem;
         --tsth-container-max: min(78rem, 96%);
     }
 
@@ -38,23 +38,25 @@
         }
     }
 
-    /* ── 2. Konsistensi Font Family di Semua Dashboard & Admin 4 Portal ── */
+    /* ── 2. Konsistensi Font Family Tunggal (Inter & Outfit) di 4 Portal ── */
     aside#sidebar,
     .tsth-main-wrapper,
     .main-wrapper,
-    #mainWrapper {
+    #mainWrapper,
+    :where(aside#sidebar, .tsth-main-wrapper, .main-wrapper, #mainWrapper) .font-sans {
         font-family: 'Inter', sans-serif !important;
     }
     aside#sidebar h1, aside#sidebar h2, aside#sidebar h3,
     .tsth-main-wrapper h1, .tsth-main-wrapper h2, .tsth-main-wrapper h3, .tsth-main-wrapper h4,
     .main-wrapper h1, .main-wrapper h2, .main-wrapper h3, .main-wrapper h4,
-    #mainWrapper h1, #mainWrapper h2, #mainWrapper h3, #mainWrapper h4 {
+    #mainWrapper h1, #mainWrapper h2, #mainWrapper h3, #mainWrapper h4,
+    :where(aside#sidebar, .tsth-main-wrapper, .main-wrapper, #mainWrapper) .font-heading {
         font-family: 'Outfit', sans-serif !important;
     }
 
     /* ── 3. Sidebar Persis Logbook di 4 Portal ── */
     aside#sidebar > div:first-child {
-        height: 5rem !important;
+        height: 4.75rem !important;
         padding-left: 1.25rem !important;
         padding-right: 1.25rem !important;
     }
@@ -115,7 +117,7 @@
         font-size: 0.8125rem !important;
     }
 
-    /* ── 5. Skala Tipografi Konten Halaman Seragam Persis Logbook (Menetralkan text-3xl & @layer base) ── */
+    /* ── 5. Skala Tipografi Konten Halaman Seragam Persis Logbook ── */
     :where(.tsth-main-wrapper, .main-wrapper, #mainWrapper) main {
         font-size: 0.875rem;
     }
@@ -126,10 +128,12 @@
     :where(.tsth-main-wrapper, .main-wrapper, #mainWrapper) main table,
     :where(.tsth-main-wrapper, .main-wrapper, #mainWrapper) main td {
         font-size: 0.875rem;
+        line-height: 1.45;
     }
     :where(.tsth-main-wrapper, .main-wrapper, #mainWrapper) main th {
         font-size: 0.75rem;
         font-weight: 700;
+        line-height: 1.35;
     }
     :where(.tsth-main-wrapper, .main-wrapper, #mainWrapper) main :is(button, input, select, textarea) {
         font-family: inherit;
@@ -143,7 +147,7 @@
     .tsth-main-wrapper > div.border-b h2 {
         font-size: 1.25rem !important;
         line-height: 1.3 !important;
-        font-weight: 700 !important;
+        font-weight: 600 !important;
     }
     .tsth-main-wrapper main h1 + p,
     .main-wrapper main h1 + p,
@@ -173,9 +177,11 @@
     /* Normalisasi badge/label px ke rem agar ikut skala viewport */
     :where(aside#sidebar, .tsth-main-wrapper, .main-wrapper, #mainWrapper) [class*="text-[10px]"] {
         font-size: 0.65rem !important;
+        line-height: 1.35 !important;
     }
     :where(aside#sidebar, .tsth-main-wrapper, .main-wrapper, #mainWrapper) [class*="text-[11px]"] {
         font-size: 0.7rem !important;
+        line-height: 1.35 !important;
     }
 
     main > .max-w-7xl,
