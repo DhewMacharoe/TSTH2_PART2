@@ -31,6 +31,13 @@
             >
                 <?php echo csrf_field(); ?>
 
+                <?php if(session('error')): ?>
+                    <div class="mb-6 rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                        <?php echo e(session('error')); ?>
+
+                    </div>
+                <?php endif; ?>
+
                 <?php if($errors->any()): ?>
                     <div class="mb-6 rounded-lg border border-red-200 bg-red-50 p-4">
                         <p class="text-sm font-semibold text-red-700 mb-1">Periksa kembali isian logbook Anda:</p>
@@ -525,7 +532,7 @@ unset($__errorArgs, $__bag); ?>
                                             </svg>
                                         </div>
                                         <input
-                                            type="url"
+                                            type="text"
                                             name="documentation_links[]"
                                             value="<?php echo e($linkVal); ?>"
                                             class="block w-full rounded-lg border-gray-300 pl-9 text-sm focus:border-blue-500 focus:ring-blue-500 bg-white"
@@ -646,7 +653,7 @@ unset($__errorArgs, $__bag); ?>
                         </svg>
                     </div>
                     <input
-                        type="url"
+                        type="text"
                         name="documentation_links[]"
                         value="${val}"
                         class="block w-full rounded-lg border-gray-300 pl-9 text-sm focus:border-blue-500 focus:ring-blue-500 bg-white"

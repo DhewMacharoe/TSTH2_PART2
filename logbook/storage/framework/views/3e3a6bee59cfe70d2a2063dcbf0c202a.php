@@ -3,7 +3,7 @@
     const MAX_PHOTOS = 5;
     const MAX_RAW_BYTES = 20 * 1024 * 1024;       // Maks 20 MB mentah dari kamera sebelum dikompres
     const MAX_FINAL_BYTES = 10 * 1024 * 1024;     // Maks 10 MB setelah kompresi
-    const TARGET_UPLOAD_BYTES = 1200 * 1024;      // ~1.2 MB per foto agar aman di limit PHP 2M/8M
+    const TARGET_UPLOAD_BYTES = 700 * 1024;       // ~700 KB per foto agar 5 foto aman di batas PHP 2M/8M
     const MAX_DIMENSION = 1280;
 
     let selectedDocEntries = [];
@@ -20,71 +20,92 @@
 
     function compressImageWithDataUrl(file) {
         return new Promise((resolve) => {
+            let settled = false;
             const img = new Image();
             const objectUrl = URL.createObjectURL(file);
 
+            function finish(result) {
+                if (settled) return;
+                settled = true;
+                clearTimeout(timeoutId);
+                try {
+                    URL.revokeObjectURL(objectUrl);
+                } catch (e) {
+                }
+                resolve(result);
+            }
+
+            const timeoutId = setTimeout(function () {
+                finish({ file: file, dataUrl: '' });
+            }, 10000);
+
             img.onload = function () {
-                URL.revokeObjectURL(objectUrl);
+                try {
+                    let width = img.naturalWidth || img.width;
+                    let height = img.naturalHeight || img.height;
 
-                let width = img.naturalWidth || img.width;
-                let height = img.naturalHeight || img.height;
-
-                if (width > MAX_DIMENSION || height > MAX_DIMENSION) {
-                    if (width >= height) {
-                        height = Math.round((height * MAX_DIMENSION) / width);
-                        width = MAX_DIMENSION;
-                    } else {
-                        width = Math.round((width * MAX_DIMENSION) / height);
-                        height = MAX_DIMENSION;
+                    if (width > MAX_DIMENSION || height > MAX_DIMENSION) {
+                        if (width >= height) {
+                            height = Math.round((height * MAX_DIMENSION) / width);
+                            width = MAX_DIMENSION;
+                        } else {
+                            width = Math.round((width * MAX_DIMENSION) / height);
+                            height = MAX_DIMENSION;
+                        }
                     }
+
+                    const canvas = document.createElement('canvas');
+                    canvas.width = width;
+                    canvas.height = height;
+                    const ctx = canvas.getContext('2d');
+                    if (!ctx) {
+                        finish({ file: file, dataUrl: '' });
+                        return;
+                    }
+
+                    // Isi background putih jika source PNG/WebP transparan lalu encode ke JPEG
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(0, 0, width, height);
+                    ctx.drawImage(img, 0, 0, width, height);
+
+                    const qualities = [0.84, 0.70, 0.56, 0.44];
+                    let attempt = 0;
+
+                    function tryEncode() {
+                        const q = qualities[attempt];
+                        canvas.toBlob(function (blob) {
+                            if (!blob) {
+                                finish({ file: file, dataUrl: '' });
+                                return;
+                            }
+                            if (blob.size <= TARGET_UPLOAD_BYTES || attempt >= qualities.length - 1) {
+                                const baseName = (file.name || 'dokumentasi').replace(/\.[^.]+$/, '');
+                                const compressed = new File([blob], baseName + '.jpg', {
+                                    type: 'image/jpeg',
+                                    lastModified: Date.now(),
+                                });
+                                let dataUrl = '';
+                                try {
+                                    dataUrl = canvas.toDataURL('image/jpeg', q);
+                                } catch (e) {
+                                }
+                                const finalFile = (file.size <= TARGET_UPLOAD_BYTES && file.type === 'image/jpeg') ? file : compressed;
+                                finish({ file: finalFile, dataUrl: dataUrl });
+                                return;
+                            }
+                            attempt++;
+                            tryEncode();
+                        }, 'image/jpeg', q);
+                    }
+
+                    tryEncode();
+                } catch (err) {
+                    finish({ file: file, dataUrl: '' });
                 }
-
-                const canvas = document.createElement('canvas');
-                canvas.width = width;
-                canvas.height = height;
-                const ctx = canvas.getContext('2d');
-                if (!ctx) {
-                    resolve({ file: file, dataUrl: '' });
-                    return;
-                }
-
-                // Isi background putih jika source PNG/WebP transparan lalu encode ke JPEG
-                ctx.fillStyle = '#ffffff';
-                ctx.fillRect(0, 0, width, height);
-                ctx.drawImage(img, 0, 0, width, height);
-
-                const qualities = [0.84, 0.70, 0.56, 0.44];
-                let attempt = 0;
-
-                function tryEncode() {
-                    const q = qualities[attempt];
-                    canvas.toBlob(function (blob) {
-                        if (!blob) {
-                            resolve({ file: file, dataUrl: '' });
-                            return;
-                        }
-                        if (blob.size <= TARGET_UPLOAD_BYTES || attempt >= qualities.length - 1) {
-                            const baseName = (file.name || 'dokumentasi').replace(/\.[^.]+$/, '');
-                            const compressed = new File([blob], baseName + '.jpg', {
-                                type: 'image/jpeg',
-                                lastModified: Date.now(),
-                            });
-                            const dataUrl = canvas.toDataURL('image/jpeg', q);
-                            const finalFile = (file.size <= TARGET_UPLOAD_BYTES && file.type === 'image/jpeg') ? file : compressed;
-                            resolve({ file: finalFile, dataUrl: dataUrl });
-                            return;
-                        }
-                        attempt++;
-                        tryEncode();
-                    }, 'image/jpeg', q);
-                }
-
-                tryEncode();
             };
 
             img.onerror = function () {
-                URL.revokeObjectURL(objectUrl);
-                resolve({ file: file, dataUrl: '' });
+                finish({ file: file, dataUrl: '' });
             };
 
             img.src = objectUrl;
@@ -106,10 +127,12 @@
         const input = document.getElementById('doc_image_input');
         if (!input) return;
 
+        let dtApplied = false;
         try {
             const dt = new DataTransfer();
             selectedDocEntries.forEach((entry) => dt.items.add(entry.file));
             input.files = dt.files;
+            dtApplied = Boolean(input.files && input.files.length === selectedDocEntries.length);
         } catch (err) {
             console.warn('DataTransfer sync fallback:', err);
         }
@@ -118,14 +141,22 @@
         const container = ensureDataUrlContainer(form);
         if (container) {
             container.innerHTML = '';
-            selectedDocEntries.forEach((entry) => {
-                if (!entry.dataUrl) return;
-                const hidden = document.createElement('input');
-                hidden.type = 'hidden';
-                hidden.name = 'documentation_images_data[]';
-                hidden.value = entry.dataUrl;
-                container.appendChild(hidden);
-            });
+            // Gunakan fallback base64 hanya jika DataTransfer gagal mengisi input file
+            // agar payload POST tidak membengkak dua kali lipat.
+            if (!dtApplied && selectedDocEntries.length > 0) {
+                try {
+                    input.value = '';
+                } catch (err) {
+                }
+                selectedDocEntries.forEach((entry) => {
+                    if (!entry.dataUrl) return;
+                    const hidden = document.createElement('input');
+                    hidden.type = 'hidden';
+                    hidden.name = 'documentation_images_data[]';
+                    hidden.value = entry.dataUrl;
+                    container.appendChild(hidden);
+                });
+            }
         }
     }
 
@@ -229,18 +260,23 @@
             renderDocPreviews();
 
             for (const rawFile of acceptedRaw) {
-                const entry = await compressImageWithDataUrl(rawFile);
-                if (entry.file.size > MAX_FINAL_BYTES) {
-                    hasInvalid = true;
-                } else {
-                    const isDuplicate = selectedDocEntries.some(
-                        (item) => item.file.name === entry.file.name && item.file.size === entry.file.size && item.file.lastModified === entry.file.lastModified
-                    );
-                    if (!isDuplicate) {
-                        selectedDocEntries.push(entry);
+                try {
+                    const entry = await compressImageWithDataUrl(rawFile);
+                    if (entry.file.size > MAX_FINAL_BYTES) {
+                        hasInvalid = true;
+                    } else {
+                        const isDuplicate = selectedDocEntries.some(
+                            (item) => item.file.name === entry.file.name && item.file.size === entry.file.size && item.file.lastModified === entry.file.lastModified
+                        );
+                        if (!isDuplicate) {
+                            selectedDocEntries.push(entry);
+                        }
                     }
+                } catch (err) {
+                    hasInvalid = true;
+                } finally {
+                    docCompressionPending = Math.max(0, docCompressionPending - 1);
                 }
-                docCompressionPending = Math.max(0, docCompressionPending - 1);
             }
 
             syncDocFileInput();
@@ -300,9 +336,12 @@
             form.addEventListener('submit', function (e) {
                 if (docCompressionPending > 0) {
                     e.preventDefault();
+                    let elapsedMs = 0;
                     const waitTimer = setInterval(function () {
-                        if (docCompressionPending === 0) {
+                        elapsedMs += 100;
+                        if (docCompressionPending === 0 || elapsedMs >= 15000) {
                             clearInterval(waitTimer);
+                            docCompressionPending = 0;
                             syncDocFileInput();
                             form.submit();
                         }

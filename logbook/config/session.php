@@ -127,10 +127,9 @@ return [
     |
     */
 
-    'cookie' => env(
-        'SESSION_COOKIE',
-        Str::slug((string) env('APP_NAME', 'laravel')).'-session'
-    ),
+    'cookie' => ($cookieName = env('SESSION_COOKIE')) && $cookieName !== 'tsth2_session'
+        ? $cookieName
+        : 'logbook_tsth2_session',
 
     /*
     |--------------------------------------------------------------------------

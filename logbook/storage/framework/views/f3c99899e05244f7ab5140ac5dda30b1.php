@@ -1,19 +1,26 @@
-<?php if (! $__env->hasRenderedOnce('beacfe98-bbca-4477-b3e6-ad3b4393181d')): $__env->markAsRenderedOnce('beacfe98-bbca-4477-b3e6-ad3b4393181d'); ?>
+<?php if (! $__env->hasRenderedOnce('2bcba3ce-8761-4e01-8166-d5407fc9e86e')): $__env->markAsRenderedOnce('2bcba3ce-8761-4e01-8166-d5407fc9e86e'); ?>
 <style id="tsth2-unified-scale">
-    /* ── 1. Skala Viewport Adaptif Proporsional Tanpa Pergeseran Rasio Lintas Laptop ── */
+    /* ── 1. Skala Viewport Adaptif Proporsional (Dashboard/Admin vs Portal Publik) ── */
     html {
         font-size: 15px;
         -webkit-text-size-adjust: 100%;
     }
     @media (max-width: 1023px) {
-        html {
+        html:has(.tsth-main-wrapper, .main-wrapper, #mainWrapper, aside#sidebar) {
             font-size: 13.5px;
+        }
+        html:not(:has(.tsth-main-wrapper, .main-wrapper, #mainWrapper, aside#sidebar)) {
+            font-size: 15px;
         }
     }
     @media (min-width: 1024px) {
-        /* Proporsional linear 0.805vw (~124.2rem lebar virtual konstan dari 1335px sampai 2110px) */
-        html {
+        /* Dashboard & Admin: skala linear 0.805vw agar seragam persis Logbook di semua laptop */
+        html:has(.tsth-main-wrapper, .main-wrapper, #mainWrapper, aside#sidebar) {
             font-size: clamp(10.75px, 0.805vw, 17px);
+        }
+        /* Portal Publik (Pengunjung & Katalog): jaga skala nyaman & proporsional di semua ukuran layar */
+        html:not(:has(.tsth-main-wrapper, .main-wrapper, #mainWrapper, aside#sidebar)) {
+            font-size: clamp(15px, 1vw, 17.5px);
         }
     }
 
@@ -203,28 +210,43 @@
         margin-right: auto;
     }
 
-    /* ── 6. Portal Publik: Navbar & Kontainer Proporsional ── */
-    .tsth2-navbar-wrapper .top-header-bar {
-        height: 2.35rem !important;
-    }
-    .tsth2-navbar-wrapper .logo-container img,
-    .tsth2-navbar-wrapper .logo-container:hover img {
-        height: 2.65rem !important;
-    }
-    .tsth2-navbar-wrapper .logo-text {
-        font-size: 1.2rem !important;
-    }
-    .tsth2-navbar-wrapper .logo-subtext {
-        font-size: 0.72rem !important;
-    }
-    .tsth2-navbar-wrapper .nav-link,
-    .tsth2-navbar-wrapper .nav-dropdown-btn-clean {
-        font-size: 0.9rem !important;
+    /* ── 6. Portal Publik: Navbar & Kontainer Proporsional (Tidak Kekecilan) ── */
+    @media (min-width: 641px) {
+        .tsth2-navbar-wrapper .top-header-bar {
+            height: 2.65rem !important;
+            font-size: 0.85rem !important;
+        }
+        .tsth2-navbar-wrapper .main-header,
+        .tsth2-navbar-wrapper .main-header.scrolled {
+            padding: 0.85rem 0 !important;
+        }
+        .tsth2-navbar-wrapper .logo-container img,
+        .tsth2-navbar-wrapper .logo-container:hover img {
+            height: 3.1rem !important;
+        }
+        .tsth2-navbar-wrapper .logo-text {
+            font-size: 1.38rem !important;
+        }
+        .tsth2-navbar-wrapper .logo-subtext {
+            font-size: 0.78rem !important;
+        }
+        .tsth2-navbar-wrapper .nav-menu {
+            gap: 1.55rem !important;
+        }
+        .tsth2-navbar-wrapper .nav-link,
+        .tsth2-navbar-wrapper .nav-dropdown-btn-clean {
+            font-size: 0.98rem !important;
+            padding: 0.5rem 0.3rem !important;
+        }
+        .tsth2-navbar-wrapper .btn-register-pill {
+            font-size: 0.94rem !important;
+            padding: 0.62rem 1.45rem !important;
+        }
     }
     .top-header-container,
     .header-container,
     .container {
-        max-width: min(80rem, 94vw) !important;
+        max-width: min(88rem, 94vw) !important;
     }
 
     @media (min-width: 1025px) and (max-width: 1279px) {
