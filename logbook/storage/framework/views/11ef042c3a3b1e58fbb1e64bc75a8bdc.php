@@ -18,6 +18,9 @@
     <title>
         Sistem Logbook Karyawan
     </title>
+    <link rel="icon" type="image/png" sizes="512x512" href="<?php echo e(asset('assets/favicon.png')); ?>?v=2">
+    <link rel="shortcut icon" href="<?php echo e(asset('favicon.ico')); ?>?v=2">
+    <link rel="apple-touch-icon" href="<?php echo e(asset('assets/favicon.png')); ?>?v=2">
 
 
     
@@ -37,6 +40,7 @@
         'resources/css/app.css',
         'resources/js/app.js'
     ]); ?>
+    <?php echo $__env->make('partials.responsive-scale', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
 
     <style>
         *, *::before, *::after {

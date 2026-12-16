@@ -1,10 +1,5 @@
 <?php
-    $photoUrl = null;
-    if ($user->profile_photo) {
-        $photoUrl = file_exists(public_path('storage/' . $user->profile_photo))
-            ? asset('storage/' . $user->profile_photo)
-            : route('storage.public', ['path' => $user->profile_photo]);
-    }
+    $photoUrl = $user->profile_photo_url;
 
     $initialTab = ($errors->has('email') || $errors->has('otp') || session('active_tab') === 'email')
         ? 'email'
@@ -121,6 +116,7 @@
             activeTab: <?php echo \Illuminate\Support\Js::from($initialTab)->toHtml() ?>,
             photoUrl: <?php echo \Illuminate\Support\Js::from($photoUrl)->toHtml() ?>,
             hasExistingPhoto: <?php echo \Illuminate\Support\Js::from((bool) $photoUrl)->toHtml() ?>,
+            photoDataUrl: '',
             removePhoto: false,
             isDragging: false,
             isCompressingPhoto: false,
@@ -187,8 +183,20 @@
                 this.$refs.photoInput.value = '';
                 if (this.$refs.cameraInput) this.$refs.cameraInput.value = '';
                 this.photoUrl = null;
+                this.photoDataUrl = '';
                 this.removePhoto = this.hasExistingPhoto;
                 this.photoNote = this.hasExistingPhoto ? 'Foto akan dihapus saat profil disimpan.' : '';
+            },
+
+            async handleFileInputChange(e, source) {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                if (source === 'gallery' && this.$refs.cameraInput) {
+                    this.$refs.cameraInput.value = '';
+                } else if (source === 'camera' && this.$refs.photoInput) {
+                    this.$refs.photoInput.value = '';
+                }
+                await this.processPhoto(file);
             },
 
             handleDrop(e) {
@@ -205,26 +213,31 @@
 
             async openCamera() {
                 this.cameraError = '';
+                const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent || '');
+                if (isMobile && this.$refs.cameraInput) {
+                    this.$refs.cameraInput.click();
+                    return;
+                }
                 if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
                     try {
-                        this.cameraStream = await navigator.mediaDevices.getUserMedia({
-                            video: { facingMode: 'user' },
-                            audio: false
-                        });
+                        this.cameraStream = window.acquireRealDeviceCameraStream
+                            ? await window.acquireRealDeviceCameraStream('user')
+                            : await navigator.mediaDevices.getUserMedia({
+                                video: { facingMode: 'user' },
+                                audio: false
+                            });
                         this.cameraModalOpen = true;
                         this.$nextTick(() => {
                             if (this.$refs.cameraVideo) {
                                 this.$refs.cameraVideo.srcObject = this.cameraStream;
+                                const p = this.$refs.cameraVideo.play?.();
+                                if (p && typeof p.catch === 'function') p.catch(() => {});
                             }
                         });
                         return;
                     } catch (err) {
-                        // Fallback ke input kamera perangkat bila getUserMedia ditolak / tidak tersedia
-                        if (this.$refs.cameraInput) {
-                            this.$refs.cameraInput.click();
-                            return;
-                        }
-                        this.cameraError = 'Tidak dapat mengakses kamera perangkat.';
+                        this.cameraError = 'Tidak dapat mengakses kamera secara langsung. Silakan izinkan akses kamera atau pilih lewat kamera perangkat.';
+                        this.cameraModalOpen = true;
                     }
                 } else if (this.$refs.cameraInput) {
                     this.$refs.cameraInput.click();
@@ -244,36 +257,62 @@
 
             captureFromCamera() {
                 const video = this.$refs.cameraVideo;
-                if (!video || !video.videoWidth || !video.videoHeight) return;
+                if (!video || !video.videoWidth || !video.videoHeight) {
+                    this.photoNote = 'Kamera sedang bersiap, coba jepret sesaat lagi.';
+                    return;
+                }
+
+                let w = video.videoWidth;
+                let h = video.videoHeight;
+                const maxDim = 1024;
+                if (w > maxDim || h > maxDim) {
+                    if (w >= h) {
+                        h = Math.round((h * maxDim) / w);
+                        w = maxDim;
+                    } else {
+                        w = Math.round((w * maxDim) / h);
+                        h = maxDim;
+                    }
+                }
 
                 const canvas = document.createElement('canvas');
-                canvas.width = video.videoWidth;
-                canvas.height = video.videoHeight;
+                canvas.width = w;
+                canvas.height = h;
                 const ctx = canvas.getContext('2d');
                 if (!ctx) return;
 
                 ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-                canvas.toBlob(async (blob) => {
+                const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+                this.photoDataUrl = dataUrl;
+                this.photoUrl = dataUrl;
+                this.removePhoto = false;
+                this.photoNote = '';
+
+                canvas.toBlob((blob) => {
+                    this.closeCamera();
                     if (!blob) return;
                     const capturedFile = new File([blob], 'kamera-profil.jpg', {
                         type: 'image/jpeg',
                         lastModified: Date.now()
                     });
-                    this.closeCamera();
-                    await this.processPhoto(capturedFile);
-                }, 'image/jpeg', 0.9);
+                    try {
+                        const dt = new DataTransfer();
+                        dt.items.add(capturedFile);
+                        this.$refs.photoInput.files = dt.files;
+                    } catch (err) {}
+                }, 'image/jpeg', 0.85);
             },
 
             async processPhoto(file) {
-                const allowed = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
-                const extOk = /\.(jpe?g|png|webp)$/i.test(file.name || '');
-                if ((!file.type || !allowed.includes(file.type.toLowerCase())) && !extOk) {
-                    alert('Format foto harus JPG, PNG, atau WebP.');
+                const isImageMime = file.type && file.type.toLowerCase().startsWith('image/');
+                const extOk = /\.(jpe?g|png|webp|heic|heif)$/i.test(file.name || '');
+                if (!isImageMime && !extOk) {
+                    alert('Format foto harus berupa gambar (JPG, PNG, atau WebP).');
                     this.$refs.photoInput.value = '';
                     return;
                 }
-                if (file.size > 5 * 1024 * 1024) {
-                    alert('Ukuran foto maksimal 5 MB.');
+                if (file.size > 20 * 1024 * 1024) {
+                    alert('Ukuran file foto terlalu besar (maksimal 20 MB).');
                     this.$refs.photoInput.value = '';
                     return;
                 }
@@ -281,14 +320,27 @@
                 this.isCompressingPhoto = true;
                 this.photoNote = 'Memproses foto...';
 
-                const processed = await compressProfilePhoto(file);
+                const result = await compressProfilePhotoWithDataUrl(file);
+                const processed = result.file;
+                if (processed.size > 5 * 1024 * 1024) {
+                    alert('Ukuran foto setelah diproses melebihi 5 MB.');
+                    this.$refs.photoInput.value = '';
+                    this.isCompressingPhoto = false;
+                    this.photoNote = '';
+                    return;
+                }
+
                 try {
                     const dt = new DataTransfer();
                     dt.items.add(processed);
                     this.$refs.photoInput.files = dt.files;
                 } catch (err) {}
 
-                this.photoUrl = URL.createObjectURL(processed);
+                this.photoDataUrl = result.dataUrl || '';
+                if (this.photoDataUrl && this.$refs.cameraInput) {
+                    this.$refs.cameraInput.value = '';
+                }
+                this.photoUrl = result.dataUrl || URL.createObjectURL(processed);
                 this.removePhoto = false;
                 this.isCompressingPhoto = false;
                 this.photoNote = '';
@@ -400,6 +452,7 @@
             >
                 <?php echo csrf_field(); ?>
                 <input type="hidden" name="remove_profile_photo" :value="removePhoto ? '1' : '0'">
+                <input type="hidden" name="profile_photo_data" :value="photoDataUrl">
 
                 
                 <div
@@ -472,16 +525,18 @@
                                 name="profile_photo"
                                 accept=".jpg,.jpeg,.png,.webp"
                                 class="hidden"
-                                @change="handlePhotoChange($event)"
+                                @change="handleFileInputChange($event, 'gallery')"
                             >
 
                             <input
                                 x-ref="cameraInput"
                                 type="file"
-                                accept="image/jpeg,image/png,image/webp"
+                                id="profile_camera_input"
+                                name="profile_photo_camera"
+                                accept="image/*"
                                 capture="user"
                                 class="hidden"
-                                @change="handlePhotoChange($event)"
+                                @change="handleFileInputChange($event, 'camera')"
                             >
 
                             <p x-show="photoNote" x-cloak class="text-xs text-emerald-200 mt-2 font-medium" x-text="photoNote"></p>
@@ -848,7 +903,22 @@ unset($__errorArgs, $__bag); ?>
                     </button>
                 </div>
                 <div class="bg-black flex items-center justify-center">
-                    <video x-ref="cameraVideo" autoplay playsinline class="w-full max-h-[60vh] object-cover"></video>
+                    <template x-if="!cameraError">
+                        <video x-ref="cameraVideo" autoplay playsinline muted class="w-full max-h-[60vh] object-cover"></video>
+                    </template>
+                    <template x-if="cameraError">
+                        <div class="p-6 text-center text-white text-sm space-y-3">
+                            <p x-text="cameraError"></p>
+                            <label
+                                for="profile_camera_input"
+                                @click="closeCamera()"
+                                class="cursor-pointer inline-flex items-center gap-1.5 px-4 py-2 bg-white text-gray-800 font-semibold rounded-xl text-xs"
+                            >
+                                <span class="material-symbols-rounded" style="font-size:16px;">photo_camera</span>
+                                <span>Buka Kamera Perangkat</span>
+                            </label>
+                        </div>
+                    </template>
                 </div>
                 <div class="px-4 py-3.5 bg-gray-50 border-t border-gray-100 flex items-center justify-end gap-2">
                     <button
@@ -872,13 +942,13 @@ unset($__errorArgs, $__bag); ?>
     </div>
 
     <script>
-    function compressProfilePhoto(file) {
+    function compressProfilePhotoWithDataUrl(file) {
         const TARGET_BYTES = 1400 * 1024;
-        const MAX_DIM = 1280;
+        const MAX_DIM = 1024;
 
         return new Promise((resolve) => {
-            if (!file || file.size <= TARGET_BYTES) {
-                resolve(file);
+            if (!file) {
+                resolve({ file: file, dataUrl: '' });
                 return;
             }
 
@@ -905,7 +975,7 @@ unset($__errorArgs, $__bag); ?>
                 canvas.height = height;
                 const ctx = canvas.getContext('2d');
                 if (!ctx) {
-                    resolve(file);
+                    resolve({ file: file, dataUrl: '' });
                     return;
                 }
 
@@ -913,13 +983,14 @@ unset($__errorArgs, $__bag); ?>
                 ctx.fillRect(0, 0, width, height);
                 ctx.drawImage(img, 0, 0, width, height);
 
-                const qualities = [0.85, 0.70, 0.55];
+                const qualities = [0.85, 0.72, 0.58];
                 let idx = 0;
 
                 function encodeStep() {
+                    const q = qualities[idx];
                     canvas.toBlob(function (blob) {
                         if (!blob) {
-                            resolve(file);
+                            resolve({ file: file, dataUrl: '' });
                             return;
                         }
                         if (blob.size <= TARGET_BYTES || idx >= qualities.length - 1) {
@@ -928,12 +999,14 @@ unset($__errorArgs, $__bag); ?>
                                 type: 'image/jpeg',
                                 lastModified: Date.now(),
                             });
-                            resolve(nextFile.size < file.size ? nextFile : file);
+                            const dataUrl = canvas.toDataURL('image/jpeg', q);
+                            const finalFile = (file.size <= TARGET_BYTES && file.type === 'image/jpeg') ? file : nextFile;
+                            resolve({ file: finalFile, dataUrl: dataUrl });
                             return;
                         }
                         idx++;
                         encodeStep();
-                    }, 'image/jpeg', qualities[idx]);
+                    }, 'image/jpeg', q);
                 }
 
                 encodeStep();
@@ -941,7 +1014,7 @@ unset($__errorArgs, $__bag); ?>
 
             img.onerror = function () {
                 URL.revokeObjectURL(objUrl);
-                resolve(file);
+                resolve({ file: file, dataUrl: '' });
             };
 
             img.src = objUrl;

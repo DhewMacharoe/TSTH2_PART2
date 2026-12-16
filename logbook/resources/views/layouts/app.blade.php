@@ -499,5 +499,78 @@
             }, 60000);
         })();
     </script>
+    <script>
+        window.acquireRealDeviceCameraStream = async function (preferredFacing) {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                throw new Error('Camera API unavailable');
+            }
+
+            const isVirtualCam = function (label) {
+                return /\bobs\b|obs[\s_-]*(virtual|camera|video)|virtual[\s_-]*(camera|video|cam)|manycam|snap[\s_-]*camera|xsplit|youcam/i.test(label || '');
+            };
+
+            const pickRealCamera = function (devices, facing) {
+                const videoInputs = (devices || []).filter(function (d) {
+                    return d.kind === 'videoinput' && d.deviceId && !isVirtualCam(d.label);
+                });
+                if (!videoInputs.length) {
+                    return null;
+                }
+                if (facing === 'environment') {
+                    return videoInputs.find(function (d) {
+                        return /back|rear|environment/i.test(d.label || '');
+                    }) || videoInputs[0];
+                }
+                return videoInputs.find(function (d) {
+                    return /front|user|integrated|webcam|facetime|hd|usb|camera/i.test(d.label || '') && !/back|rear/i.test(d.label || '');
+                }) || videoInputs[0];
+            };
+
+            if (navigator.mediaDevices.enumerateDevices) {
+                try {
+                    const initialDevices = await navigator.mediaDevices.enumerateDevices();
+                    const hasLabels = initialDevices.some(function (d) {
+                        return d.kind === 'videoinput' && d.label;
+                    });
+                    if (hasLabels) {
+                        const chosen = pickRealCamera(initialDevices, preferredFacing);
+                        if (chosen) {
+                            return await navigator.mediaDevices.getUserMedia({
+                                video: { deviceId: { exact: chosen.deviceId } },
+                                audio: false
+                            });
+                        }
+                    }
+                } catch (err) {}
+            }
+
+            let stream = await navigator.mediaDevices.getUserMedia({
+                video: preferredFacing ? { facingMode: preferredFacing } : true,
+                audio: false
+            });
+
+            if (!navigator.mediaDevices.enumerateDevices) {
+                return stream;
+            }
+
+            try {
+                const track = stream.getVideoTracks()[0];
+                const activeLabel = track ? track.label : '';
+                const activeDeviceId = track && track.getSettings ? track.getSettings().deviceId : null;
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                const chosen = pickRealCamera(devices, preferredFacing);
+
+                if (chosen && isVirtualCam(activeLabel) && (!activeDeviceId || chosen.deviceId !== activeDeviceId)) {
+                    stream.getTracks().forEach(function (t) { t.stop(); });
+                    stream = await navigator.mediaDevices.getUserMedia({
+                        video: { deviceId: { exact: chosen.deviceId } },
+                        audio: false
+                    });
+                }
+            } catch (err) {}
+
+            return stream;
+        };
+    </script>
 </body>
 </html>

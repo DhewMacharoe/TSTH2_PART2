@@ -18,6 +18,7 @@ class LogbookDocumentationService
 
         return [
             'documentation_images.max' => 'Maksimal 5 foto dokumentasi per logbook.',
+            'documentation_images_data.max' => 'Maksimal 5 foto dokumentasi per logbook.',
             'documentation_images.*.uploaded' => "Foto dokumentasi gagal diunggah ke server (kemungkinan ukuran file melebihi batas PHP server {$phpLimit} atau unggahan terputus).",
             'documentation_images.*.image' => 'File dokumentasi harus berupa gambar yang valid.',
             'documentation_images.*.mimes' => 'Format foto dokumentasi harus JPG, JPEG, PNG, atau WebP.',
@@ -27,6 +28,103 @@ class LogbookDocumentationService
             'documentation_image.mimes' => 'Format foto dokumentasi harus JPG, JPEG, PNG, atau WebP.',
             'documentation_image.max' => 'Ukuran foto dokumentasi maksimal 10 MB.',
         ];
+    }
+
+    /**
+     * Pastikan kolom dokumentasi, nullable progress/task_id, dan kompatibilitas
+     * lintas-database (mysql vs mysql_auth) tersedia pada tabel logbooks.
+     */
+    public function ensureLogbookSchemaReady(): void
+    {
+        try {
+            $schema = \Illuminate\Support\Facades\Schema::connection('mysql');
+            $db = \Illuminate\Support\Facades\DB::connection('mysql');
+            if (!$schema->hasTable('logbooks')) {
+                return;
+            }
+
+            $mainDb = (string) config('database.connections.mysql.database');
+            $authDb = (string) config('database.connections.mysql_auth.database');
+            $isSplitAuthDb = ($mainDb !== '' && $authDb !== '' && $mainDb !== $authDb) || !$schema->hasTable('users');
+
+            // Jika users dipindahkan ke DB terpusat (tsthid_auth), hapus FK user lama di logbooks
+            // agar INSERT logbook untuk user dari mysql_auth tidak gagal (SQL error 1452).
+            if ($isSplitAuthDb && $db->getDriverName() !== 'sqlite') {
+                foreach (['logbooks_user_id_foreign', 'logbooks_reviewed_by_foreign'] as $fkName) {
+                    try {
+                        $exists = $db->selectOne(
+                            'SELECT CONSTRAINT_NAME FROM information_schema.TABLE_CONSTRAINTS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND CONSTRAINT_TYPE = ? AND CONSTRAINT_NAME = ?',
+                            [$mainDb, 'logbooks', 'FOREIGN KEY', $fkName]
+                        );
+                        if ($exists) {
+                            $db->statement("ALTER TABLE `logbooks` DROP FOREIGN KEY `{$fkName}`");
+                        }
+                    } catch (\Throwable $e) {
+                    }
+                }
+            }
+
+            $schema->table('logbooks', function (\Illuminate\Database\Schema\Blueprint $table) use ($schema) {
+                if (!$schema->hasColumn('logbooks', 'logbook_type')) {
+                    $table->string('logbook_type')->default('assigned');
+                }
+                if (!$schema->hasColumn('logbooks', 'documentation')) {
+                    $table->text('documentation')->nullable();
+                }
+                if (!$schema->hasColumn('logbooks', 'documentation_image')) {
+                    $table->string('documentation_image')->nullable();
+                }
+                if (!$schema->hasColumn('logbooks', 'documentation_link')) {
+                    $table->string('documentation_link', 2048)->nullable();
+                }
+                if (!$schema->hasColumn('logbooks', 'documentation_images')) {
+                    $table->json('documentation_images')->nullable();
+                }
+                if (!$schema->hasColumn('logbooks', 'documentation_links')) {
+                    $table->json('documentation_links')->nullable();
+                }
+                if (!$schema->hasColumn('logbooks', 'next_plan')) {
+                    $table->text('next_plan')->nullable();
+                }
+                if (!$schema->hasColumn('logbooks', 'reviewed_by')) {
+                    $table->unsignedBigInteger('reviewed_by')->nullable();
+                }
+                if (!$schema->hasColumn('logbooks', 'reviewed_at')) {
+                    $table->timestamp('reviewed_at')->nullable();
+                }
+                if (!$schema->hasColumn('logbooks', 'review_note')) {
+                    $table->text('review_note')->nullable();
+                }
+            });
+
+            try {
+                $schema->table('logbooks', function (\Illuminate\Database\Schema\Blueprint $table) {
+                    $table->unsignedTinyInteger('progress')->nullable()->default(null)->change();
+                    $table->unsignedBigInteger('task_id')->nullable()->change();
+                });
+            } catch (\Throwable $e) {
+            }
+
+            if ($db->getDriverName() !== 'sqlite') {
+                try {
+                    $dateCol = $db->selectOne("SHOW COLUMNS FROM `logbooks` LIKE 'date'");
+                    if ($dateCol && stripos((string) ($dateCol->Type ?? ''), 'datetime') === false) {
+                        $db->statement("ALTER TABLE `logbooks` MODIFY `date` DATETIME NOT NULL");
+                    }
+                } catch (\Throwable $e) {
+                }
+
+                try {
+                    $statusCol = $db->selectOne("SHOW COLUMNS FROM `logbooks` LIKE 'status'");
+                    $statusType = strtolower((string) ($statusCol->Type ?? ''));
+                    if ($statusType !== '' && !str_contains($statusType, "'revision'")) {
+                        $db->statement("ALTER TABLE `logbooks` MODIFY `status` ENUM('pending','revision','approved','reviewed') NOT NULL DEFAULT 'pending'");
+                    }
+                } catch (\Throwable $e) {
+                }
+            }
+        } catch (\Throwable $e) {
+        }
     }
 
     /**
@@ -88,7 +186,13 @@ class LogbookDocumentationService
     public function storeUploadedImages(Request $request): array
     {
         $files = $this->extractUploadedFiles($request);
-        if (empty($files)) {
+        $dataUrls = $request->input('documentation_images_data', []);
+        if (!is_array($dataUrls)) {
+            $dataUrls = [];
+        }
+        $dataUrls = array_values(array_filter($dataUrls, fn ($v) => is_string($v) && trim($v) !== ''));
+
+        if (empty($files) && empty($dataUrls)) {
             return [];
         }
 
@@ -96,37 +200,75 @@ class LogbookDocumentationService
 
         $storedPaths = [];
 
-        foreach ($files as $index => $file) {
-            if (!$file instanceof UploadedFile) {
+        if (!empty($files)) {
+            foreach ($files as $index => $file) {
+                if (!$file instanceof UploadedFile) {
+                    continue;
+                }
+
+                if (!$file->isValid()) {
+                    throw ValidationException::withMessages([
+                        "documentation_images.{$index}" => [
+                            'Foto ke-' . ($index + 1) . ' gagal diunggah (kode error: ' . $file->getError() . ').',
+                        ],
+                    ]);
+                }
+
+                try {
+                    $path = $file->store('logbook-documentation', 'public');
+                } catch (\Throwable $e) {
+                    throw ValidationException::withMessages([
+                        "documentation_images.{$index}" => [
+                            'Foto ke-' . ($index + 1) . ' gagal disimpan ke storage server: ' . $e->getMessage(),
+                        ],
+                    ]);
+                }
+
+                if (!$path) {
+                    throw ValidationException::withMessages([
+                        "documentation_images.{$index}" => [
+                            'Foto ke-' . ($index + 1) . ' gagal disimpan ke storage.',
+                        ],
+                    ]);
+                }
+
+                $storedPaths[] = $path;
+            }
+
+            return $storedPaths;
+        }
+
+        foreach (array_slice($dataUrls, 0, 5) as $index => $dataUrl) {
+            if (!preg_match('/^data:image\/(jpeg|jpg|png|webp);base64,(.+)$/i', trim($dataUrl), $matches)) {
                 continue;
             }
 
-            if (!$file->isValid()) {
+            $ext = strtolower($matches[1]) === 'jpeg' ? 'jpg' : strtolower($matches[1]);
+            $binary = base64_decode(str_replace(' ', '+', $matches[2]), true);
+
+            if ($binary === false || $binary === '') {
+                continue;
+            }
+
+            if (strlen($binary) > 10 * 1024 * 1024) {
                 throw ValidationException::withMessages([
-                    "documentation_images.{$index}" => [
-                        'Foto ke-' . ($index + 1) . ' gagal diunggah (kode error: ' . $file->getError() . ').',
-                    ],
+                    "documentation_images.{$index}" => ['Ukuran foto ke-' . ($index + 1) . ' maksimal 10 MB.'],
                 ]);
             }
 
-            try {
-                $path = $file->store('logbook-documentation', 'public');
-            } catch (\Throwable $e) {
+            if (@getimagesizefromstring($binary) === false) {
                 throw ValidationException::withMessages([
-                    "documentation_images.{$index}" => [
-                        'Foto ke-' . ($index + 1) . ' gagal disimpan ke storage server: ' . $e->getMessage(),
-                    ],
+                    "documentation_images.{$index}" => ['Foto ke-' . ($index + 1) . ' harus berupa gambar yang valid.'],
                 ]);
             }
 
-            if (!$path) {
+            $path = 'logbook-documentation/' . \Illuminate\Support\Str::random(40) . '.' . $ext;
+            $saved = Storage::disk('public')->put($path, $binary);
+            if (!$saved) {
                 throw ValidationException::withMessages([
-                    "documentation_images.{$index}" => [
-                        'Foto ke-' . ($index + 1) . ' gagal disimpan ke storage.',
-                    ],
+                    "documentation_images.{$index}" => ['Foto ke-' . ($index + 1) . ' gagal disimpan ke folder storage server.'],
                 ]);
             }
-
             $storedPaths[] = $path;
         }
 

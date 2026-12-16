@@ -93,6 +93,7 @@ class LogbookController extends Controller
         $isAssigned = $request->input('logbook_type', 'assigned') === 'assigned';
 
         $this->documentationService->assertNoRawUploadErrors($request);
+        $this->documentationService->ensureLogbookSchemaReady();
 
         $validated = $request->validate([
             'logbook_type' => 'required|in:assigned,independent',
@@ -104,6 +105,8 @@ class LogbookController extends Controller
             'documentation_image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:10240',
             'documentation_images' => 'nullable|array|max:5',
             'documentation_images.*' => 'nullable|file|image|mimes:jpg,jpeg,png,webp|max:10240',
+            'documentation_images_data' => 'nullable|array|max:5',
+            'documentation_images_data.*' => 'nullable|string',
             'documentation_link' => 'nullable|string|max:2048',
             'documentation_links' => 'nullable|array',
             'documentation_links.*' => 'nullable|string|max:2048',
@@ -119,38 +122,48 @@ class LogbookController extends Controller
                 ->firstOrFail();
         }
 
-        // Upload dokumentasi foto & tautan dokumentasi
-        $uploadedImages = $this->documentationService->storeUploadedImages($request);
-        $normalizedLinks = $this->documentationService->normalizeAndValidateLinks($request);
+        try {
+            // Upload dokumentasi foto & tautan dokumentasi
+            $uploadedImages = $this->documentationService->storeUploadedImages($request);
+            $normalizedLinks = $this->documentationService->normalizeAndValidateLinks($request);
 
-        // Siapkan data logbook.
-        $data = [
-            'user_id' => auth()->id(),
-            'task_id' => $task?->id,
-            'logbook_type' => $validated['logbook_type'],
-            'date' => $validated['date'],
-            'activity' => $validated['activity'],
-            'obstacle' => $validated['obstacle'] ?? null,
-            'documentation_image' => $uploadedImages[0] ?? null,
-            'documentation_images' => count($uploadedImages) > 0 ? $uploadedImages : null,
-            'documentation_link' => $normalizedLinks[0] ?? null,
-            'documentation_links' => count($normalizedLinks) > 0 ? $normalizedLinks : null,
-            'next_plan' => $validated['next_plan'] ?? null,
-            'status' => 'pending',
-            'progress' => $validated['logbook_type'] === 'assigned' ? (int) $request->input('progress') : null,
-        ];
+            // Siapkan data logbook.
+            $data = [
+                'user_id' => auth()->id(),
+                'task_id' => $task?->id,
+                'logbook_type' => $validated['logbook_type'],
+                'date' => $validated['date'],
+                'activity' => $validated['activity'],
+                'obstacle' => $validated['obstacle'] ?? null,
+                'documentation_image' => $uploadedImages[0] ?? null,
+                'documentation_images' => count($uploadedImages) > 0 ? $uploadedImages : null,
+                'documentation_link' => $normalizedLinks[0] ?? null,
+                'documentation_links' => count($normalizedLinks) > 0 ? $normalizedLinks : null,
+                'next_plan' => $validated['next_plan'] ?? null,
+                'status' => 'pending',
+                'progress' => $validated['logbook_type'] === 'assigned' ? (int) $request->input('progress') : null,
+            ];
 
-        // Simpan logbook.
-        Logbook::create($data);
+            // Simpan logbook.
+            Logbook::create($data);
 
-        // Perbarui progres hanya jika logbook terhubung dengan tugas.
-        if ($task) {
-            $task->update([
-                'reported_progress' => $validated['progress'],
-                'status' => $validated['progress'] > 0
-                    ? 'in_progress'
-                    : 'assigned',
-            ]);
+            // Perbarui progres hanya jika logbook terhubung dengan tugas.
+            if ($task) {
+                $task->update([
+                    'reported_progress' => $validated['progress'],
+                    'status' => $validated['progress'] > 0
+                        ? 'in_progress'
+                        : 'assigned',
+                ]);
+            }
+        } catch (\Illuminate\Validation\ValidationException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            report($e);
+
+            return back()
+                ->withInput()
+                ->with('error', 'Gagal menyimpan logbook: ' . $e->getMessage());
         }
 
         return redirect()
@@ -246,6 +259,7 @@ class LogbookController extends Controller
             $isAssigned = ($logbook->logbook_type ?? 'assigned') === 'assigned';
 
             $this->documentationService->assertNoRawUploadErrors($request);
+            $this->documentationService->ensureLogbookSchemaReady();
 
             // Validasi data form.
             $validated = $request->validate([
@@ -256,6 +270,8 @@ class LogbookController extends Controller
                 'documentation_image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:10240',
                 'documentation_images' => 'nullable|array|max:5',
                 'documentation_images.*' => 'nullable|file|image|mimes:jpg,jpeg,png,webp|max:10240',
+                'documentation_images_data' => 'nullable|array|max:5',
+                'documentation_images_data.*' => 'nullable|string',
                 'existing_documentation_images' => 'nullable|array',
                 'existing_documentation_images.*' => 'nullable|string',
                 'documentation_link' => 'nullable|string|max:2048',
@@ -276,52 +292,62 @@ class LogbookController extends Controller
                 $submittedExisting = $request->input('existing_documentation_images', []);
                 $submittedExisting = is_array($submittedExisting) ? $submittedExisting : [];
                 $keptImages = array_values(array_intersect($currentImages, $submittedExisting));
-            } elseif ($request->hasFile('documentation_images') || $request->hasFile('documentation_image')) {
+            } elseif ($request->hasFile('documentation_images') || $request->hasFile('documentation_image') || !empty($request->input('documentation_images_data'))) {
                 $keptImages = [];
             } else {
                 $keptImages = $currentImages;
             }
 
-            // Upload foto dokumentasi baru
-            $newUploadedImages = $this->documentationService->storeUploadedImages($request);
+            try {
+                // Upload foto dokumentasi baru
+                $newUploadedImages = $this->documentationService->storeUploadedImages($request);
 
-            // Gabungkan foto lama dan foto baru
-            $allImages = array_values(array_merge(
-                $keptImages,
-                $newUploadedImages
-            ));
+                // Gabungkan foto lama dan foto baru
+                $allImages = array_values(array_merge(
+                    $keptImages,
+                    $newUploadedImages
+                ));
 
-            // Hapus foto lama yang sudah tidak digunakan
-            foreach ($currentImages as $oldImg) {
-                if ($oldImg && !in_array($oldImg, $allImages, true)) {
-                    Storage::disk('public')->delete($oldImg);
+                // Hapus foto lama yang sudah tidak digunakan
+                foreach ($currentImages as $oldImg) {
+                    if ($oldImg && !in_array($oldImg, $allImages, true)) {
+                        Storage::disk('public')->delete($oldImg);
+                    }
                 }
+
+                // Normalisasi dan validasi link dokumentasi (bisa lebih dari 1 link)
+                $normalizedLinks = $this->documentationService->normalizeAndValidateLinks($request);
+
+                // Siapkan data yang akan diperbarui.
+                $data = [
+                    'date' => $validated['date'],
+                    'activity' => $validated['activity'],
+                    'progress' => $isAssigned ? (int) $request->input('progress') : null,
+                    'obstacle' => $validated['obstacle'] ?? null,
+                    'documentation_image' => $allImages[0] ?? null,
+                    'documentation_images' => count($allImages) > 0 ? $allImages : null,
+                    'documentation_link' => $normalizedLinks[0] ?? null,
+                    'documentation_links' => count($normalizedLinks) > 0 ? $normalizedLinks : null,
+                    'next_plan' => $validated['next_plan'] ?? null,
+
+                    // Pengajuan ulang kembali menunggu review.
+                    'status' => 'pending',
+                    'reviewed_by' => null,
+                    'reviewed_at' => null,
+                    'review_note' => null,
+                ];
+
+                // Perbarui logbook tanpa mengubah task_id atau logbook_type.
+                $logbook->update($data);
+            } catch (\Illuminate\Validation\ValidationException $e) {
+                throw $e;
+            } catch (\Throwable $e) {
+                report($e);
+
+                return back()
+                    ->withInput()
+                    ->with('error', 'Gagal memperbarui logbook: ' . $e->getMessage());
             }
-
-            // Normalisasi dan validasi link dokumentasi (bisa lebih dari 1 link)
-            $normalizedLinks = $this->documentationService->normalizeAndValidateLinks($request);
-
-            // Siapkan data yang akan diperbarui.
-            $data = [
-                'date' => $validated['date'],
-                'activity' => $validated['activity'],
-                'progress' => $isAssigned ? (int) $request->input('progress') : null,
-                'obstacle' => $validated['obstacle'] ?? null,
-                'documentation_image' => $allImages[0] ?? null,
-                'documentation_images' => count($allImages) > 0 ? $allImages : null,
-                'documentation_link' => $normalizedLinks[0] ?? null,
-                'documentation_links' => count($normalizedLinks) > 0 ? $normalizedLinks : null,
-                'next_plan' => $validated['next_plan'] ?? null,
-
-                // Pengajuan ulang kembali menunggu review.
-                'status' => 'pending',
-                'reviewed_by' => null,
-                'reviewed_at' => null,
-                'review_note' => null,
-            ];
-
-            // Perbarui logbook tanpa mengubah task_id atau logbook_type.
-            $logbook->update($data);
 
             // Hanya hitung ulang progres jika logbook terhubung ke task.
             if ($task) {

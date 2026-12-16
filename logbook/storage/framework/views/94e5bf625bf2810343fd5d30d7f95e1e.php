@@ -99,6 +99,7 @@
         .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.4); }
         .material-symbols-rounded { font-size: 22px; font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; flex-shrink: 0; }
     </style>
+    <?php echo $__env->make('partials.responsive-scale', array_diff_key(get_defined_vars(), ['__data' => 1, '__path' => 1]))->render(); ?>
 </head>
 <body class="text-gray-800 antialiased min-h-screen flex bg-gray-50 overflow-x-hidden">
     <!-- Mobile Backdrop Overlay -->
@@ -141,19 +142,7 @@
         <?php
             $urlGudang = rtrim(config('app.url_gudang', env('URL_GUDANG', 'http://localhost:8002')), '/');
             $urlPengunjung = rtrim(config('app.url_pengunjung', env('URL_PENGUNJUNG', 'http://localhost:8000')), '/');
-            $pendingPermintaan = 0;
-            try {
-                if (\Illuminate\Support\Facades\Schema::hasTable('permintaan_barangs')) {
-                    if (Auth::user()->role === 'pimpinan') {
-                        $pendingPermintaan = \Illuminate\Support\Facades\DB::table('permintaan_barangs')->where('status', 'Menunggu Approval')->count();
-                    } else {
-                        $pendingPermintaan = \Illuminate\Support\Facades\DB::table('permintaan_barangs')
-                            ->where('user_id', Auth::id())
-                            ->whereIn('status', ['Menunggu Pengambilan', 'Pending (Jadwal Ulang)'])
-                            ->count();
-                    }
-                }
-            } catch (\Exception $e) {}
+            $pendingPermintaan = \App\Services\UnifiedNotificationService::getWarehousePendingBadgeCount(Auth::user());
         ?>
 
         <!-- Navigation Links (Logbook Prioritas Utama untuk Pimpinan & Karyawan) -->
@@ -371,13 +360,7 @@
 
                 
                 <?php
-                    $topbarPhoto = Auth::user()->profile_photo;
-                    $topbarPhotoUrl = null;
-                    if ($topbarPhoto) {
-                        $topbarPhotoUrl = file_exists(public_path('storage/' . $topbarPhoto))
-                            ? asset('storage/' . $topbarPhoto)
-                            : route('storage.public', ['path' => $topbarPhoto]);
-                    }
+                    $topbarPhotoUrl = Auth::user()->profile_photo_url;
                 ?>
                 <div class="relative" x-data="{ open: false }" @click.away="open = false">
                     <button @click="open = !open" class="flex items-center gap-2 px-2 sm:px-3 py-1.5 rounded-xl hover:bg-gray-100 transition-colors group">
@@ -473,6 +456,125 @@
             if (closeBtn) closeBtn.addEventListener('click', closeSidebar);
             if (backdrop) backdrop.addEventListener('click', closeSidebar);
         });
+
+        // Batas sesi idle 1 jam (sinkron dengan middleware server, polling bg=1 tidak memperpanjang sesi)
+        (function() {
+            const IDLE_LIMIT_MS = 60 * 60 * 1000;
+            let lastUserActivityAt = Date.now();
+            const markActive = () => { lastUserActivityAt = Date.now(); };
+            ['mousedown', 'keydown', 'scroll', 'touchstart', 'click'].forEach(evt => {
+                document.addEventListener(evt, markActive, { passive: true });
+            });
+            const checkSessionState = async () => {
+                try {
+                    const res = await fetch('/csrf-token?bg=1', {
+                        credentials: 'same-origin',
+                        headers: {
+                            'Accept': 'application/json',
+                            'X-Requested-With': 'XMLHttpRequest',
+                            'X-Background-Poll': '1'
+                        }
+                    });
+                    if (res.status === 401) {
+                        let data = null;
+                        try { data = await res.json(); } catch (e) {}
+                        window.location.href = (data && data.redirect) ? data.redirect : '/login';
+                        return;
+                    }
+                    if (res.ok) {
+                        const data = await res.json();
+                        if (data && data.token) {
+                            const meta = document.querySelector('meta[name="csrf-token"]');
+                            if (meta) meta.setAttribute('content', data.token);
+                            document.querySelectorAll('input[name="_token"]').forEach(el => { el.value = data.token; });
+                        }
+                    }
+                } catch (e) {}
+            };
+            document.addEventListener('visibilitychange', () => {
+                if (document.visibilityState === 'visible') {
+                    checkSessionState();
+                }
+            });
+            setInterval(() => {
+                if (Date.now() - lastUserActivityAt >= IDLE_LIMIT_MS) {
+                    checkSessionState();
+                }
+            }, 60000);
+        })();
+    </script>
+    <script>
+        window.acquireRealDeviceCameraStream = async function (preferredFacing) {
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                throw new Error('Camera API unavailable');
+            }
+
+            const isVirtualCam = function (label) {
+                return /\bobs\b|obs[\s_-]*(virtual|camera|video)|virtual[\s_-]*(camera|video|cam)|manycam|snap[\s_-]*camera|xsplit|youcam/i.test(label || '');
+            };
+
+            const pickRealCamera = function (devices, facing) {
+                const videoInputs = (devices || []).filter(function (d) {
+                    return d.kind === 'videoinput' && d.deviceId && !isVirtualCam(d.label);
+                });
+                if (!videoInputs.length) {
+                    return null;
+                }
+                if (facing === 'environment') {
+                    return videoInputs.find(function (d) {
+                        return /back|rear|environment/i.test(d.label || '');
+                    }) || videoInputs[0];
+                }
+                return videoInputs.find(function (d) {
+                    return /front|user|integrated|webcam|facetime|hd|usb|camera/i.test(d.label || '') && !/back|rear/i.test(d.label || '');
+                }) || videoInputs[0];
+            };
+
+            if (navigator.mediaDevices.enumerateDevices) {
+                try {
+                    const initialDevices = await navigator.mediaDevices.enumerateDevices();
+                    const hasLabels = initialDevices.some(function (d) {
+                        return d.kind === 'videoinput' && d.label;
+                    });
+                    if (hasLabels) {
+                        const chosen = pickRealCamera(initialDevices, preferredFacing);
+                        if (chosen) {
+                            return await navigator.mediaDevices.getUserMedia({
+                                video: { deviceId: { exact: chosen.deviceId } },
+                                audio: false
+                            });
+                        }
+                    }
+                } catch (err) {}
+            }
+
+            let stream = await navigator.mediaDevices.getUserMedia({
+                video: preferredFacing ? { facingMode: preferredFacing } : true,
+                audio: false
+            });
+
+            if (!navigator.mediaDevices.enumerateDevices) {
+                return stream;
+            }
+
+            try {
+                const track = stream.getVideoTracks()[0];
+                const activeLabel = track ? track.label : '';
+                const activeDeviceId = track && track.getSettings ? track.getSettings().deviceId : null;
+                const devices = await navigator.mediaDevices.enumerateDevices();
+                const chosen = pickRealCamera(devices, preferredFacing);
+
+                if (chosen && isVirtualCam(activeLabel) && (!activeDeviceId || chosen.deviceId !== activeDeviceId)) {
+                    stream.getTracks().forEach(function (t) { t.stop(); });
+                    stream = await navigator.mediaDevices.getUserMedia({
+                        video: { deviceId: { exact: chosen.deviceId } },
+                        audio: false
+                    });
+                }
+            } catch (err) {}
+
+            return stream;
+        };
     </script>
 </body>
 </html><?php /**PATH D:\Semester 7\Magang\TSTH2_PART2\logbook\resources\views/layouts/app.blade.php ENDPATH**/ ?>

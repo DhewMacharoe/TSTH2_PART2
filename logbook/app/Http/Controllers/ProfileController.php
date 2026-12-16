@@ -133,7 +133,14 @@ class ProfileController extends Controller
             'birth_date' => ['nullable', 'date', 'before_or_equal:today'],
             'join_date' => ['nullable', 'date', 'before_or_equal:today'],
             'remove_profile_photo' => ['nullable', 'boolean'],
+            'profile_photo_data' => ['nullable', 'string'],
             'profile_photo' => [
+                'nullable',
+                'image',
+                'mimes:jpg,jpeg,png,webp',
+                'max:5120',
+            ],
+            'profile_photo_camera' => [
                 'nullable',
                 'image',
                 'mimes:jpg,jpeg,png,webp',
@@ -148,6 +155,10 @@ class ProfileController extends Controller
             'profile_photo.image' => 'Foto profil harus berupa gambar yang valid.',
             'profile_photo.mimes' => 'Format foto profil harus JPG, JPEG, PNG, atau WebP.',
             'profile_photo.max' => 'Ukuran foto profil maksimal 5 MB.',
+            'profile_photo_camera.uploaded' => 'Foto dari kamera gagal diunggah (ukuran melebihi batas server ' . (ini_get('upload_max_filesize') ?: '2M') . ').',
+            'profile_photo_camera.image' => 'Foto kamera harus berupa gambar yang valid.',
+            'profile_photo_camera.mimes' => 'Format foto kamera harus JPG, JPEG, PNG, atau WebP.',
+            'profile_photo_camera.max' => 'Ukuran foto kamera maksimal 5 MB.',
         ]);
 
         try {
@@ -184,11 +195,22 @@ class ProfileController extends Controller
         $newPhotoPath = null;
         $shouldDeleteOldPhoto = false;
 
-        if ($request->hasFile('profile_photo')) {
+        if ($request->hasFile('profile_photo') && $request->file('profile_photo')->isValid()) {
             Storage::disk('public')->makeDirectory('profile-photos');
             $newPhotoPath = $request->file('profile_photo')->store('profile-photos', 'public');
             $user->profile_photo = $newPhotoPath;
             $shouldDeleteOldPhoto = !empty($oldPhoto);
+        } elseif ($request->hasFile('profile_photo_camera') && $request->file('profile_photo_camera')->isValid()) {
+            Storage::disk('public')->makeDirectory('profile-photos');
+            $newPhotoPath = $request->file('profile_photo_camera')->store('profile-photos', 'public');
+            $user->profile_photo = $newPhotoPath;
+            $shouldDeleteOldPhoto = !empty($oldPhoto);
+        } elseif ($request->filled('profile_photo_data')) {
+            $newPhotoPath = $this->storeProfilePhotoFromDataUrl((string) $request->input('profile_photo_data'));
+            if ($newPhotoPath) {
+                $user->profile_photo = $newPhotoPath;
+                $shouldDeleteOldPhoto = !empty($oldPhoto);
+            }
         } elseif ($request->boolean('remove_profile_photo') && !empty($oldPhoto)) {
             $user->profile_photo = null;
             $shouldDeleteOldPhoto = true;
@@ -246,5 +268,40 @@ class ProfileController extends Controller
         throw ValidationException::withMessages([
             'profile_photo' => [$message],
         ]);
+    }
+
+    /**
+     * Simpan foto profil dari payload base64 data URL (fallback untuk kamera/browser smartphone).
+     */
+    private function storeProfilePhotoFromDataUrl(string $dataUrl): ?string
+    {
+        if (!preg_match('/^data:image\/(jpeg|jpg|png|webp);base64,(.+)$/i', trim($dataUrl), $matches)) {
+            return null;
+        }
+
+        $ext = strtolower($matches[1]) === 'jpeg' ? 'jpg' : strtolower($matches[1]);
+        $binary = base64_decode(str_replace(' ', '+', $matches[2]), true);
+
+        if ($binary === false || $binary === '') {
+            return null;
+        }
+
+        if (strlen($binary) > 5 * 1024 * 1024) {
+            throw ValidationException::withMessages([
+                'profile_photo' => ['Ukuran foto profil maksimal 5 MB.'],
+            ]);
+        }
+
+        if (@getimagesizefromstring($binary) === false) {
+            throw ValidationException::withMessages([
+                'profile_photo' => ['Foto profil harus berupa gambar yang valid.'],
+            ]);
+        }
+
+        Storage::disk('public')->makeDirectory('profile-photos');
+        $path = 'profile-photos/' . \Illuminate\Support\Str::random(40) . '.' . $ext;
+        Storage::disk('public')->put($path, $binary);
+
+        return $path;
     }
 }
